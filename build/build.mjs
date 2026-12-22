@@ -7,7 +7,7 @@ const [arch, electronZipDir, rcodesign, out] = process.argv.slice(2), dir = path
 const [folder] = await packager({
   dir, out, arch, platform: 'darwin', electronZipDir, electronVersion: pkg.devDependencies.electron, overwrite: true, quiet: true, asar: true, prune: true,
   name: pkg.productName, appVersion: pkg.version, buildVersion: pkg.version, appBundleId: 'de.antagonist.zentrale', appCategoryType: 'public.app-category.productivity', icon: path.join(dir, 'build/icon.icns'),
-  ignore: [/^\/(test|build|node_modules)($|\/)/, /package-lock\.json$/], extendInfo: { CFBundleDevelopmentRegion: 'de', NSHumanReadableCopyright: '' },
+  ignore: [/^\/(test|build|node_modules|update|docs|phone)($|\/)/, /package-lock\.json$/], extendInfo: { CFBundleDevelopmentRegion: 'de', NSHumanReadableCopyright: '' },
 });
 const app = path.join(folder, pkg.productName + '.app');
 // the finished app cannot be turned into a general script runner, and only loads its own sealed code
