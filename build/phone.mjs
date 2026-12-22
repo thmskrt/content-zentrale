@@ -27,4 +27,5 @@ for (const s of [180, 192, 512]) put(`img/icon-${s}.png`, fs.readFileSync(at(`ph
 put('manifest.webmanifest', JSON.stringify({ name: 'Content-Zentrale', short_name: 'Zentrale', lang: 'de', start_url: './', scope: './', display: 'standalone', background_color: '#000000', theme_color: '#000000', icons: [192, 512].map(s => ({ src: `img/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })) }, null, 2));
 const h = crypto.createHash('sha256'); for (const k of Object.keys(files).sort()) h.update(k).update(files[k]); const list = ['./', ...Object.keys(files).filter(f => f !== 'index.html')], sw = fs.readFileSync(at('phone/sw.js'), 'utf8'); h.update(sw);
 put('sw.js', sw.replace('__VERSION__', h.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(list))); put('.nojekyll', '');
+for (const f of fs.readdirSync(at('phone/pages'))) fs.copyFileSync(at('phone/pages', f), path.join(out, f)); // terms and privacy, which TikTok and Google ask for. Not part of the app, so not in its cache
 console.log('docs', Object.keys(files).length, 'Dateien');
