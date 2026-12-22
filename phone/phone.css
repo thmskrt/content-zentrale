@@ -43,7 +43,6 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 /* ---------- Start ---------- */
 
 .z-room { height: 268px; margin: -4px 0 6px; touch-action: pan-y; }
-.idea.new { background: var(--plate); box-shadow: var(--edge); color: #fff; } .idea.new ::placeholder { color: #8d8d92; } .idea.new .round { width: 44px; height: 44px; background: var(--metal); box-shadow: var(--metal-edge); color: #000; }
 .agenda .round { background: var(--plate); }
 
 /* ---------- a video ---------- */

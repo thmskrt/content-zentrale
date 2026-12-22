@@ -1,19 +1,129 @@
 // Everything of one channel, sorted by what it is: ideas, Shorts, videos. Stands on the Create page below what is being made.
+// And the pictures for what has none yet: a plate drawn here from the title at once, then one painted by the Mac (main/images.js).
+
+S.images = {}; // { on, now: the entry being painted, until, trouble, later } from the Mac, stays empty on the iPhone
+
+const kindName = (i, c) => i.kind === 'long' ? 'Video' : { yt: 'Short', ig: 'Reel' }[c?.p] || 'Clip';
+// Just made: stands in front of its group, whatever its date, so that one sees where it went
+const isYoung = i => !!i.made && Date.now() - new Date(i.made) < 6e5, youngFirst = l => [...l.filter(isYoung), ...l.filter(i => !isYoung(i))];
 
 function Shelves({ c, not }) {
-  const has = new Set([not].flat()), all = scoped(), out = byNew(all.filter(i => i.state === 'online')), work = byDate(all.filter(i => i.state === 'work' && !has.has(i))), ideas = all.filter(i => i.state === 'idea');
-  const clips = [...work, ...out].filter(i => i.kind === 'clip'), long = [...work, ...out].filter(i => i.kind === 'long');
-  const [ideaS, ideaE] = useSome('ideas', ideas, 12), [clipS, clipE] = useSome('clips', clips, 16), [longS, longE] = useSome('online', long);
-  return html`${ideas.length > 0 && html`<${Shelf} title="Ideen"><${Rail} cls="ideas">${ideaS.map(i => html`<${Idea} key=${i.id} i=${i} />`)}${ideaE}</${Rail}></${Shelf}>`}
-    ${clips.length > 0 && html`<${Shelf} title=${PLATFORMS[c.p].clip}><${Rail} cls="clips">${clipS.map(i => html`<${Card} key=${i.id} i=${i} tall />`)}${clipE}</${Rail}></${Shelf}>`}
-    ${long.length > 0 && html`<${Shelf} title="Videos"><div class="grid">${longS.map(i => html`<${Card} key=${i.id} i=${i} />`)}${longE}</div></${Shelf}>`}`;
+  const h = here(), above = new Set([not].flat()), all = scoped().filter(i => !above.has(i)), wide = !!PLATFORMS[c.p].wide, room = useRef();
+  const ideas = sorted(all.filter(i => i.state === 'idea'), i => i.made || '', true), work = youngFirst(byDate(all.filter(i => i.state === 'work'))), online = all.filter(i => i.state === 'online');
+  const group = kind => { const w = work.filter(i => i.kind === kind), o = online.filter(i => i.kind === kind), choice = o.length > 3 && (kind === 'long') === wide && o.some(i => viewsOf(i)); return { list: [...w, ...(choice && h.sort === 'top' ? sorted(o, i => viewsOf(i), true) : byNew(o))], choice }; };
+  const clips = group('clip'), long = group('long'), [ideaS, ideaE] = useSome('ideas', ideas, 12), [clipS, clipE] = useSome('clips', clips.list, 16), [longS, longE] = useSome('online', long.list);
+  const order = g => g.choice && html`<${Seg} label="Reihenfolge" value=${h.sort || 'new'} options=${[['new', 'Neueste'], ['top', 'Beliebteste']]} onPick=${v => act(() => h.sort = v, 'move')} />`;
+  useGlide(room, [...ideas, ...clips.list, ...long.list]);
+  return html`<div class="shelves" ref=${room}>
+    ${ideas.length > 0 && html`<${Shelf} title="Ideen"><${Rail} cls=${'sparks' + (ideas.length > 3 ? ' two' : '')}>${ideaS.map(i => html`<${Idea} key=${i.id} i=${i} c=${c} />`)}${ideaE}</${Rail}></${Shelf}>`}
+    ${clips.list.length > 0 && html`<${Shelf} title=${c.p === 'tt' ? 'TikToks' : PLATFORMS[c.p].clip} side=${order(clips)}>${wide ? html`<${Rail} cls="clips">${clipS.map(i => html`<${Card} key=${i.id} i=${i} tall />`)}${clipE}</${Rail}>` : html`<div class="grid tall">${clipS.map(i => html`<${Card} key=${i.id} i=${i} tall />`)}${clipE}</div>`}</${Shelf}>`}
+    ${long.list.length > 0 && html`<${Shelf} title="Videos" side=${order(long)}><div class="grid">${longS.map(i => html`<${Card} key=${i.id} i=${i} />`)}${longE}</div></${Shelf}>`}
+    <${Offer} list=${scoped().filter(i => i.state !== 'online')} />
+  </div>`;
 }
 
 function begin(i) {
   const before = beginItem(i), p = i.posts[0]; openVideo(i.id, 'idee');
   toast(p ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
 }
-const Idea = ({ i }) => html`<article class="idea" data-card=${i.id}>
-  <button class="idea-hit" onClick=${() => openVideo(i.id, 'idee')}>${i.title}</button>
-  <button class="pill small" onClick=${() => begin(i)}>Beginnen</button>
+// The shape of the picture tells a Short from a video. Where a channel only has one kind, no word is needed either
+const Idea = ({ i, c }) => html`<article class=${'spark' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id}>
+  <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span>
+  <button class="spark-hit" onClick=${e => openVideo(i.id, 'idee', e.currentTarget)}><span class="card-title">${i.title}</span></button>
+  <p class="spark-low"><button class="pill small ghost" onClick=${() => begin(i)}>Beginnen</button>${PLATFORMS[c.p].wide && html`<span class="meta">${kindName(i, c)}</span>`}</p>
 </article>`;
+
+// Something new comes in at its place, the others make room for it. Measured only when something new is there
+function useGlide(ref, list) {
+  const ids = list.map(i => i.id), k = useRef({}).current, fresh = k.ids && ids.filter(id => !k.ids.has(id)), go = fresh?.length > 0 && fresh.length < 4 && !calm.matches && here().v !== 'video';
+  if (go && ref.current) k.was = new Map([...ref.current.querySelectorAll('[data-card]')].map(e => [e.dataset.card, e.getBoundingClientRect()]));
+  useLayoutEffect(() => {
+    k.ids = new Set(ids); const was = k.was; k.was = null; if (!was) return;
+    for (const e of ref.current.querySelectorAll('[data-card]')) {
+      const b = e.getBoundingClientRect(), a = was.get(e.dataset.card); if (b.top > innerHeight || b.left > innerWidth || b.bottom < 0) continue;
+      if (!a) { if (fresh.includes(e.dataset.card)) e.animate([{ opacity: 0, transform: 'translateY(14px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 560, easing: SPRING }); }
+      else if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1) e.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }], { duration: 560, easing: SPRING });
+    }
+  });
+}
+const SPRING = 'cubic-bezier(.22,1.12,.36,1)';
+
+/* ---------- plates: what stands there without a picture ---------- */
+
+// Small stages of light and shadow, cut from a few flat shapes. The title chooses the scene, by one of its words or else by its letters,
+// so the same title always gets the same plate. W and H are the picture's sides, x where the subject stands.
+const poly = (fill, ...p) => `<path fill="${fill}" d="M${p.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z"/>`, rect = (fill, x, y, w, h) => poly(fill, [x, y], [x + w, y], [x + w, y + h], [x, y + h]), disc = (fill, x, y, rx, ry = rx) => `<ellipse fill="${fill}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}"/>`;
+// Somebody in a long coat, h tall, standing on y
+const man = (fill, x, y, h) => `<path fill="${fill}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${h.toFixed(2)})" d="M0-1a.072.08 0 0 1 .04.147L.05-.82Q.13-.81.15-.75L.185-.25H.1L.09 0H.015L.01-.25H-.01L-.015 0H-.09L-.1-.25H-.185L-.15-.75Q-.13-.81-.05-.82L-.04-.853A.072.08 0 0 1 0-1Z"/>`;
+const BLACK = '#0b0b0c', NIGHT = '#161618', DUSK = '#29292c', HAZE = '#4a4a4e', PALE = '#b9b9bb', LIGHT = '#f1f1ef';
+const SCENES = [
+  [/\b(door|room|hotel|house|home|key|cho(ose|ice)|pick|leave|tür|haus)/i, (W, H, r, x) => { const y = H * .74, w = Math.min(W, H) * .2, h = w * 2.15; return rect(NIGHT, 0, 0, W, y) + rect(BLACK, 0, y, W, H) + poly(DUSK, [x - w / 2, y], [x + w / 2, y], [x + w * 1.7, H], [x - w * 2.1, H]) + rect(LIGHT, x - w / 2, y - h, w, h) + poly(PALE, [x + w / 2, y - h], [x + w * .86, y - h * 1.06], [x + w * .86, y + h * .08], [x + w / 2, y]) + man(BLACK, x - w * .12, y + H * .012, h * .8) + poly(BLACK, [x - w * .2, y], [x - w * .04, y], [x - w * .1, y + H * .16], [x - w * .42, y + H * .16]); }],
+  [/\b(town|city|street|window|night|awake|neighbou?r|stadt|nacht)/i, (W, H, r) => { const n = W > H ? 11 : 6, a = W / n, m = Math.ceil(H / (a * 1.25)), p = Math.floor(n * (.55 + r() * .3)), q = Math.floor(m * (.3 + r() * .35)); let d = ''; for (let k = 0; k < n; k++) for (let l = 0; l < m; l++) if (k !== p || l !== q) d += `M${(k * a + a * .24).toFixed(1)} ${(l * a * 1.25 + a * .22).toFixed(1)}h${(a * .52).toFixed(1)}v${(a * .74).toFixed(1)}h-${(a * .52).toFixed(1)}z`; const X = p * a + a * .24, Y = q * a * 1.25 + a * .22; return rect(DUSK, 0, 0, W, H) + `<path fill="${BLACK}" d="${d}"/>` + rect(LIGHT, X, Y, a * .52, a * .74) + man(BLACK, X + a * .28, Y + a * .74, a * .56); }],
+  [/\b(moon|mars|space|planet|earth|world|star|universe|god|mond|erde|welt)/i, (W, H, r, x) => { const s = Math.min(W, H) * .37, y = H * .82; return rect(BLACK, 0, 0, W, H) + disc(LIGHT, x, y - s * .82, s) + disc(PALE, x + s * .34, y - s * 1.18, s * .17) + disc(PALE, x - s * .42, y - s * .92, s * .1) + disc(PALE, x + s * .2, y - s * .66, s * .08) + `<path fill="${NIGHT}" d="M0 ${y}Q${x} ${y - H * .09} ${W} ${y + H * .03}V${H}H0Z"/>` + man(NIGHT, x - s * .12, y - H * .03, s * .62); }],
+  [/\b(stair|climb|rise|king|queen|success|boss|rich|down|top|treppe)/i, (W, H, r, x) => { const n = W > H ? 9 : 8, a = W * .74 / n, b = H * .62 / n, x0 = W * .3, y0 = H * .92; let p = [[x0, H]], y = y0; for (let k = 0; k < n; k++) { p.push([x0 + k * a, y], [x0 + (k + 1) * a, y]); y -= b; } const k = n - 4; return rect(LIGHT, 0, 0, W, H) + rect(PALE, 0, y0, W, H) + poly(BLACK, ...p, [W + 1, y + b], [W + 1, H]) + man(BLACK, x0 + (k + .5) * a, y0 - k * b + .3, Math.min(W, H) * .3); }],
+  [/\b(forever|endless|infinite|last|death|dead|die|dying|kills?|end|exit|maze|corridor|ewig|tod)/i, (W, H, r, x) => { const y = H * .47, s = Math.min(W, H) * .085, h = s * 2.1; return rect(NIGHT, 0, 0, W, H) + poly(DUSK, [0, 0], [x - s, y - h * .55], [x - s, y + h * .45], [0, H]) + poly(BLACK, [0, H], [x - s, y + h * .45], [x + s, y + h * .45], [W, H]) + poly(BLACK, [0, 0], [x - s, y - h * .55], [x + s, y - h * .55], [W, 0]) + poly(HAZE, [x - s * .5, y + h * .45], [x + s * .5, y + h * .45], [x + W * .13, H], [x - W * .13, H]) + rect(LIGHT, x - s, y - h * .55, s * 2, h) + man(BLACK, x, y + h * .5, h * .72); }],
+  [/\b(villain|enemy|someone|strangers?|friends?|shadow|twin|liars?|lies?|love|people|hero|judge|schatten)/i, (W, H, r, x) => { const s = Math.min(W, H) * .52, y = H * .84; return rect(BLACK, 0, 0, W, H) + disc(DUSK, x, y - s * .72, s * 1.12, s * 1.04) + disc(LIGHT, x, y - s * .72, s * .86, s * .8) + rect(NIGHT, 0, y, W, H) + man(BLACK, x - s * .16, y + H * .01, s * 1.16) + man(HAZE, x + s * .3, y + H * .03, s * .42); }],
+  [/\b(trolley|train|rails?|road|path|way|walk|travel|teleport\w*|lever|track|zug|weg)/i, (W, H, r, x) => { const y = H * .56, a = W * .3; let d = ''; for (let k = 1; k < 9; k++) { const t = (k / 8) ** 1.9, w = a * t * 1.25, z = y + (H - y) * t, q = Math.max(.35, 3.2 * t); d += `M${(x - w).toFixed(1)} ${z.toFixed(1)}h${(w * 2).toFixed(1)}v${q.toFixed(1)}h-${(w * 2).toFixed(1)}z`; } return rect(PALE, 0, 0, W, y) + disc(LIGHT, x, y - H * .1, Math.min(W, H) * .13) + rect(HAZE, 0, y, W, H) + `<path fill="${NIGHT}" d="${d}"/>` + poly(BLACK, [x - .4, y], [x, y], [x - a * .84, H], [x - a, H]) + poly(BLACK, [x, y], [x + .4, y], [x + a, H], [x + a * .84, H]) + man(BLACK, x - Math.min(W, H) * .34, y + H * .05, Math.min(W, H) * .24); }],
+  [/\b(light\w*|sea|ship|ocean|water|island|storm|signal|meer|licht)/i, (W, H, r, x) => { const u = Math.min(W, H), y = H * .84, t = y - u * .56; return rect(NIGHT, 0, 0, W, H) + poly(HAZE, [x, t], [-1, t - u * .5], [-1, t - u * .1]) + poly(LIGHT, [x, t], [-1, t - u * .37], [-1, t - u * .23]) + poly(HAZE, [x, t], [W + 1, t + u * .02], [W + 1, t + u * .24]) + rect(BLACK, 0, y, W, H) + poly(BLACK, [x - u * .035, t + u * .04], [x + u * .035, t + u * .04], [x + u * .07, y], [x - u * .07, y]) + rect(LIGHT, x - u * .028, t - u * .03, u * .056, u * .06) + poly(BLACK, [x - u * .045, t - u * .03], [x, t - u * .08], [x + u * .045, t - u * .03]) + rect(BLACK, x - u * .05, t + u * .03, u * .1, u * .02) + `<path fill="${BLACK}" d="M${x - u * .4} ${y}Q${x} ${y - u * .14} ${x + u * .4} ${y}Z"/>`; }],
+  [/\b(time|clock|seconds?|minutes?|hours?|days?|years?|sun|hole|eyes?|see|watch|midnight|zeit|tag)/i, (W, H, r, x) => { const s = Math.min(W, H) * .33, y = H * .45; return rect(BLACK, 0, 0, W, H) + disc(DUSK, x, y, s * 1.3) + disc(LIGHT, x, y, s) + disc(BLACK, x - s * .09, y + s * .07, s * .97) + rect(NIGHT, 0, H * .88, W, H) + man(HAZE, x, H * .9, s * .4); }],
+  [/\b(chair|question|stage|alone|pawn|single|only|nobody|frage)/i, (W, H, r, x) => { const u = Math.min(W, H), y = H * .83, a = u * .3; const c = u * .1; return rect(BLACK, 0, 0, W, H) + poly(DUSK, [x - a * .22, -1], [x + a * .22, -1], [x + a, y], [x - a, y]) + disc(LIGHT, x, y, a, a * .2) + (r() < .5 ? man(BLACK, x, y + u * .015, u * .42) : `<path fill="${BLACK}" d="M${x - c * .7} ${y - c * 3.1}h${c * .26}v${c * 1.45}h${c * 1.2}v${c * 1.75}h-${c * .24}v-${c * 1.45}h-${c * .96}v${c * 1.45}h-${c * .26}z"/>`); }],
+];
+const plates = new Map();
+function plateOf(title, clip) {
+  const key = (clip ? 'v' : 'w') + title; if (plates.has(key)) return plates.get(key); if (plates.size > 500) plates.clear();
+  const r = rng(title.toLowerCase()), W = clip ? 90 : 160, H = clip ? 160 : 90, by = SCENES.find(([re]) => re.test(title)), n = Math.floor(r() * SCENES.length), x = W * (clip ? .42 + r() * .16 : .58 + r() * .14);
+  const p = { box: `0 0 ${W} ${H}`, art: (by || SCENES[n])[1](W, H, r, x) }; plates.set(key, p); return p;
+}
+function Plate({ i }) {
+  const p = plateOf(i.title || '', i.kind === 'clip'), now = !!i.id && S.images.now === i.id;
+  return html`<span class=${'nopic' + (now ? ' painting' : '')}><svg viewBox=${p.box} preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: p.art }} />${now && html`<em>Wird gemalt</em>`}</span>`;
+}
+
+/* ---------- painted pictures ---------- */
+
+// Only as long as the entry shows exactly the painted one. Whatever comes after, chosen or from the platform, is the real one
+const isDrawn = i => !!i.cover && i.drawn === i.cover;
+function setCover(i, cover) { i.cover = cover; delete i.drawn; delete i.paint; }
+// What each entry showed last, so that a picture that arrives while one looks fades in over it
+const shown = new Map();
+const cameOver = i => i.id && isDrawn(i) && shown.has(i.id) && shown.get(i.id) !== i.cover ? shown.get(i.id) : null;
+function settle(e, i, came) {
+  if (!i.id) return; if (came == null || calm.matches) { shown.set(i.id, i.cover); return; }
+  // the light goes out on the old one and comes back on the new one, the two never show through each other
+  e.previousElementSibling?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-in', fill: 'forwards' });
+  e.animate([{ opacity: 0 }, { opacity: 0, offset: .36 }, { opacity: 1 }], { duration: 1050, easing: 'ease-out' }).finished.catch(() => {}).then(() => { shown.set(i.id, i.cover); draw(); });
+}
+zentrale.on('images', x => { S.images = x; draw(); });
+
+function repaint(i) { i.paint = true; save(i); draw(); }
+// Beside "Bild wählen": says that this one is a placeholder, and asks for another
+function Painted({ i }) {
+  const asked = useRef(null), g = S.images, can = g.on || S.phone, busy = !!i.paint || (g.now === i.id);
+  useEffect(() => { const old = asked.current; if (!old || i.cover === old || !isDrawn(i)) return; asked.current = null; setTimeout(toast, 0, 'Neu gemalt', () => { i.cover = i.drawn = old; save(i); }); }, [i.cover]); // later: an effect may run within a render, and a toast draws at once
+  if (!isDrawn(i)) return g.now === i.id && html`<span class="pick-say">Wird gemalt</span>`;
+  return html`<span class="pick-say">Platzhalter</span>${can && html`<button class="pill small glass" disabled=${busy} onClick=${() => { asked.current = i.cover; repaint(i); }}>${!busy ? 'Neu malen' : S.phone ? 'Kommt vom Mac' : g.now !== i.id && g.until ? 'Kommt später' : 'Wird gemalt'}</button>`}`;
+}
+
+// Offered once, in one line, as long as something stands there without a picture
+function Offer({ list }) {
+  const g = S.images; if (S.mode !== 'own' || g.on !== false || g.later || !list.some(i => !i.cover)) return null;
+  const never = () => { g.later = true; draw(); zentrale.images('later').catch(say); };
+  return html`<p class="offer">Eine KI kann zu jedem neuen Titel ein Platzhalterbild malen, kostenlos.<button class="quiet" onClick=${() => openSheet({ type: 'connect', p: 'bilder' })}>Einrichten</button><button class="offer-x" aria-label="Nicht mehr anbieten" title="Nicht mehr anbieten" onClick=${never}><${Icon} n="x" s=${14} /></button></p>`;
+}
+
+const CLOUD = 'https://dash.cloudflare.com/';
+const imagesSay = () => { const g = S.images, t = g.trouble; return t?.kind === 'login' ? 'Bitte Schlüssel erneuern' : t?.kind === 'quota' && g.until ? `Weiter ${when(new Date(g.until)).toLowerCase()} um ${fTime(g.until)}` : g.now ? 'Malt gerade' : g.on ? 'Verbunden' : 'Noch nicht verbunden'; };
+const ImagesLink = ({ pick }) => html`<li><${Icon} n="image" s=${24} /><div><h2>Bilder</h2><p>${imagesSay()}</p></div><button class=${'pill small' + (S.images.on && S.images.trouble?.kind !== 'login' ? ' ghost' : '')} onClick=${() => pick('bilder')}>${S.images.on ? 'Ansehen' : 'Verbinden'}</button></li>`;
+function ConnectImages() {
+  const g = S.images, t = g.trouble, [f, setF] = useState({}), [again, setAgain] = useState(false), [busy, setBusy] = useState(false), id = useRef();
+  const put = k => e => setF({ ...f, [k]: e.currentTarget.value });
+  const link = e => { e.preventDefault(); if (busy || !f.token?.trim()) return; setBusy(true); zentrale.images('connect', f).then(x => { S.images = x; setF({}); setAgain(false); toast('Verbunden. Neue Titel bekommen jetzt ein Bild.'); }, x => { say(x); if (x.kind === 'account') id.current?.focus(); }).finally(() => setBusy(false)); };
+  if (g.on && !again) return html`<section class="connect done"><h1>${t?.kind === 'login' ? 'Cloudflare braucht einen neuen Schlüssel.' : 'Neue Titel bekommen ein Bild.'}</h1>
+    <p>${t && (t.kind !== 'quota' || g.until) ? `${t.text} ${g.until ? `Weiter geht es ${when(new Date(g.until)).toLowerCase()} um ${fTime(g.until)} von selbst.` : ''}` : 'Gemalt wird, solange die Zentrale auf diesem Mac läuft. Ein eigenes Bild oder das echte von der Plattform ersetzt den Platzhalter.'}</p>
+    <footer><button class="pill" data-focus onClick=${t?.kind === 'login' ? () => setAgain(true) : closeSheet}>${t?.kind === 'login' ? 'Schlüssel erneuern' : 'Fertig'}</button>${t?.kind !== 'login' && html`<button class="pill ghost" onClick=${() => setAgain(true)}>Neuer Schlüssel</button>`}<button class="quiet" onClick=${() => { zentrale.images('off').then(x => { S.images = x; draw(); }, say); closeSheet(); }}>Trennen</button></footer></section>`;
+  return html`<section class="connect"><h1>Ein Bild zu jedem Titel.</h1><p>Eine KI bei Cloudflare malt Platzhalter in deinem Stil, bis du ein eigenes Bild wählst. Das ist kostenlos, bis zu vierzig Bilder am Tag. Cloudflare bekommt dafür den Titel und, wenn er da ist, den Satz „Worum geht es?“.</p>
+    <ol><li><div><h2>Konto anlegen</h2><p>Der kostenlose Tarif genügt. Hast du schon ein Konto bei Cloudflare, geh gleich weiter.</p></div><${Out2} to=${CLOUD + 'sign-up'}>Öffnen</${Out2}></li>
+      <li><div><h2>Schlüssel erstellen</h2><p>Wähle „Use REST API“, dann „Create a Workers AI API Token“. Alles ist ausgefüllt, bestätige mit „Create API Token“.</p></div><${Out2} to=${CLOUD + '?to=/:account/ai/workers-ai'}>Öffnen</${Out2}></li>
+      <li class="drop keys"><form onSubmit=${link}><h2>Beides einsetzen</h2><p>Schlüssel und Account ID stehen auf derselben Seite. Sie bleiben verschlüsselt auf diesem Mac.</p>
+        <div><label for="key-token"><span class="sr">API Token</span><input id="key-token" type="password" autocomplete="off" spellcheck=${false} placeholder="API Token" value=${f.token || ''} onInput=${put('token')} /></label><label for="key-account"><span class="sr">Account ID</span><input id="key-account" ref=${id} autocomplete="off" spellcheck=${false} placeholder="Account ID" value=${f.account || ''} onInput=${put('account')} /></label><button class="pill" disabled=${!f.token?.trim() || busy}>${busy ? 'Wird geprüft' : 'Verbinden'}</button></div></form></li></ol></section>`;
+}

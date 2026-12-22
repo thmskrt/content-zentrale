@@ -76,13 +76,13 @@ function PackStep({ i }) {
 // Choosing the picture happens on the stage, by button or by dropping a file on it
 async function takePicture(i, f) {
   if (!f?.type.startsWith('image/')) return;
-  try { const old = i.cover; i.cover = await storePicture(f); save(i); toast(old ? 'Bild ersetzt' : 'Bild gewählt', () => { i.cover = old; save(i); }); } catch { toast('Das Bild ließ sich nicht speichern.'); }
+  try { const id = await storePicture(f), old = { cover: i.cover, drawn: i.drawn }; setCover(i, id); save(i); toast(old.cover && old.drawn !== old.cover ? 'Bild ersetzt' : 'Bild gewählt', () => { Object.assign(i, old); save(i); }); } catch { toast('Das Bild ließ sich nicht speichern.'); }
 }
 function PicturePick({ i }) {
   const file = useRef(), [busy, setBusy] = useState(false);
   const take = async f => { setBusy(true); await takePicture(i, f); setBusy(false); };
-  return html`<span class="pick"><input ref=${file} type="file" accept="image/*" class="sr" tabindex="-1" aria-hidden="true" onChange=${e => { take(e.currentTarget.files[0]); e.currentTarget.value = ''; }} />
-    <button class="pill small light" disabled=${busy} onClick=${() => file.current.click()}><${Icon} n="image" s=${18} />${busy ? 'Wird gespeichert' : i.cover ? 'Bild ersetzen' : 'Bild wählen'}</button></span>`;
+  return html`<span class="pick"><${Painted} i=${i} /><input ref=${file} type="file" accept="image/*" class="sr" tabindex="-1" aria-hidden="true" onChange=${e => { take(e.currentTarget.files[0]); e.currentTarget.value = ''; }} />
+    <button class="pill small light" disabled=${busy} onClick=${() => file.current.click()}><${Icon} n="image" s=${18} />${busy ? 'Wird gespeichert' : i.cover && !isDrawn(i) ? 'Bild ersetzen' : 'Bild wählen'}</button></span>`;
 }
 
 // Pictures are made small enough to load fast, then stored with the page. Without storage they stay in the entry itself.
@@ -129,7 +129,7 @@ function CutStep({ i }) {
   const list = [...marks].map(t => ({ t, at: lineAt(i.script, t) ?? 0, clip: D().items.find(x => x.kind === 'clip' && x.parent === i.id && x.quote === t) })).sort((a, b) => a.at - b.at);
   const make = m => {
     const chs = D().channels.filter(c => c.own && c.open), base = nextPost(i)?.at || iso(addDays(TODAY, 2));
-    const o = addItem({ title: m.t, kind: 'clip', state: 'work', cover: i.cover }); Object.assign(o, { parent: i.id, quote: m.t, pos: i.pos || '66% 50%', posts: chs.map((c, k) => ({ ch: c.id, at: iso(at(addDays(new Date(base), 1 + D().items.filter(x => x.parent === i.id && x !== o).length), ['12:00', '18:00', '11:00', '19:00'][k % 4])) })) });
+    const o = addItem({ title: m.t, kind: 'clip', state: 'work', cover: isDrawn(i) ? null : i.cover }); Object.assign(o, { parent: i.id, quote: m.t, pos: i.pos || '66% 50%', posts: chs.map((c, k) => ({ ch: c.id, at: iso(at(addDays(new Date(base), 1 + D().items.filter(x => x.parent === i.id && x !== o).length), ['12:00', '18:00', '11:00', '19:00'][k % 4])) })) });
     o.tasks.moment.forEach(t => t.done = true); save(o); draw(); toast('Clip angelegt', () => { D().items.splice(D().items.indexOf(o), 1); own.drop('items', o.id); });
   };
   return html`<h3 class="sub">Stellen für Clips</h3>
@@ -183,7 +183,7 @@ function SameClip({ i }) {
   if (!list.length) return null;
   const join = x => {
     const was = structuredClone(i), items = D().items, k = items.indexOf(x);
-    i.posts.push(...x.posts); i.titles = [...new Set([...(i.titles || [i.title]), x.title])]; i.cover ||= x.cover; i.dur ||= x.dur; i.note ||= x.note; i.parent ||= x.parent; items.splice(k, 1); own.drop('items', x.id); save(i); draw();
+    i.posts.push(...x.posts); i.titles = [...new Set([...(i.titles || [i.title]), x.title])]; if (x.cover && !isDrawn(x) && (!i.cover || isDrawn(i))) setCover(i, x.cover); i.dur ||= x.dur; i.note ||= x.note; i.parent ||= x.parent; items.splice(k, 1); own.drop('items', x.id); save(i); draw();
     toast('Zusammengelegt', () => { for (const q in i) delete i[q]; Object.assign(i, was); items.splice(k, 0, x); save(i); save(x); });
   };
   return html`<p class="same"><label for="same">Derselbe Clip wie</label><select id="same" onChange=${e => { const x = item(e.currentTarget.value); if (x) join(x); }}><option value="">Auswählen</option>${list.map(x => html`<option value=${x.id}>${PLATFORMS[chan(x.posts[0].ch)?.p]?.clip || ''}: ${x.title}</option>`)}</select></p>`;

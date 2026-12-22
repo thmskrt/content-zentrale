@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
@@ -8,7 +8,7 @@ const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another dat
 protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(begin);
 
-let win, data, google, tube, dir, update, phone;
+let win, data, google, tube, dir, update, phone, images;
 const say = (name, x) => { if (name === 'yt') phone?.soon(1500); if (win && !win.isDestroyed()) win.webContents.send(name, x); };
 
 /* ---------- what is kept beside the entries ---------- */
@@ -106,7 +106,7 @@ function numbers() {
   return counted.at = JSON.parse(JSON.stringify({ state: { ...s, busy: false }, curves: Object.fromEntries(Object.entries(curves).map(([k, c]) => [k, c.l])) }));
 }
 function adopt(patches) {
-  const before = watching(); data.saveMany(patches.map(([kind, id, , now]) => [kind, id, now])).catch(e => console.error(e)); say('adopt', patches);
+  const before = watching(); data.saveMany(patches.map(([kind, id, , now]) => [kind, id, now])).catch(e => console.error(e)); say('adopt', patches); images?.soon();
   if (watching() !== before) setTimeout(sync);
 }
 // Small copies of pictures, made once and kept. A card does not need the full size, a face even less
@@ -119,6 +119,12 @@ function tiny(name, file, w) {
     await fs.promises.mkdir(at, { recursive: true }); const n = to + '.neu'; await fs.promises.writeFile(n, i.resize({ width: Math.round(width * f), quality: 'best' }).toJPEG(84)); await fs.promises.rename(n, to); return to;
   }));
   made.set(key, p); p.catch(() => made.delete(key)); return p;
+}
+// A painted picture without any tint, so that it stands among the others as if it had always been there
+function grey(bytes) {
+  const i = nativeImage.createFromBuffer(bytes); if (i.isEmpty()) return bytes; const b = i.toBitmap();
+  for (let k = 0; k < b.length; k += 4) b[k] = b[k + 1] = b[k + 2] = (b[k] * 29 + b[k + 1] * 150 + b[k + 2] * 77) >> 8;
+  return nativeImage.createFromBitmap(b, i.getSize()).toJPEG(88);
 }
 // A picture for a small screen
 function small(bytes) { const i = nativeImage.createFromBuffer(bytes), { width, height } = i.getSize(); if (!width) return null; const f = Math.min(1, 720 / Math.min(width, height)); return f < 1 ? i.resize({ width: Math.round(width * f), quality: 'best' }).toJPEG(78) : bytes; }
@@ -133,6 +139,7 @@ function begin() {
   nets.tt = new Net('tiktok', new TikTok({ vault: vault('tiktok'), fetch: get, open })); nets.ig = new Net('instagram', new Instagram({ vault: vault('instagram'), fetch: get }));
   tube = new YouTube(google);
   phone = new Phone({ vault: vault('iphone'), mem: shelf('abgleich'), fetch: get, data, numbers, adopt, tell: say, small, ...(TEST && { pause: 20 }) });
+  images = new Images({ vault: vault('bilder'), mem: shelf('bilder'), fetch: get, items: () => data.all.items, save: b => data.addPicture(grey(b)), done: (was, now) => { adopt([['items', was.id, was, now]]); phone.soon(); }, tell: s => say('images', s), ...(TEST && { pause: 60 }) });
   update = new Update({ Z, fetch: get, tell: n => say('update', n) });
   app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
   { const i = nativeImage.createFromPath(path.join(PAGE, 'img/icon.png')); if (!i.isEmpty()) app.dock?.setIcon(i); } // so an update can bring a new icon too
@@ -152,10 +159,11 @@ function begin() {
     try { return { ok: true, v: await f(...a) }; } catch (x) { return { ok: false, message: x.message, kind: x.kind }; }
   });
   answer('restart', () => { app.relaunch(); app.quit(); });
-  answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), full: win.isFullScreen() }));
-  answer('save', async (kind, id, entry) => { const before = kind === 'channels' && watching(), done = data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); phone.soon(); await done; });
-  answer('saveMany', list => { phone.soon(); return data.saveMany(list); });
+  answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), images: images.state(), full: win.isFullScreen() }));
+  answer('save', async (kind, id, entry) => { const before = kind === 'channels' && watching(), done = data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); phone.soon(); images.soon(); await done; });
+  answer('saveMany', list => { phone.soon(); images.soon(); return data.saveMany(list); });
   answer('phone', async (what, x) => { if (what === 'connect') await phone.connect(x); else if (what === 'off') phone.disconnect(); else if (what === 'code') return phone.code(); else if (what === 'look') return phone.look(); else if (what === 'run') await phone.run(); return phone.state(); });
+  answer('images', async (what, x) => { if (what === 'connect') await images.connect(x); else if (what === 'off') images.disconnect(); else if (what === 'later') images.later(); return images.state(); });
   answer('picture', bytes => { if (bytes.byteLength > 3e7) throw new Error('Das Bild ist zu groß.'); return data.addPicture(bytes); });
   answer('sync', p => { if (nets[p]) nets[p].sync(); else sync(); });
   answer('connect', async (p, input) => { const n = nets[p]; if (!n) throw new Error('Unbekannter Dienst'); await n.api.connect(input); n.trouble = null; win?.show(); app.focus({ steal: true }); n.sync(); });
@@ -170,8 +178,8 @@ function begin() {
   menu(); window(); data.backup();
   if (data.restored) dialog.showMessageBox(win, { type: 'info', message: 'Deine Einträge wurden wiederhergestellt', detail: `Die gespeicherte Datei war nicht lesbar. Die Zentrale zeigt jetzt den Stand vom ${data.restored.split('-').reverse().join('.')}. Die alte Datei liegt noch im Datenordner.` });
   if (MAC && app.isPackaged && !app.isInApplicationsFolder()) offerInstall();
-  syncIfOld(5 * 6e4); setTimeout(lookQuietly, TEST ? 500 : 8e3);
-  setInterval(() => { syncIfOld(HOUR); lookQuietly(); }, 5 * 6e4); // checks often, fetches once an hour, also with the window closed
+  syncIfOld(5 * 6e4); images.soon(TEST ? 60 : 5e3); setTimeout(lookQuietly, TEST ? 500 : 8e3);
+  setInterval(() => { syncIfOld(HOUR); images.soon(); lookQuietly(); }, 5 * 6e4); // checks often, fetches once an hour, also with the window closed
   setInterval(() => { if (Date.now() - phone.at > (win && !win.isDestroyed() && win.isFocused() ? 25e3 : 5 * 6e4)) phone.run(); }, 3e4); setTimeout(() => phone.run(), TEST ? 300 : 3e3);
   powerMonitor.on('resume', () => setTimeout(() => syncIfOld(HOUR / 2), 15e3));
 }
@@ -191,7 +199,7 @@ function offerInstall() {
   if (k === 0) try { app.moveToApplicationsFolder(); } catch { dialog.showMessageBox(win, { type: 'warning', message: 'Das Verschieben hat nicht geklappt', detail: 'Zieh die App bitte im Finder selbst in den Ordner „Programme“.' }); }
 }
 
-const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com)\//;
+const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com)\//;
 function openOutside(url) { if (OUTSIDE.test(url)) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
 
 function window() {

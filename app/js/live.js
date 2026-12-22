@@ -51,7 +51,7 @@ function joinNet(p, m, keep) {
     if (!i) { i = { id: plainId(p, v.vid), kind: 'clip', title, titles: [title], cover: null, state: 'online', posts: [], tasks: tasksFor('clip', true), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: when0, home: c.id }; S.own.items.push(i); }
     let q = i.posts.find(x => x.ch === c.id); if (!q) i.posts.push(q = { ch: c.id });
     fill(q, v, [['views', v.views], ['likes', v.likes], ['stay', v.stay]]);
-    i.state = 'online'; i.dur ||= v.dur; i.cover ||= v.cover;
+    i.state = 'online'; i.dur ||= v.dur; if (v.cover && (!i.cover || isDrawn(i))) setCover(i, v.cover);
     keep('items', i, was);
   }
 }
@@ -72,7 +72,7 @@ function joinOwn(m, keep) {
     fill(p, v, [['views', v.views], ['likes', v.likes], ['fans', v.fans], [kind === 'clip' ? 'seen' : 'hold', v.hold], ['ctr', v.ctr]]);
     i.state = 'online'; i.dur = v.dur || i.dur;
     if (i.title !== v.title) { i.title = v.title; if (!(i.titles ||= []).includes(v.title)) i.titles.push(v.title); }
-    if (v.cover && (!i.cover || i.cover.startsWith('https:'))) i.cover = v.cover;
+    if (v.cover && (!i.cover || isDrawn(i) || i.cover.startsWith('https:'))) setCover(i, v.cover);
     keep('items', i, was);
   }
 }
@@ -169,7 +169,8 @@ function ConnectSheet() {
   if (!p) return html`<${Sheet} label="Verbindungen" cls="connect-sheet"><section class="connect"><h1>Verbindungen</h1>
     <ul class="links">${['yt', ...NETS].map(p => { const y = stateOf(p); return html`<li key=${p}><${Mark} p=${p} s=${24} /><div><h2>${PLATFORMS[p].name}</h2><p>${y.trouble?.kind === 'login' ? 'Bitte neu anmelden' : y.signed ? y.mine ? y.mine.channel.handle || y.mine.channel.name : 'Verbunden' : 'Noch nicht verbunden'}</p></div><button class=${'pill small' + (y.signed && y.trouble?.kind !== 'login' ? ' ghost' : '')} onClick=${() => pick(p)}>${y.signed ? 'Ansehen' : 'Verbinden'}</button></li>`; })}
       <li><${Mark} p="sc" s=${24} /><div><h2>Snapchat</h2><p>${SNAP}</p></div></li>
-      <li><${Icon} n="device-mobile" s=${24} /><div><h2>iPhone</h2><p>${S.pair.on ? S.pair.trouble && S.pair.trouble.kind !== 'offline' ? S.pair.trouble.text : S.pair.at ? `Abgeglichen ${syncedAt(S.pair.at)}` : 'Verbunden' : 'Noch nicht verbunden'}</p></div><button class=${'pill small' + (S.pair.on ? ' ghost' : '')} onClick=${() => { S.sheet = { type: 'phone' }; draw(); }}>${S.pair.on ? 'Ansehen' : 'Verbinden'}</button></li></ul></section></${Sheet}>`;
+      <li><${Icon} n="device-mobile" s=${24} /><div><h2>iPhone</h2><p>${S.pair.on ? S.pair.trouble && S.pair.trouble.kind !== 'offline' ? S.pair.trouble.text : S.pair.at ? `Abgeglichen ${syncedAt(S.pair.at)}` : 'Verbunden' : 'Noch nicht verbunden'}</p></div><button class=${'pill small' + (S.pair.on ? ' ghost' : '')} onClick=${() => { S.sheet = { type: 'phone' }; draw(); }}>${S.pair.on ? 'Ansehen' : 'Verbinden'}</button></li>${!S.phone && html`<${ImagesLink} pick=${pick} />`}</ul></section></${Sheet}>`;
+  if (p === 'bilder') return html`<${Sheet} label="Bilder" cls="connect-sheet"><${ConnectImages} /></${Sheet}>`;
   const name = y.mine?.channel.name || PLATFORMS[p].name, login = y.trouble?.kind === 'login';
   return html`<${Sheet} label=${PLATFORMS[p].name + '-Verbindung'} cls="connect-sheet">${y.signed && !S.sheet.fresh ? html`<section class="connect done"><h1>${login ? `${WANTS[p]} möchte, dass du dich neu anmeldest.` : `${name} ist verbunden.`}</h1><p>${login ? 'Deine bisherigen Zahlen bleiben erhalten.' : y.trouble?.text || (p === 'yt' && y.mine?.reachOff ? `Die Klickrate fehlt noch. ${y.mine.reachOff}` : 'Die Zahlen kommen jede Stunde neu, solange die Zentrale läuft.')}</p>
     <footer><button class="pill" data-focus onClick=${closeSheet}>Fertig</button><button class="pill ghost" disabled=${!!S.asking} onClick=${() => renew(p)}>Neu anmelden</button><button class="quiet" onClick=${() => { (p === 'yt' ? zentrale.signOut() : zentrale.disconnect(p)).catch(say); closeSheet(); }}>Trennen</button></footer></section>` : p === 'yt' ? html`<${Connect} />` : html`<${ConnectNet} p=${p} />`}</${Sheet}>`;
