@@ -3,7 +3,7 @@
 function Create({ c }) {
   const all = scoped(), work = byDate(all.filter(i => i.state === 'work')), main = PLATFORMS[c.p].wide ? 'long' : 'clip';
   const hero = work.find(i => i.kind === main) || work[0];
-  return html`<div class="page start create">
+  return html`<div class="page start make">
     ${hero ? html`<${Stage} key=${hero.id} i=${hero} />` : html`<${First} main=${main} any=${all.some(i => i.state === 'online')} />`}
     <${Shelves} c=${c} not=${hero} />
   </div>`;
