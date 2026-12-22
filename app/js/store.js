@@ -72,7 +72,9 @@ let draw = () => {};
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // Runs a change and redraws. "move" adds the page transition where the browser has one.
 // after() runs on the new page before it is shown.
+let waiting = null; // a change whose page transition has not begun yet
 function act(change, kind, after) {
+  waiting?.(); // it counts first, otherwise it would undo what comes now
   const run = () => { change(); draw(); after?.(); };
   // From tab to tab nothing is frozen: the next click counts even while things still move
   if (kind === 'tab' || kind === 'section') {
@@ -80,7 +82,8 @@ function act(change, kind, after) {
     const from = at(), turn = turnPage(); run(); turn?.(Math.sign(at() - from) || 1, kind === 'section'); return null;
   }
   if (kind === 'move' && document.startViewTransition && !calm.matches && document.visibilityState === 'visible') {
-    const t = document.startViewTransition(run);
+    const once = () => { if (waiting !== once) return; waiting = null; run(); }; waiting = once;
+    const t = document.startViewTransition(once);
     t.ready.catch(() => {}); t.finished.catch(() => {}); return t;
   }
   run(); return null;

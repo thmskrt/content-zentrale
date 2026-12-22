@@ -1,13 +1,13 @@
 {
   "name": "content-zentrale",
   "productName": "Content-Zentrale",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Hauptzentrale für die eigene Content-Produktion",
   "main": "main/boot.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test --test-force-exit test/units.test.js test/sync.test.js",
+    "test": "node --test --test-force-exit test/*.test.js",
     "build": "node build/build.mjs"
   },
   "devDependencies": {

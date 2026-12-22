@@ -6,7 +6,7 @@
   --plate: linear-gradient(180deg, #14303b, #0e232c); --edge: inset 0 1px 0 rgb(190 232 245 / .12), inset 0 0 0 .5px rgb(190 232 245 / .1); --onyx: var(--metal); --onyx-edge: var(--metal-edge); --lift: 1.25;
   --dial: "DIN Alternate", "DIN Condensed", "Bahnschrift", "Avenir Next Condensed", ui-rounded, system-ui, sans-serif; color: var(--ink);
 }
-:root:has(#main > .page.radar) { --page: #06131a; }
+:root:has(#main > .page.radar) { --page: #06131a; --page-scheme: dark; }
 :root:not(.phone):has(#main > .page.radar) #app { background: var(--night); } .pane:has(.page.radar) { background: var(--night); }
 :root:has(#main > .page.radar) #app .pill:not(.ghost, .glass, :disabled) { color: #000; } :root:has(#main > .page.radar) #app :focus-visible { outline-color: rgb(230 240 241 / .7); }
 :root:has(#main > .page.radar) #app .sheet { background: #0d1f27; } :root:has(#main > .page.radar) .g-logo canvas { filter: none; }

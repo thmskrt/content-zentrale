@@ -219,7 +219,7 @@ function Dock({ list }) {
   const items = list.length > 1 ? sectionsFor(S.tab) : [['start', 'Videos', 'film-strip']];
   return html`<div class="dock-row"><nav class="dock glass" aria-label="Bereiche" ref=${ref} data-still style=${`--n:${items.length}`}><i class="dock-lens" />
       ${items.map(([id, t, ic]) => html`<button key=${id} class="dk" data-v=${id} onClick=${() => { if (section() === id) { up(); return; } go({ v: id }); }}><span class="dk-ic"><${Icon} n=${ic} s=${25} /><${Icon} n=${ic + '-fill'} s=${25} /></span><span>${t}</span></button>`)}</nav>
-    <button class="plus metal" aria-label="Erstellen" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${24} /></button></div>`;
+    ${S.tab !== 'alle' && html`<button class="plus metal" aria-label="Erstellen" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${24} /></button>`}</div>`;
 }
 
 /* ---------- a video grows out of its picture ---------- */
