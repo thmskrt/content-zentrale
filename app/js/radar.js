@@ -1,32 +1,237 @@
-// Radar: videos of other channels that do far better than usual there, and the page of one watched channel.
+// Radar: what other channels show him. The instrument on the left, the strongest ideas, his watched channels and new ones on the right.
+// Every dot is a real video, every ray a real channel. What a score means is written down in signal.js.
 
-const RADAR = 18, factor = r => r.views / (chan(r.ch)?.usual || r.views);
-const times = f => nf1.format(f) + '×';
-function Out({ r, big, channel }) {
-  const done = D().items.some(i => i.from === r.id);
-  return html`<article class=${'out' + (big ? ' big' : '')}>
-    <div class="out-pic"><span class="thumb">${r.cover && html`<${Pic} i=${r} big=${big} />`}</span><b class="x">${times(factor(r))}</b></div>
-    <h3>${r.title}</h3><p class="meta">${channel && html`<span>${chan(r.ch).name}</span>`}${short(r.views)} Aufrufe · ${ago(r.at)}</p>
-    ${done ? html`<p class="noted"><${Icon} n="check" s=${16} />Als Idee gemerkt</p>` : html`<button class="pill small ghost" onClick=${() => openSheet({ type: 'create', kind: 'idea', from: r.id })}>Als Idee merken</button>`}
+const { Radar, Watched } = (() => {
+const WATCH = 'https://www.youtube.com/watch?v=', RAYS = 14, DOTS = 60, MORE = 4;
+const times = f => (f < 10 ? nf1.format(f) : num(f)) + '×', percent = f => num(f * 100) + ' %', glue = t => t.replace(/ /g, '\u00a0');
+const scan = () => S.mode === 'own' ? S.yt.radar || {} : {};
+zentrale.on('radar', r => { S.yt.radar = r; draw(); });
+
+/* ---------- reading: from entries to ideas ---------- */
+
+// Worked out once and kept until something in it has changed, the page is drawn far more often than that
+let read0 = {};
+function reading() {
+  const d = D(), foreign = d.channels.filter(c => !c.own), raw = (S.mode === 'own' ? scan().found : d.found) || [], judged = Signal.judged(d.log);
+  let sum = 0; for (const r of d.radar) sum += r.views + r.title.length; for (const i of d.items) sum += i.title.length + (i.from ? 7 : 0);
+  const key = [S.mode, +TODAY, d.items.length, d.radar.length, sum, scan().at, raw.length, judged.map(l => l.id + l.radar), foreign.map(c => c.id + c.name + c.usual + c.fans + c.cover)].join('|'); if (read0.key === key) return read0;
+  const topics = Signal.topics(d), no = new Set(judged.filter(l => l.radar !== 'yes').map(l => l.id.slice(2))), have = new Set(foreign.flatMap(c => [c.yt, c.handle?.toLowerCase()]));
+  const found = raw.filter(f => !no.has(f.id) && !have.has(f.id) && !have.has(f.handle?.toLowerCase())), by = new Map(), all = [];
+  for (const r of d.radar) { if (!by.has(r.ch)) by.set(r.ch, []); by.get(r.ch).push(r); }
+  const srcs = [...foreign.map(c => ({ id: c.id, c, name: c.name, face: c.cover, fans: c.fans, usual: c.usual, videos: by.get(c.id) || [] })), ...found.map(f => ({ id: f.id, f, name: f.name, face: f.face, fans: f.fans, usual: f.usual, near: f.near, videos: f.videos.map(v => ({ ...v, id: plainId('r', v.vid) })) }))];
+  for (const s of srcs) {
+    if (s.c) s.near = Math.max(.6, Signal.nearChannel(s.videos.slice(0, 12).map(v => v.title), '', topics).f); // he has chosen it himself
+    for (const v of s.videos) if (Signal.outlier({ ...v, usual: s.usual })) { const t = Signal.near(v.title, topics), fit = 1 - (1 - t.f) * (1 - .35 * s.near); all.push({ ...v, s, hit: t.hits[0], fit, p: Signal.potential({ views: v.views, usual: s.usual, fans: s.fans, at: v.at, fit }) }); }
+  }
+  all.sort((a, b) => b.p.score - a.p.score || (a.id < b.id ? -1 : 1));
+  return read0 = { key, all, srcs, found, foreign };
+}
+const notedAs = id => D().items.find(i => i.from === id);
+
+/* ---------- what he does with it ---------- */
+
+// Verdicts lie beside the daily figures: that kind is saved, backed up and synced already, and nothing there looks at entries without a channel
+function verdict(f, radar) {
+  const l = D().log, id = 'r-' + f.id, k = l.findIndex(x => x.id === id); if (k >= 0) l.splice(k, 1); if (!radar) { own.drop('log', id); return; }
+  const row = { id, radar, name: f.name, d: iso(new Date()).slice(0, 10), words: (f.hits || []).slice(0, 3).map(h => h.id) }; l.push(row); own.save('log', row);
+}
+function follow(f) {
+  const c = { id: 'k' + uid().slice(1), p: 'yt', own: false, open: false, seen: true, name: f.name, handle: f.handle || f.id, yt: f.id, fans: f.fans, usual: f.usual, cover: f.face || null };
+  D().channels.push(c); saveChannels(); verdict(f, 'yes');
+  const here0 = new Map(D().radar.map(r => [r.id, r]));
+  for (const v of f.videos) { const id = plainId('r', v.vid), r = here0.get(id); if (r) { r.ch = c.id; own.save('radar', r); } else D().radar.push({ id, vid: v.vid, ch: c.id, title: v.title, cover: v.cover, at: iso(new Date(v.at)), views: v.views, auto: true }); }
+  toast(`${f.name} steht jetzt bei deinen Kanälen`, () => { unlist(c); verdict(f, null); });
+}
+function refuse(f) { verdict(f, 'no'); toast(`${f.name} kommt nicht wieder`, () => verdict(f, null)); }
+function unlist(c) {
+  const d = D(), k = d.channels.indexOf(c), gone = d.radar.filter(r => r.ch === c.id && !r.kept && S.mode === 'own'); if (k < 0) return [k, []];
+  d.channels.splice(k, 1); own.drop('channels', c.id); d.radar = d.radar.filter(r => !gone.includes(r)); for (const r of gone) if (!r.auto) own.drop('radar', r.id); delete taken[c.id]; return [k, gone];
+}
+function removeWatched(c) {
+  const yt = c.yt || S.yt.watched?.[c.id]?.id, f = yt && { id: yt, name: c.name }, [k, gone] = unlist(c); if (f) verdict(f, 'off'); draw();
+  toast(`${c.name} entfernt`, () => { const d = D(); d.channels.splice(k, 0, c); saveChannels(); d.radar.push(...gone); for (const r of gone) if (!r.auto) own.save('radar', r); if (f) verdict(f, null); });
+}
+// A video of a channel he does not watch becomes an entry of its own the moment it turns into an idea
+function remember(x) {
+  if (!D().radar.some(r => r.id === x.id)) D().radar.push({ id: x.id, vid: x.vid, ch: x.s.id, who: x.s.name, title: x.title, cover: x.cover, at: iso(new Date(x.at)), views: x.views, auto: true });
+  openSheet({ type: 'create', kind: 'idea', from: x.id });
+}
+// "@name", a link to a channel, or just its name. null: nothing in it, video: a link to a single video
+function readChannel(text) {
+  let t = text.trim(); try { t = decodeURIComponent(t); } catch { /* as typed */ } if (!t) return null;
+  const link = /[/]|\.com|\.tv/.test(t), p = link && HOSTS.find(([, re]) => re.test(t.toLowerCase()))?.[0] || 'yt'; if (p === 'yt' && !/@/.test(t) && /youtu\.be\/|\/(watch|shorts|live|playlist)\b/.test(t)) return { video: true };
+  const handle = (/\/(UC[\w-]{22})/.exec(t) || /@([^\s/?#&]+)/.exec(t) || (link ? /\.[a-z]{2,}\/(?:c\/|user\/|add\/)?([^\s/?#]+)/i.exec(t) : [, t.replace(/\s+/g, '')]))?.[1]; return handle ? { p, handle: '@' + handle, name: link || /^@/.test(t) ? handle : t } : null;
+}
+
+/* ---------- the instrument ---------- */
+
+// Distance: how close to his topics. Size and light: potential. Direction: the channel, its picture stands at the rim.
+// Dots of one channel step aside only as far as they would cover each other.
+const IN = 8, OUT = 39.5, ring = fit => OUT - (OUT - IN) * fit ** 1.5, // stretched near the middle, where most of them are
+   spot = (deg, r) => [50 + r * Math.cos(deg * Math.PI / 180), 50 + r * Math.sin(deg * Math.PI / 180)], dotSize = score => 1.5 + 4.1 * (score / 100) ** 2;
+function layOut({ all, srcs }, top) {
+  const best = new Map(); for (const x of all) if (!best.has(x.s.id)) best.set(x.s.id, x.p.score);
+  const rays = [...srcs.filter(s => s.c && s.videos.length), ...srcs.filter(s => s.f && best.has(s.id))].sort((a, b) => !!b.c - !!a.c || (best.get(b.id) || 0) - (best.get(a.id) || 0)).slice(0, RAYS), step = 360 / Math.max(3, rays.length), dots = [];
+  rays.sort((a, b) => !!b.c - !!a.c); const at = new Map(rays.map((s, k) => [s.id, -90 - step * (rays.filter(x => x.c).length - 1) / 2 + k * step])), aside = Math.min(step * .17, 9);
+  // The three on the right come first, their score stands beside the dot and nothing may cover it
+  const full = (o, x, y, d) => Math.hypot(o.x - x, o.y - y) < (o.d + d) / 2 + .7 || (o.big && x + d / 2 > o.x && x - d / 2 < o.x + o.d / 2 + 6.5 && Math.abs(y - o.y) < d / 2 + 2);
+  for (const x of [...top, ...all.filter(x => !top.includes(x)).slice(0, DOTS)]) {
+    if (!at.has(x.s.id)) continue; const d = dotSize(x.p.score), r = ring(x.fit); let q;
+    for (const k of [0, 1, -1, 2, -2, 3, -3]) { q = spot(at.get(x.s.id) + k * aside, r); if (!dots.some(o => full(o, ...q, d))) break; }
+    dots.push({ i: x, x: q[0], y: q[1], d, big: top.includes(x) });
+  }
+  return { rays: rays.map(s => ({ s, deg: at.get(s.id) })), dots };
+}
+const light = id => { for (const e of document.querySelectorAll('[data-lit]')) e.removeAttribute('data-lit'); if (id) for (const e of document.querySelectorAll(`[data-dot="${CSS.escape(id)}"]`)) e.dataset.lit = ''; };
+
+function Scope({ r, top, busy, onPick }) {
+  const { rays, dots } = layOut(r, top), [on, setOn] = useState(null), box = useRef(), sweep = useRef(), cur = on && dots.find(d => d.i.id === on), me = D().channels.find(c => c.own && c.p === 'yt') || D().channels.find(c => c.own);
+  const src = me && faceOf(me);
+  // The hand turns only while something is being searched. At the end it does not stop dead, it fades
+  useEffect(() => { const e = sweep.current; if (!e || calm.matches) return; if (!busy) return; const a = e.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 3600, iterations: Infinity }), b = e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'forwards' }); return () => { const c = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }); c.finished.then(() => { a.cancel(); b.cancel(); c.cancel(); }, () => {}); }; }, [busy]);
+  const move = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...box.current.querySelectorAll('.dot')]; l[(l.indexOf(document.activeElement) + d + l.length) % l.length]?.focus(); };
+  return html`<div class=${'scope' + (busy ? ' busy' : '')} ref=${box} role="group" aria-label=${dots.length ? `Radar: ${dots.length} Videos von ${new Set(dots.map(d => d.i.s.id)).size} Kanälen` : 'Radar, noch leer'} onKeyDown=${move}>
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <defs><radialGradient id="depth"><stop offset="0" stop-color="#123542" /><stop offset="1" stop-color="#081a22" /></radialGradient></defs>
+      <circle class="disc" cx="50" cy="50" r=${OUT} />${[.75, .5, .25].map(f => html`<circle class="ring" cx="50" cy="50" r=${ring(f)} />`)}
+      ${rays.map(({ s, deg }) => { const [a, b] = spot(deg, IN), [x, y] = spot(deg, OUT); return html`<line key=${s.id} class=${'ray' + (cur?.i.s.id === s.id ? ' on' : '')} x1=${a} y1=${b} x2=${x} y2=${y} />`; })}
+    </svg>
+    <i class="sweep" ref=${sweep} aria-hidden="true" />
+    <span class="mid" aria-hidden="true">${src ? html`<img src=${src} alt="" />` : ''}</span>
+    ${rays.map(({ s, deg }) => { const [x, y] = spot(deg, 45), p = coverUrl(s.face, false, 96); return html`<span key=${s.id} class=${'rim' + (s.f ? ' new' : '') + (cur && cur.i.s.id !== s.id ? ' off' : '')} style=${`left:${x}%;top:${y}%`} title=${s.name}>${p ? html`<img src=${p} alt="" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; }} />` : ''}<b aria-hidden="true">${s.name.replace('@', '')[0]?.toUpperCase()}</b></span>`; })}
+    ${dots.map(({ i, x, y, d, big }, k) => html`<button key=${i.id} class=${'dot' + (notedAs(i.id) ? ' done' : '') + (on === i.id ? ' on' : '')} data-dot=${i.id} data-still tabindex=${k ? -1 : 0} style=${`left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--d:${d.toFixed(2)};--p:${(i.p.score / 100).toFixed(2)}`} aria-label=${`${i.title}, ${i.s.name}, Potential ${i.p.score}`}
+      onPointerEnter=${e => e.pointerType !== 'touch' && setOn(i.id)} onPointerLeave=${() => setOn(null)} onFocus=${() => setOn(i.id)} onBlur=${() => setOn(null)} onClick=${() => onPick(i)}><i />${big && html`<b>${i.p.score}</b>`}</button>`)}
+    ${cur && html`<span class=${'call' + (cur.x > 50 ? ' left' : '') + (cur.y > 70 ? ' up' : '')} style=${`left:${cur.x}%;top:${cur.y}%`} aria-hidden="true"><b>${cur.i.title}</b><span>${cur.i.s.name}</span></span>`}
+  </div>`;
+}
+
+/* ---------- one idea ---------- */
+
+// Why a video scores what it scores, as facts. The bars are as long as the points, together they are the score
+const REASONS = {
+  lift: x => html`<b>${times(x.p.factor)} so viel</b> wie dort üblich`,
+  reach: x => x.p.perFan >= 1.05 ? html`<b>${times(x.p.perFan)} so viele</b> Aufrufe wie Abos` : html`Aufrufe: <b>${percent(x.p.perFan)}</b> der Abos`,
+  fresh: x => x.p.days < 1 ? html`<b>${short(x.views)}</b> Aufrufe am ersten Tag` : html`<b>${short(x.views)}</b> Aufrufe, ${short(x.p.perDay)} am Tag`,
+  fit: x => x.hit?.like ? html`Wie dein <b>„${x.hit.like}“</b>` : x.hit ? html`Dein Thema: <b>${x.hit.say}</b>` : x.s.c ? 'Von einem Kanal, den du beobachtest' : 'Neues Thema für dich',
+};
+const Why = ({ x, only }) => html`<ul class="why">${(only || Object.keys(REASONS)).filter(k => x.p.part[k] != null && (k !== 'lift' || x.p.factor)).map(k => html`<li key=${k}><span class="part" style=${`--most:${Signal.MOST[k]};--is:${x.p.part[k].toFixed(3)}`} aria-hidden="true"><i /></span><span>${REASONS[k](x)}</span></li>`)}</ul>`;
+const onYt = vid => /^[\w-]{5,}$/.test(vid || '') && S.mode === 'own' ? () => zentrale.open(WATCH + vid).catch(say) : null;
+function Shot({ r, big }) {
+  const open = onYt(r.vid), pic = html`<span class="thumb">${r.cover || !open ? html`<${Pic} i=${r} big=${big} pos=${r.pos} />` : html`<${Pic} i=${r} />`}</span>`;
+  return open ? html`<button class="out-pic" aria-label=${`„${r.title}“ auf YouTube ansehen`} onClick=${open}>${pic}<i class="play" aria-hidden="true"><${Icon} n="play-fill" s=${16} /></i></button>` : html`<div class="out-pic">${pic}</div>`;
+}
+const Note = ({ id, onNote }) => notedAs(id) ? html`<p class="noted"><${Icon} n="check" s=${16} />Als Idee gemerkt</p>` : html`<button class="pill small ghost" onClick=${onNote}>Als Idee merken</button>`;
+const Who = ({ s, at }) => html`<p class="who"><${Face} c=${s.c || { p: 'yt', name: s.name, cover: s.face }} s=${24} /><span><b>${s.name}</b> · ${ago(at)}</span></p>`;
+
+function Idea1({ x, top }) {
+  return html`<article class=${'out' + (top ? ' top' : '')} data-idea=${x.id} tabindex="-1" onPointerEnter=${e => e.pointerType !== 'touch' && light(x.id)} onPointerLeave=${() => light(null)}>
+    <div class="out-side"><${Shot} r=${x} big=${top} />${top && html`<${Note} id=${x.id} onNote=${() => remember(x)} />`}</div>
+    <div class="out-in"><h3>${x.title}</h3><p class="score"><span class="sr">Potential </span><b>${x.p.score}</b><span>von 100</span></p>
+      <${Who} s=${x.s} at=${x.at} /><${Why} x=${x} only=${top ? null : ['lift', 'fit']} />${!top && html`<${Note} id=${x.id} onNote=${() => remember(x)} />`}</div>
   </article>`;
 }
-function Radar() {
-  const c = chan(S.tab), seen = D().channels.filter(x => !x.own && (!c || x.p === c.p)), ids = seen.map(x => x.id);
-  const list = sorted(D().radar.filter(r => ids.includes(r.ch) && factor(r) >= 1.5), factor, true), [some, end] = useSome('radar', list, RADAR);
-  if (!list.length) return html`<div class="page radar"><header class="page-head tall"><h1>${seen.length ? 'Gerade kein Ausreißer.' : `Du beobachtest noch niemanden${c ? ' auf ' + PLATFORMS[c.p].name : ''}.`}</h1>
-    <p>Hier erscheinen Videos fremder Kanäle, die weit über deren üblichen Aufrufen liegen.</p><button class="pill" onClick=${() => { S.preset = { p: c?.p, own: false }; go({}, 'neu', () => document.getElementById('new-handle')?.focus()); }}>Kanal beobachten</button></header></div>`;
-  return html`<div class="page radar"><header class="page-head tall"><h1>Ausreißer</h1><p>Videos beobachteter Kanäle, die ein Vielfaches ihrer üblichen Aufrufe erreichen.</p></header>
-    <div class="outs">${some.map((r, k) => html`<${Out} key=${r.id} r=${r} big=${k === 0} channel />`)}${end}</div></div>`;
+
+/* ---------- his channels ---------- */
+
+function AddChannel() {
+  const [t, setT] = useState(''), [wrong, setWrong] = useState('');
+  const add = e => {
+    e.preventDefault(); const c = readChannel(t); if (!c) return; if (c.video) { setWrong('Das ist der Link zu einem Video. Nimm den Link zum Kanal oder seinen @namen.'); return; }
+    const old = D().channels.find(x => x.p === c.p && x.handle?.toLowerCase() === c.handle.toLowerCase()), f = c.p === 'yt' && reading().found.find(x => x.handle?.toLowerCase() === c.handle.toLowerCase());
+    if (old) { setWrong(old.own ? 'Das ist dein eigener Kanal.' : `${old.name} steht schon hier.`); return; }
+    setT(''); setWrong(''); if (f) { follow(f); return; }
+    D().channels.push({ id: 'k' + uid().slice(1), p: c.p, own: false, open: false, seen: true, name: c.name, handle: c.handle, takt: PLATFORMS[c.p].wide ? 1 : 3, usual: 0, fans: 0 }); saveChannels(); draw();
+  };
+  return html`<form class="add" onSubmit=${add}><label class="sr" for="radar-add">Kanal hinzufügen</label><input id="radar-add" autocomplete="off" autocapitalize="off" spellcheck=${false} placeholder="@name oder Link" value=${t} onInput=${e => { setT(e.currentTarget.value); setWrong(''); }} /><button class="pill" disabled=${!t.trim()}>Hinzufügen</button></form>
+    ${wrong && html`<p class="wrong" role="alert">${wrong}</p>`}`;
+}
+function Listed({ c }) {
+  const own1 = S.mode === 'own', w = S.yt.watched?.[c.id], y = S.yt;
+  const line = c.missing ? 'YouTube findet diesen Namen nicht. Entferne ihn und nimm den Link zum Kanal.' : c.usual ? html`üblich <b>${short(c.usual)}</b> Aufrufe` : !own1 || w ? 'Noch keine Videos' : c.p !== 'yt' ? `${PLATFORMS[c.p].name} verrät nichts über fremde Kanäle, trag die Zahlen selbst ein` : !y.signed ? 'Wartet auf YouTube, oder trag Videos selbst ein' : y.busy || !y.trouble ? 'Wird geladen' : 'Ließ sich nicht laden';
+  return html`<li class=${c.missing ? 'bad' : ''}><button class="listed" onClick=${() => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); }}><${Face} c=${c} s=${44} /><span><b>${c.name}</b><span>${line}</span></span></button><button class="drop-x" aria-label=${`${c.name} entfernen`} title="Entfernen" onClick=${() => removeWatched(c)}><${Icon} n="x" s=${15} /></button></li>`;
 }
 
-// Tab of a channel one only watches: its uploads, newest first
-function Watched({ c }) {
-  const list = sorted(D().radar.filter(r => r.ch === c.id), r => r.at, true), [some, end] = useSome('watched', list, RADAR), [f, setF] = useState({ t: '', v: '' });
-  const own1 = S.mode === 'own' && !S.yt.watched[c.id]?.videos;
-  const add = e => { e.preventDefault(); const v = parseNum(f.v); if (!f.t.trim() || v == null) return; const r = { id: uid(), ch: c.id, title: f.t.trim(), cover: null, at: iso(new Date()), views: v }; D().radar.push(r); own.save('radar', r); setF({ t: '', v: '' }); draw(); };
-  return html`<div class="page radar"><header class="page-head tall"><h1>${c.name}</h1>
-    ${c.missing ? html`<p>YouTube findet keinen Kanal mit dem Namen ${c.handle}. Schließe den Tab und öffne ihn mit dem Link zum Kanal.</p>` : own1 && c.p === 'yt' && S.yt.signed ? html`<p>Die Videos werden geladen.</p>` : own1 ? html`<label class="usual" for="usual">Übliche Aufrufe je Video<input id="usual" inputmode="numeric" placeholder="0" value=${c.usual ? num(c.usual) : ''} onChange=${e => { c.usual = parseNum(e.currentTarget.value) || 0; saveChannels(); draw(); }} /></label>`
-      : html`<p>${short(c.fans)} ${PLATFORMS[c.p].fans}, üblich sind ${num(c.usual)} Aufrufe je Video.</p>`}</header>
-    ${own1 && !(c.p === 'yt' && S.yt.signed) && html`<form class="line-form" onSubmit=${add}><label class="sr" for="w-t">Titel des Videos</label><input id="w-t" placeholder="Titel eines Videos" autocomplete="off" value=${f.t} onInput=${e => setF({ ...f, t: e.currentTarget.value })} /><label class="sr" for="w-v">Aufrufe</label><input id="w-v" class="n" placeholder="Aufrufe" inputmode="numeric" autocomplete="off" value=${f.v} onInput=${e => setF({ ...f, v: e.currentTarget.value })} /><button class="pill">Merken</button></form>`}
-    <div class="outs even">${some.map(r => html`<${Out} key=${r.id} r=${r} />`)}${end}</div></div>`;
+/* ---------- new channels ---------- */
+
+const plainList = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l.at(-1);
+function reasonsFor(f) {
+  const like = f.hits.find(h => h.like), rest = f.hits.filter(h => !h.like), says = own => [...new Set(rest.filter(h => own === h.id.startsWith('f:')).map(h => `„${h.say.replace(/ …/, '\u00a0…')}“`))].slice(0, 2), about = says(false), form = says(true);
+  return [f.tip && html`Wird von <b>${f.tip}</b> empfohlen`, like && html`Macht Videos wie dein <b>„${like.like}“</b>`, about.length > 0 && html`Erzählt über <b>${plainList(about)}</b>`, form.length > 0 && html`Titel wie <b>${plainList(form)}</b>`].filter(Boolean).slice(0, 2);
 }
+function Newcomer({ f, not }) {
+  const v = f.videos.find(v => !not.has(plainId('r', v.vid))) || f.videos[0], id = v && plainId('r', v.vid);
+  return html`<article class="fresh-ch" data-found=${f.id}>
+    <header><${Face} c=${{ p: 'yt', name: f.name, cover: f.face }} s=${52} /><div><h3>${f.name}</h3><p>${f.fans ? html`<b>${glue(short(f.fans))}</b> Abos, letzte Videos bei ` : 'Letzte Videos bei '}<b>${glue(short(f.typical))}</b> Aufrufen</p></div></header>
+    <ul>${reasonsFor(f).map(t => html`<li>${t}</li>`)}</ul>
+    ${v && html`<div class="best"><${Shot} r=${{ ...v, id }} /><p><b>${v.title}</b><span>${glue(short(v.views) + ' Aufrufe')} · ${glue(ago(v.at))}</span></p></div>`}
+    <footer><button class="pill small light" onClick=${() => { follow(f); draw(); }}>Beobachten</button><button class="pill small ghost" onClick=${() => { refuse(f); draw(); }}>Nicht für mich</button></footer>
+  </article>`;
+}
+
+/* ---------- the page ---------- */
+
+// One line on what the search is doing, or on what is in its way. told: the page says it already, only the button is left
+function Status({ told }) {
+  const y = S.yt, r = scan(), t = r.trouble, demo = S.mode === 'demo';
+  const text = demo ? 'Im Beispiel sind alle Kanäle und Videos erfunden.' : !y.signed ? null : r.busy ? (r.seen?.now ? html`Sucht nach <b>„${r.seen.now}“</b>` : r.seen?.channels ? `Prüft die besten von ${num(r.seen.channels)} Kanälen` : 'Die Suche beginnt')
+    : t?.kind === 'quota' || r.left === 0 ? 'Für heute ist genug gesucht. Morgen geht es von selbst weiter.' : t?.kind === 'login' ? `Google möchte, dass du dich neu ${S.phone ? 'am Mac ' : ''}anmeldest.` : t ? t.text : r.at ? `Zuletzt gesucht ${syncedAt(new Date(r.at))}, danach jeden Tag von selbst.` : y.busy ? 'Zuerst werden deine Zahlen geladen.' : 'Noch nicht gesucht.';
+  const stop = demo || S.phone || t?.kind === 'quota' || r.left === 0, mute = told && !r.busy; if (!text || (mute && stop)) return null;
+  return html`<div class="status">${!mute && html`<p role="status">${text}</p>`}${stop ? null : t?.kind === 'login' ? html`<button class="pill small ghost" disabled=${!!S.asking} onClick=${() => renew('yt')}>Anmelden</button>` : html`<button class="pill small ghost" style=${r.busy ? 'visibility:hidden' : ''} onClick=${() => zentrale.radar().catch(say)}>${r.at ? 'Weitersuchen' : 'Suchen'}</button>`}</div>`;
+}
+// Nothing to show yet: says what is missing and offers the way there
+function Nothing({ r }) {
+  const y = S.yt, s = scan(), t = s.trouble;
+  if (S.mode === 'own' && !y.signed) return html`<header class="lead"><h1>Dein Radar braucht YouTube.</h1><p>Ist es verbunden, sucht die Zentrale jeden Tag Videos und neue Kanäle, die zu deinen Titeln und Ideen passen, und zeigt dir die drei stärksten.</p>${S.phone ? html`<p>Verbinden kannst du es am Mac.</p>` : html`<button class="pill" onClick=${() => openSheet({ type: 'connect', p: 'yt' })}>YouTube verbinden</button>`}</header>`;
+  if (s.busy || (!s.at && !t)) return html`<header class="lead"><h1>${s.busy ? 'Die erste Suche läuft.' : 'Gleich geht die Suche los.'}</h1><p>${s.busy ? 'Sie nimmt deine Titel und Ideen als Ausgangspunkt und prüft, welche fremden Videos gerade weit über dem Üblichen liegen. Das dauert einen Moment.' : S.phone ? 'Dein Mac sucht einmal am Tag. Was er findet, erscheint auch hier.' : 'Sie beginnt von selbst, sobald deine Zahlen da sind.'}</p></header>`;
+  if (t && !s.at) return html`<header class="lead"><h1>${{ offline: 'Gerade keine Verbindung.', quota: 'Heute nicht mehr.', login: 'Google fragt noch einmal nach.' }[t.kind] || 'Das hat noch nicht geklappt.'}</h1><p>${{ offline: 'Sobald YouTube erreichbar ist, holt die Zentrale die Suche nach.', quota: 'Google erlaubt nur eine bestimmte Menge an Anfragen am Tag. Morgen sucht die Zentrale von selbst.', login: 'Melde dich neu an, dann geht die Suche weiter.' }[t.kind] || t.text}</p></header>`;
+  return html`<header class="lead"><h1>Gerade kein Ausreißer.</h1><p>${r.srcs.length ? 'Keines der gefundenen Videos liegt deutlich über dem, was auf seinem Kanal üblich ist. Neue kommen mit jeder Suche.' : 'Die Suche hat noch keinen Kanal gefunden, der zu deinen Themen passt. Trag unten einen ein, den du gut findest, dann weiß sie besser, wonach sie sucht.'}</p></header>`;
+}
+const HEADS = { 1: 'Eine Idee mit Potential', 2: 'Zwei Ideen mit Potential', 3: 'Drei Ideen mit Potential' };
+
+function Radar() {
+  const h = here(), r = reading(), [old] = useState(() => new Set(D().items.map(i => i.from).filter(Boolean))), side = useRef(), [news, setNews] = useState(MORE);
+  if (S.mode === 'own' && S.own.state !== 'ok') return html`<${Waiting} />`;
+  // What was already an idea when he came here has done its job. It stays on the instrument, hollow
+  const list = Signal.deal(r.all.filter(x => !old.has(x.id)), x => x.s.id), n = Math.max(3, h.many?.ideas || 0), top = list.slice(0, 3), more = list.slice(3, n), shown = new Set(list.slice(0, n).map(x => x.id));
+  const grow = to => { (h.many ||= {}).ideas = to; draw(); };
+  const pick = x => {
+    const i = notedAs(x.id); if (i && !shown.has(x.id)) { openVideo(i.id); return; }
+    const k = list.indexOf(x); if (k >= n) grow(3 + Math.ceil((k - 2) / MORE) * MORE);
+    const e = document.querySelector(`.pane:not([inert]) [data-idea="${CSS.escape(x.id)}"], #main [data-idea="${CSS.escape(x.id)}"]`); if (!e) return; e.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); e.focus({ preventScroll: true }); if (!calm.matches) e.animate([{ background: 'rgb(255 199 61 / .16)' }, { background: 'transparent' }], { duration: 1300, easing: 'ease-out' });
+  };
+  return html`<div class=${'page radar' + (r.all.length ? '' : ' bare')}>
+    <aside class="watchman" ref=${side}><${Scope} r=${r} top=${top} busy=${!!scan().busy} onPick=${pick} />
+      ${r.all.length > 0 && html`<div class="legend"><p>Großer Punkt: viel Potential. Nah an der Mitte: passt zu deinen Themen.</p><ul>${r.foreign.length > 0 && html`<li><i class="l-rim" />Beobachtest du</li>`}${r.found.length > 0 && html`<li><i class="l-rim new" />Neu gefunden</li>`}${r.all.some(x => notedAs(x.id)) && html`<li><i class="l-dot done" />Schon deine Idee</li>`}</ul></div>`}
+      <${Status} told=${!top.length && !scan().at} /></aside>
+    <div class="reads">
+      ${top.length ? html`<header class="lead"><h1>${HEADS[top.length]}</h1></header><div class="tops">${top.map(x => html`<${Idea1} key=${x.id} x=${x} top />`)}</div>` : html`<${Nothing} r=${r} />`}
+      ${more.length > 0 && html`<div class="outs">${more.map(x => html`<${Idea1} key=${x.id} x=${x} />`)}</div>`}
+      ${list.length > n && html`<button class="pill ghost load" onClick=${() => grow(n + MORE)}>Mehr laden</button>`}
+      <section class="shelf"><header><h2>Deine Kanäle</h2></header><p class="sub-p">Was dort weit über dem Üblichen liegt, erscheint oben als Idee.</p><${AddChannel} />${r.foreign.length > 0 && html`<ul class="list">${r.foreign.map(c => html`<${Listed} key=${c.id} c=${c} />`)}</ul>`}</section>
+      ${r.found.length > 0 && html`<section class="shelf"><header><h2>Neue Kanäle für dich</h2></header><div class="newcomers">${r.found.slice(0, news).map(f => html`<${Newcomer} key=${f.id} f=${f} not=${shown} />`)}</div>${r.found.length > news && html`<button class="pill ghost load" onClick=${() => setNews(news + MORE)}>Mehr laden</button>`}</section>`}
+    </div></div>`;
+}
+
+/* ---------- tab of one watched channel ---------- */
+
+// Each bar is one upload, old to new. The line is what is usual there, a bar doubles in height with every fourfold
+function Echo({ list, usual }) {
+  const l = [...list].sort((a, b) => a.at < b.at ? -1 : 1).slice(-30); if (l.length < 3 || !usual) return null;
+  const high = f => clampTo(50 + Math.log2(f) * 14, 5, 100);
+  return html`<figure class=${'echo' + (l.length > 11 ? ' many' : '')} style=${`--n:${l.length}`}><div>${l.map(r => { const f = r.views / usual; return html`<button key=${r.id} class=${f >= Signal.OUTLIER ? 'hot' : ''} data-still style=${`--h:${high(f).toFixed(1)}%`} title=${r.title} aria-label=${`${r.title}, ${times(f)} so viel wie üblich`} onClick=${() => { const e = document.querySelector(`[data-idea="${CSS.escape(r.id)}"]`); e?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); e?.focus({ preventScroll: true }); }}><i /></button>`; })}</div><figcaption><span>${fShort(l[0].at)}</span><span>Linie: dort üblich</span><span>${fShort(l.at(-1).at)}</span></figcaption></figure>`;
+}
+const clampTo = (x, a, b) => Math.max(a, Math.min(b, x));
+
+function Watched({ c }) {
+  const all = D().radar.filter(r => r.ch === c.id), list = sorted(all, r => r.at, true), [some, end] = useSome('watched', list, 18), [f, setF] = useState({ t: '', v: '' });
+  const auto = c.p === 'yt' && S.yt.signed, own1 = S.mode === 'own' && !S.yt.watched[c.id]?.videos;
+  const add = e => { e.preventDefault(); const v = parseNum(f.v); if (!f.t.trim() || v == null) return; const r = { id: uid(), ch: c.id, title: f.t.trim(), cover: null, at: iso(new Date()), views: v }; D().radar.push(r); own.save('radar', r); setF({ t: '', v: '' }); draw(); };
+  return html`<div class="page radar one"><header class="lead who-is"><${Face} c=${c} s=${88} /><div><h1>${c.name}</h1>
+    ${c.missing ? html`<p>YouTube findet keinen Kanal mit dem Namen ${c.handle}. Entferne ihn auf dem Radar und trag ihn mit dem Link zum Kanal neu ein.</p>` : own1 && auto ? html`<p>Die Videos werden geladen.</p>` : own1 ? html`<label class="usual" for="usual">Übliche Aufrufe je Video<input id="usual" inputmode="numeric" placeholder="0" value=${c.usual ? num(c.usual) : ''} onChange=${e => { c.usual = parseNum(e.currentTarget.value) || 0; saveChannels(); draw(); }} /></label>`
+      : html`<p>${c.fans ? html`<b>${short(c.fans)}</b> ${PLATFORMS[c.p].fans}, üblich` : 'Üblich'} sind <b>${num(c.usual)}</b> Aufrufe je Video</p>`}</div></header>
+    ${own1 && !auto && html`<form class="line-form" onSubmit=${add}><label class="sr" for="w-t">Titel des Videos</label><input id="w-t" placeholder="Titel eines Videos" autocomplete="off" value=${f.t} onInput=${e => setF({ ...f, t: e.currentTarget.value })} /><label class="sr" for="w-v">Aufrufe</label><input id="w-v" class="n" placeholder="Aufrufe" inputmode="numeric" autocomplete="off" value=${f.v} onInput=${e => setF({ ...f, v: e.currentTarget.value })} /><button class="pill">Merken</button></form>`}
+    <${Echo} list=${all} usual=${c.usual} />
+    <div class="outs">${some.map(r => { const k = c.usual ? r.views / c.usual : 0; return html`<article key=${r.id} class=${'out' + (k >= Signal.OUTLIER ? ' hot' : '')} data-idea=${r.id} tabindex="-1"><${Shot} r=${r} /><div class="out-in"><h3>${r.title}</h3>${k > 0 && html`<p class="score"><b>${times(k)}</b></p>`}<p class="who"><span>${short(r.views)} Aufrufe · ${ago(r.at)}</span></p><${Note} id=${r.id} onNote=${() => openSheet({ type: 'create', kind: 'idea', from: r.id })} /></div></article>`; })}${end}</div></div>`;
+}
+return { Radar, Watched };
+})();

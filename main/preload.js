@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('zentrale', {
   saveMany: list => ask('saveMany', list),
   picture: bytes => ask('picture', bytes),
   sync: p => ask('sync', p),
+  radar: () => ask('radar'),
   connect: (p, input) => ask('connect', p, input),
   disconnect: p => ask('disconnect', p),
   copy: text => ask('copy', text),
@@ -18,5 +19,5 @@ contextBridge.exposeInMainWorld('zentrale', {
   phone: (what, x) => ask('phone', what, x),
   restart: () => ask('restart'),
   open: url => ask('open', url),
-  on: (name, f) => { if (['yt', 'menu', 'full', 'update', 'adopt', 'phone', 'picture', 'images'].includes(name)) ipc.on(name, (_, x) => f(x)); },
+  on: (name, f) => { if (['yt', 'radar', 'menu', 'full', 'update', 'adopt', 'phone', 'picture', 'images'].includes(name)) ipc.on(name, (_, x) => f(x)); },
 });

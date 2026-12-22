@@ -4,7 +4,7 @@ const dir = path.resolve(import.meta.dirname, '..'), out = path.resolve(process.
 const put = (name, b) => { files[name] = b; fs.mkdirSync(path.dirname(path.join(out, name)), { recursive: true }); fs.writeFileSync(path.join(out, name), b); };
 fs.rmSync(out, { recursive: true, force: true });
 let page = fs.readFileSync(at('app/index.html'), 'utf8'); const swap = (a, b) => { if (!page.includes(a)) throw new Error('index.html: ' + a); page = page.replace(a, b); };
-swap(/content="default-src[^"]*"/.exec(page)[0], `content="default-src 'self'; img-src 'self' data: blob: https://*.ytimg.com; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"`);
+swap(/content="default-src[^"]*"/.exec(page)[0], `content="default-src 'self'; img-src 'self' data: blob: https://*.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"`);
 swap('<html lang="de">', '<html lang="de" class="phone">');
 swap('<link rel="stylesheet" href="css/radar.css">', `<link rel="stylesheet" href="css/radar.css">
 <link rel="stylesheet" href="css/phone.css">
