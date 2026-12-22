@@ -46,13 +46,6 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 /* ---------- Start ---------- */
 
 .z-room { height: 268px; margin: -4px 0 6px; touch-action: pan-y; }
-.stage.next.first { position: static; display: block; height: auto; min-height: 0; overflow: visible; border-radius: 0; background: none; } .first::after { content: none; }
-.first .stage-in { display: grid; align-items: stretch; padding: 0; } .first-q { font-size: clamp(38px, 11.8vw, 52px); line-height: .98; max-width: none; }
-.first input { width: 100%; margin-top: 24px; height: 62px; padding: 0 20px; border: 0; border-radius: 22px; font-size: 20px; font-weight: 600; background: var(--plate); box-shadow: var(--edge); transition: box-shadow .25s; } .first input:focus { box-shadow: var(--edge), inset 0 0 0 1.5px rgb(255 255 255 / .7); }
-.first .pill { width: 100%; min-height: 60px; margin-top: 12px; font-size: 18px; }
-/* a video in production fills the top of the screen, glass floats above it */
-.start > .stage.next:not(.first) { height: 640px; max-height: 78vh; margin: calc(-14px - var(--head)) -16px 0; border-radius: 0 0 38px 38px; }
-.stage.next h1 { font-size: clamp(38px, 11vw, 50px); } .start > .stage .stage-pic::before { content: ""; position: absolute; inset: 0 0 auto; height: 190px; z-index: 1; background: linear-gradient(rgb(0 0 0 / .62), transparent); }
 .idea.new { background: var(--plate); box-shadow: var(--edge); color: #fff; } .idea.new ::placeholder { color: #8d8d92; } .idea.new .round { width: 44px; height: 44px; background: var(--metal); box-shadow: var(--metal-edge); color: #000; }
 .agenda .round { background: var(--plate); }
 
@@ -78,7 +71,7 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 .grab { flex: none; width: 40px; height: 5px; margin: 9px auto 5px; border-radius: 3px; background: rgb(255 255 255 / .34); }
 .sheet-in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 14px 22px calc(26px + var(--low)); border-radius: 38px 38px 0 0; }
 .typing .sheet-in { padding-bottom: 20px; }
-.create-sheet .giant { font-size: 34px; border-width: 2px; } .create-sheet footer { gap: 16px; } .create-sheet footer .pill { width: 100%; min-height: 58px; font-size: 18px; margin: 0; } .create-sheet .seg-ctl, .newtab .seg-ctl { display: flex; width: 100%; } .create-sheet .seg-ctl button, .newtab .seg-ctl button { flex: 1; text-align: center; min-height: 44px; font-size: 15px; }
+.newtab .seg-ctl { display: flex; width: 100%; } .newtab .seg-ctl button { flex: 1; text-align: center; min-height: 44px; font-size: 15px; }
 .search-sheet .sheet-in { padding: 6px 10px calc(20px + var(--low)); } .search-sheet .sheet-in { min-height: 46vh; }
 .connect-sheet h1 { font-size: 36px; } .chan-sheet .newtab { padding: 4px 0 0; } .chan-sheet .newtab h1 { font-size: 36px; } .newtab .giant { font-size: 28px; border-width: 2px; margin-top: 16px; } .newtab .plats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 22px 0; gap: 8px; } .newtab .plats button { height: 82px; } .newtab footer .pill { width: 100%; min-height: 58px; font-size: 18px; margin: 4px 0 0; }
 .sheet .plats button:not([aria-pressed="true"]), .sheet .pill.ghost, .sheet .closed button { background: rgb(255 255 255 / .09); } .sheet .seg-ctl { background: rgb(0 0 0 / .3); }

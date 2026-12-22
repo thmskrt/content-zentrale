@@ -178,11 +178,12 @@ const saveChannels = () => { if (S.mode === 'own') S.own.channels.forEach((c, k)
 
 /* ---------- actions on entries ---------- */
 
-// Next free release slot in the channel's rhythm: a week after its last planned long video
-function freeSlot(ch) {
-  const c = chan(ch); const planned = D().items.filter(i => i.kind === 'long').flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at).sort();
+// Next free release slot. What a channel lives on (videos, elsewhere clips) follows its rhythm, a Short beside the videos takes the next day without one.
+function freeSlot(ch, kind) {
+  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = D().items.filter(i => i.kind === k).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at).sort();
+  if (k !== main) { const busy = new Set(planned.map(a => a.slice(0, 10))); let d = at(addDays(TODAY, 1), '18:00'); while (busy.has(iso(d).slice(0, 10))) d = addDays(d, 1); return iso(d); }
   const last = planned.at(-1); const gap = Math.max(1, Math.round(7 / (c?.takt || 1)));
-  let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), '17:00');
+  let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), main === 'long' ? '17:00' : '18:00');
   while (d < new Date()) d = addDays(d, gap);
   return iso(d);
 }
@@ -195,7 +196,7 @@ function addItem({ title, kind = 'long', state = 'idea', ch, from, cover = null,
 function beginItem(o) {
   const ch = o.home || (chan(S.tab)?.own ? S.tab : D().channels.find(c => c.own && PLATFORMS[c.p].wide)?.id) || D().channels.find(c => c.own)?.id;
   const before = { state: o.state, posts: o.posts };
-  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: freeSlot(ch) }];
+  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: freeSlot(ch, o.kind) }];
   save(o); return before;
 }
 function removeItem(o) {
