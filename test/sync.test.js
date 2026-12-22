@@ -46,3 +46,6 @@ test('large contents, wrong key, quiet clean-up', async () => {
   const x = new A.Sync({ repo: mac.sync.repo, key: A.newKey(), read: () => state(), mem: { get: () => ({}), set() {} }, apply() {} }); await assert.rejects(x.run(), { kind: 'key' });
   assert.equal(await mac.sync.repo.tidy(), false); f.hub.date = Date.now() - 36e5; assert.equal(await mac.sync.repo.tidy(), true); assert.deepEqual(f.hub.fresh.parents, []); assert.equal(f.hub.moved.force, true); f.server.close();
 });
+test('two writes in the same moment: tried again, nothing dropped', async () => {
+  const { f, all: [mac] } = await devices(state(item('a'))), r = mac.sync.repo; f.mode.race = 2; assert.ok(await r.put('iphone.bin', new Uint8Array([1]))); assert.ok(f.hub.files.has('iphone.bin')); assert.equal(await r.put('iphone.bin', new Uint8Array([2]), 'alt'), null); f.server.close();
+});

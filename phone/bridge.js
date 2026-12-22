@@ -9,8 +9,8 @@ const db = new Promise((ok, no) => { const r = indexedDB.open('zentrale', 1); r.
 const act = async (store, mode, f) => { const t = (await db).transaction(store, mode), q = f(t.objectStore(store)); return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); };
 const read = (store, key) => act(store, 'readonly', s => s.get(key)), write = (store, key, x) => act(store, 'readwrite', s => s.put(x, key));
 
-let link = null, all = empty(), entries = {}, figures = null, outbox = [], at = 0, trouble = null, busy = null, again = false, timer = null, repo = null, epoch = 0;
-const ready = (async () => { const [l, a, e, f, o, t] = await Promise.all(['link', 'all', 'entries', 'figures', 'outbox', 'at'].map(k => read('box', k))); link = l || null; all = a || empty(); entries = e || {}; figures = f || null; outbox = o || []; at = t || 0; })();
+let noted = false, link = null, all = empty(), entries = {}, figures = null, outbox = [], at = 0, trouble = null, busy = null, again = false, timer = null, repo = null, epoch = 0;
+const ready = (async () => { const [l, a, e, f, o, t, n] = await Promise.all(['link', 'all', 'entries', 'figures', 'outbox', 'at', 'noted'].map(k => read('box', k))); link = l || null; all = a || empty(); entries = e || {}; figures = f || null; outbox = o || []; at = t || 0; noted = !!n; })();
 const store = l => new A.Repo({ fetch: (u, o) => fetch(u, o), repo: l.repo, token: l.token });
 const state = () => ({ on: !!link, repo: link?.repo || null, at, busy: !!busy, trouble });
 const NOTHING = { client: false, signed: false, busy: false, trouble: null, mine: null, watched: {}, net: {} };
@@ -23,6 +23,11 @@ async function pull(l) {
   const g = await repo.get('zahlen.bin', figures?.etag); if (!g || g === 'same' || g.sha === figures?.sha) return;
   figures = { ...await A.open(l.key, 'zahlen.bin', g.bytes), etag: g.etag, sha: g.sha }; await write('box', 'figures', figures); tell('yt', figures.state);
 }
+// Tells the Mac that this iPhone is paired. Tried again with every sync until it has arrived.
+async function note(l) {
+  if (noted) return; const old = await repo.get('iphone.bin');
+  if (await repo.put('iphone.bin', await A.seal(l.key, 'iphone.bin', { at: Date.now() }), old?.sha)) { noted = true; await write('box', 'noted', true); }
+}
 async function sendPictures(l) {
   while (outbox.length) { const id = outbox[0], b = await read('bild', id); if (b) await repo.put(`bild/${id}.bin`, await A.lock(l.key, id, new Uint8Array(b))); outbox = outbox.filter(x => x !== id); await write('box', 'outbox', outbox); }
 }
@@ -30,7 +35,7 @@ function run() {
   if (!link) return Promise.resolve(); if (busy) { again = true; return busy; }
   clearTimeout(timer); timer = null; const l = link, mine = epoch;
   busy = (async () => {
-    try { do { again = false; await sendPictures(l); await syncer(l).run(); await pull(l); } while (again && mine === epoch); if (mine !== epoch) return; at = Date.now(); trouble = null; missing.clear(); write('box', 'at', at); }
+    try { do { again = false; await sendPictures(l); await syncer(l).run(); await pull(l); await note(l); } while (again && mine === epoch); if (mine !== epoch) return; at = Date.now(); trouble = null; missing.clear(); write('box', 'at', at); }
     catch (e) { if (mine === epoch) { trouble = { kind: e.kind || 'other', text: e.kind ? e.message : 'Der Abgleich hat gerade nicht geklappt.' }; if (!e.kind) console.error(e); } }
   })().finally(() => { busy = null; tell('phone', state()); });
   return busy;
@@ -70,12 +75,12 @@ const mac = () => Promise.reject(new Error('Das geht nur am Mac.'));
 async function pair(code) {
   const l = A.readCode(code); if (!l) throw new Error('Das ist nicht der Code aus der Zentrale auf deinem Mac.');
   const before = { repo, entries }; repo = store(l); entries = {}; epoch++;
-  try { await syncer(l).run(); await pull(l).catch(e => { if (e.kind !== 'offline') throw e; }); let sha = null; const old = await repo.get('iphone.bin'); if (old) sha = old.sha; await repo.put('iphone.bin', await A.seal(l.key, 'iphone.bin', { at: Date.now() }), sha); }
+  try { await syncer(l).run(); await pull(l).catch(e => { if (e.kind !== 'offline') throw e; }); noted = false; await write('box', 'noted', false); await note(l).catch(() => {}); }
   catch (e) { ({ repo, entries } = before); await write('box', 'entries', entries); throw e.kind === 'login' ? new Error('Dieser Code gilt nicht mehr. Scanne den, der jetzt am Mac steht.') : e; }
   link = l; at = Date.now(); trouble = null; await write('box', 'link', l); await write('box', 'at', at); navigator.storage?.persist?.().catch(() => {});
 }
 async function off() {
-  await Promise.race([run(), new Promise(ok => setTimeout(ok, 4000))]); epoch++; clearTimeout(timer); timer = null; await busy; link = null; repo = null; all = empty(); entries = {}; figures = null; outbox = []; at = 0; trouble = null; for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear();
+  await Promise.race([run(), new Promise(ok => setTimeout(ok, 4000))]); epoch++; clearTimeout(timer); timer = null; await busy; link = null; repo = null; all = empty(); entries = {}; figures = null; outbox = []; at = 0; noted = false; trouble = null; for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear();
   await act('box', 'readwrite', s => s.clear()); await act('bild', 'readwrite', s => s.clear()); location.replace(location.pathname);
 }
 window.zentrale = {

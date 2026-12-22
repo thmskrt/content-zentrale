@@ -104,8 +104,14 @@ class Repo {
   // GitHub wants one write after the other. Answers the new sha, or null when somebody else was faster.
   put(name, bytes, sha) {
     const run = async () => {
-      const r = await this.ask(this.path(name), { method: 'PUT', body: { message: 'Abgleich', content: to64(bytes), ...(sha && { sha }) } });
-      if (r.status === 409 || r.status === 422) return null;
+      let r;
+      for (let k = 0; ; k++) {
+        r = await this.ask(this.path(name), { method: 'PUT', body: { message: 'Abgleich', content: to64(bytes), ...(sha && { sha }) } });
+        if (r.status === 422) return null; if (r.status !== 409) break;
+        if (/does not match/.test((await r.json().catch(() => ({}))).message)) return null;
+        if (k === 4) throw fault('later', 'Der Abgleich kam gerade nicht durch.'); // the other device wrote another file in the same moment
+        await new Promise(ok => setTimeout(ok, 300 * (k + 1) + Math.random() * 400));
+      }
       if (r.status === 404) throw fault('rights', 'Der Schlüssel passt nicht zu diesem Speicher.'); if (!r.ok) throw fault('later', 'GitHub antwortet gerade nicht.');
       return (await r.json()).content.sha;
     };

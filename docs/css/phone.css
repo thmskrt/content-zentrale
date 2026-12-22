@@ -1,6 +1,9 @@
 /* Only on the iPhone: room for the camera and the home bar, sizes for thumbs */
 html { background: #000; } body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 #top { padding-top: env(safe-area-inset-top); }
+/* From the home screen iOS counts the page too short by the height of the status bar, 100vh is the whole screen */
+@media (display-mode: standalone) and (orientation: portrait) { html, body { height: 100vh; } main.gate { min-height: 100vh; } }
+@media (max-width: 640px) { .strip { flex-wrap: nowrap; padding: 6px 0 0; } .tabs { flex: 1 1 0; margin-left: 0; } .strip-end { order: 4; height: 48px; padding-left: 0; } }
 main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 @media (min-width: 641px) { .strip { padding-left: max(14px, env(safe-area-inset-left)); } }
 .veil { padding-top: calc(12px + env(safe-area-inset-top)); }

@@ -53,7 +53,7 @@ module.exports = function fake(opt = {}) {
     if (r.startsWith('/contents/')) {
       const name = r.slice(10), f = hub.files.get(name);
       if (q.method === 'PUT') {
-        if (mode.gh === 'late') { mode.gh = null; return [409, {}]; } if ((f?.sha || undefined) !== d.sha) return [f && !d.sha ? 422 : 409, {}];
+        if (mode.gh === 'late') { mode.gh = null; return [409, {}]; } if (mode.race) { mode.race--; return [409, { message: 'is at c1 but expected c0' }]; } if ((f?.sha || undefined) !== d.sha) return [f && !d.sha ? 422 : 409, { message: `${name} does not match ${d.sha}` }];
         const b = Buffer.from(d.content, 'base64'), s = sha(b); hub.files.set(name, { b, sha: s }); hub.writes++; hub.date = Date.now(); if (mode.gh === 'lost') { mode.gh = null; return [502, {}]; } return [f ? 200 : 201, { content: { sha: s } }];
       }
       if (!f) { const l = [...hub.files.keys()].filter(x => x.startsWith(name + '/')); return l.length ? [200, l.map(x => ({ name: x.split('/').pop() }))] : [404, {}]; }
