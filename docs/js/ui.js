@@ -4,6 +4,9 @@ const { html, render, useState, useEffect, useLayoutEffect, useRef } = htmPreact
 
 const Icon = ({ n, s = 24 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 256 256" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
 const Mark = ({ p, s = 18 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" aria-hidden="true"><path d=${MARKS[p]} /></svg>`;
+// A channel's face: its own picture, else that of its brand, else its first letter. The platform sits in a notch at the edge
+const faceOf = c => coverUrl(c.cover || (c.own && D().channels.find(x => x.own && x.brand && x.brand === c.brand && x.cover)?.cover)) || (c.own && brandOf(c)?.logo) || null;
+const Face = ({ c, s = 30 }) => { const src = faceOf(c); return html`<span class="face" style=${`--s:${s}px`}><span class="face-pic">${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span><${Mark} p=${c.p} s=${Math.round(s * .47)} /></span>`; };
 const Logo = ({ src, s = 26 }) => html`<img class="logo" src=${src} width=${s} height=${s} alt="" />`;
 
 // Picture of a video. Without one, the title is the picture.
@@ -90,54 +93,6 @@ function closeTab(c) {
   toast(`${c.own ? PLATFORMS[c.p].name : c.name} geschlossen`, () => { c.open = true; saveChannels(); was === c.id ? go({}, c.id) : draw(); });
 }
 
-let dragTab = null;
-function Tab({ id, c, label, glyph }) {
-  const on = S.tab === id, delta = c && !on ? news(c) : '';
-  const drop = e => {
-    if (!dragTab || !c || dragTab === c || dragTab.own !== c.own) return; e.preventDefault();
-    const l = D().channels, from = l.indexOf(dragTab), to = l.indexOf(c); if (from === to) return;
-    l.splice(from, 1); l.splice(to, 0, dragTab); draw();
-  };
-  return html`<div class=${'tab' + (on ? ' on' : '') + (c && !c.own ? ' named' : '')} draggable=${!!c} onDragStart=${() => dragTab = c} onDragEnd=${() => { dragTab = null; saveChannels(); }} onDragOver=${e => { if (dragTab) { e.preventDefault(); drop(e); } }}>
-    <button class="tab-hit" role="tab" id=${'tab-' + id} aria-selected=${on} tabindex=${on ? 0 : -1} title=${on ? null : label} onClick=${() => { if (!on) go({}, id); else restoreScroll(0); }}
-      onAuxClick=${e => { if (e.button === 1 && c) closeTab(c); }}>
-      ${glyph}<span class="tab-name">${label}</span>${delta && html`<span class="tab-new" title=${c.own ? 'Neue Aufrufe seit deinem letzten Blick' : 'Neue Videos seit deinem letzten Blick'}>${delta}</span>`}
-    </button>
-    ${c && html`<button class="tab-x" aria-label=${label + ' schließen'} onClick=${() => closeTab(c)}><${Icon} n="x" s=${12} /></button>`}
-  </div>`;
-}
-
-function Strip() {
-  const tabs = openTabs(), seen = tabs.filter(c => !c.own), groups = [];
-  // one's own channels stand together by brand, each brand with its picture
-  for (const c of tabs) if (c.own) { const key = c.brand || c.name, b = brandOf(c); let g = groups.find(x => x.key === key); if (!g) groups.push(g = { key, name: b?.name || c.name, logo: b?.logo, list: [] }); g.list.push(c); }
-  const keys = e => {
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
-    const l = [...e.currentTarget.querySelectorAll('[role=tab]')], k = l.indexOf(document.activeElement); if (k < 0) return;
-    e.preventDefault(); l[(k + d + l.length) % l.length].focus();
-  };
-  // when the row is too long, one's own tabs give up their name first: the platform's mark beside the brand says the same
-  const row = useRef(), fit = () => { const el = row.current; if (!el) return; const long = () => el.scrollWidth > el.clientWidth + 1; el.classList.remove('tight', 'over'); if (long()) el.classList.add('tight'); if (long()) el.classList.add('over'); };
-  useLayoutEffect(fit);
-  useEffect(() => { const o = new ResizeObserver(fit); o.observe(row.current); return () => o.disconnect(); }, []);
-  useEffect(() => { document.querySelector('.tab.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }, [S.tab]);
-  return html`<div class="strip">
-    <div class="tabs" role="tablist" aria-label="Kanäle" ref=${row} onKeyDown=${keys}>
-      <${Tab} id="alle" label="Alle" glyph=${html`<${Icon} n="squares-four-fill" s=${18} />`} />
-      ${groups.map(g => html`<span class="tab-group" key=${'g' + g.key} title=${g.name}>${g.logo ? html`<${Logo} src=${g.logo} />` : html`<i>${g.name[0]}</i>`}</span>
-        ${g.list.map(c => html`<${Tab} key=${c.id} id=${c.id} c=${c} label=${PLATFORMS[c.p].name} glyph=${html`<${Mark} p=${c.p} />`} />`)}`)}
-      ${seen.length > 0 && html`<span class="tab-group" title="Beobachtete Kanäle"><i><${Icon} n="eye-fill" s=${15} /></i></span>`}
-      ${seen.map(c => html`<${Tab} key=${c.id} id=${c.id} c=${c} label=${c.name} glyph=${html`<${Mark} p=${c.p} />`} />`)}
-      ${S.tab === 'neu'
-        ? html`<${Tab} id="neu" label="Neuer Tab" glyph=${html`<${Icon} n="plus" s=${16} />`} />`
-        : html`<button class="tab-add" aria-label="Neuer Tab" title="Neuer Tab" onClick=${() => go({}, 'neu', () => document.getElementById('new-handle')?.focus())}><${Icon} n="plus" s=${18} /></button>`}
-    </div>
-    <div class="strip-end">
-      <button class="find" aria-label="Suchen" title="Suchen ( / )" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${20} /></button>
-      <button class="create" title="Erstellen ( N )" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${18} /><span>Erstellen</span></button>
-    </div>
-  </div>`;
-}
 // Outside the tabs, two own channels on the same platform need their name. Otherwise the platform is enough.
 const tabName = c => D().channels.filter(x => x.own && x.p === c.p).length > 1 ? `${c.name}, ${PLATFORMS[c.p].name}` : PLATFORMS[c.p].name;
 

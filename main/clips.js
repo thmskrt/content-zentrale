@@ -36,11 +36,12 @@ class TikTok {
   }
   async read() {
     const { user } = await this.call('user/info/?fields=open_id,display_name,follower_count,likes_count,video_count'), videos = []; let cursor;
+    const face = await this.call('user/info/?fields=avatar_url').then(x => x.user.avatar_url, () => null); // asked for on its own: without it the numbers still come
     do {
       const d = await this.call('video/list/?fields=id,title,video_description,create_time,duration,cover_image_url,view_count,like_count,comment_count,share_count', { max_count: 20, ...(cursor && { cursor }) });
       videos.push(...(d.videos || [])); cursor = d.has_more ? d.cursor : null;
     } while (cursor && videos.length < 500);
-    return { channel: { id: user.open_id, name: user.display_name, handle: null, fans: user.follower_count ?? 0 }, videos: videos.map(v => ({ vid: String(v.id), title: firstLine(v.title || v.video_description), at: new Date(v.create_time * 1000).toISOString(), dur: v.duration || null, views: v.view_count ?? null, likes: v.like_count ?? null, cover: v.cover_image_url || null })) };
+    return { channel: { id: user.open_id, name: user.display_name, handle: null, fans: user.follower_count ?? 0, face }, videos: videos.map(v => ({ vid: String(v.id), title: firstLine(v.title || v.video_description), at: new Date(v.create_time * 1000).toISOString(), dur: v.duration || null, views: v.view_count ?? null, likes: v.like_count ?? null, cover: v.cover_image_url || null })) };
   }
 }
 
@@ -79,7 +80,7 @@ class Instagram {
   }
   async read(old) {
     await this.renew();
-    const { id } = this.vault.get(), me = await this.call('/' + id, { fields: 'id,username,name,followers_count' }), media = []; let next = `/${id}/media`, o = { fields: 'id,caption,media_type,media_product_type,timestamp,thumbnail_url,like_count', limit: 50 };
+    const { id } = this.vault.get(), me = await this.call('/' + id, { fields: 'id,username,name,followers_count' }), face = await this.call('/' + id, { fields: 'profile_picture_url' }).then(x => x.profile_picture_url, () => null), media = []; let next = `/${id}/media`, o = { fields: 'id,caption,media_type,media_product_type,timestamp,thumbnail_url,like_count', limit: 50 };
     while (next && media.length < 300) {
       const d = await this.call(next, o); media.push(...(d.data || []));
       const after = d.paging?.next && d.paging.cursors?.after; if (!after) next = null; o = { ...o, after };
@@ -90,7 +91,7 @@ class Instagram {
       insights[m.id] = had && Date.now() - had.at < (age < 14 * DAY ? 0 : DAY) ? had : await this.insight(m.id, had); // young clips every time, old ones once a day
     }
     const u = Object.values(insights).some(x => x.skip > 1) ? 1 : 100;
-    return { insights, channel: { id, name: me.name || me.username, handle: '@' + me.username, fans: me.followers_count ?? 0 }, videos: list.map(m => { const x = insights[m.id]; return { vid: m.id, title: firstLine(m.caption), at: new Date(m.timestamp).toISOString(), dur: null, views: x.views ?? null, likes: m.like_count ?? null, stay: x.skip != null ? 100 - x.skip * u : null, cover: m.thumbnail_url || null }; }) };
+    return { insights, channel: { id, name: me.name || me.username, handle: '@' + me.username, fans: me.followers_count ?? 0, face }, videos: list.map(m => { const x = insights[m.id]; return { vid: m.id, title: firstLine(m.caption), at: new Date(m.timestamp).toISOString(), dur: null, views: x.views ?? null, likes: m.like_count ?? null, stay: x.skip != null ? 100 - x.skip * u : null, cover: m.thumbnail_url || null }; }) };
   }
   async insight(id, had) {
     const get = async metric => Object.fromEntries((await this.call(`/${id}/insights`, { metric })).data.map(x => [x.name, x.values?.[0]?.value ?? x.total_value?.value]));

@@ -179,7 +179,7 @@ function Head() {
     <div class="chips glass" role="tablist" aria-label="Kanäle" ref=${row} onScroll=${() => { edge(); Logo3.show(); }}>
       <${Lens} pick='[aria-selected="true"]' at=${S.tab} />
       <button class="chip z" role="tab" id="tab-alle" aria-selected=${S.tab === 'alle'} aria-label="Alle Kanäle" onClick=${() => pick('alle')}><span class="z-word" aria-hidden="true">Alle</span><canvas class="z-slot" ref=${slot} aria-hidden="true" /></button>
-      ${openTabs().map(c => html`<button key=${c.id} class="chip" role="tab" id=${'tab-' + c.id} aria-selected=${S.tab === c.id} onClick=${() => pick(c.id)}><${Mark} p=${c.p} s=${17} /><span>${c.own ? tabName(c) : c.name}</span></button>`)}
+      ${openTabs().map(c => html`<button key=${c.id} class="chip" role="tab" id=${'tab-' + c.id} aria-selected=${S.tab === c.id} onClick=${() => pick(c.id)}><${Face} c=${c} s=${28} /><span>${c.own ? tabName(c) : c.name}</span></button>`)}
       <button class="chip add" aria-label="Kanäle bearbeiten" onClick=${() => openSheet({ type: 'neu' })}><${Icon} n="plus" s=${17} /></button>
     </div>
     <button class="rnd glass find" aria-label="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${20} /></button>
@@ -293,7 +293,7 @@ Sheet = function ({ label, children, cls = '' }) {
 };
 // Channels are opened and closed in one place
 const ChannelSheet = () => html`<${Sheet} label="Kanäle" cls="chan-sheet"><${NewTab} />
-  ${openTabs().length > 0 && html`<section class="shelf"><header><h2>Offen</h2></header><ul class="opened">${openTabs().map(c => html`<li key=${c.id}><${Mark} p=${c.p} s=${20} /><span>${c.own ? tabName(c) : c.name}</span><button class="pill small ghost" onClick=${() => closeTab(c)}>Schließen</button></li>`)}</ul></section>`}</${Sheet}>`;
+  ${openTabs().length > 0 && html`<section class="shelf"><header><h2>Offen</h2></header><ul class="opened">${openTabs().map(c => html`<li key=${c.id}><${Face} c=${c} s=${34} /><span>${c.own ? tabName(c) : c.name}</span><button class="pill small ghost" onClick=${() => closeTab(c)}>Schließen</button></li>`)}</ul></section>`}</${Sheet}>`;
 
 /* ---------- moving around ---------- */
 

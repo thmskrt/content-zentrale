@@ -57,7 +57,7 @@ async function net(Kind, opt) {
 test('TikTok: sign-in with a hex challenge, all pages, expired key', async t => {
   const { f, api, box } = await net(TikTok); t.after(() => f.server.close());
   await assert.rejects(api.connect({}), /fehlen/); await api.connect({ key: 'k', secret: 's' }); assert.equal(box().refresh, 'trt'); assert.ok(f.log.some(x => /^consent S256 tt [0-9a-f]{64}$/.test(x)));
-  const m = await api.read(); assert.equal(m.channel.fans, 1204); assert.equal(m.videos.length, 22); assert.equal(m.videos[0].title, 'One question.'); assert.equal(m.videos[1].title, 'You are the trolley'); assert.equal(m.videos[0].views, 88000);
+  const m = await api.read(); assert.equal(m.channel.fans, 1204); assert.match(m.channel.face, /ich\.jpg/); f.mode.face = false; assert.equal((await api.read()).channel.face, null); assert.equal(m.videos.length, 22); assert.equal(m.videos[0].title, 'One question.'); assert.equal(m.videos[1].title, 'You are the trolley'); assert.equal(m.videos[0].views, 88000);
   f.mode.tt = 'grant'; api.access = null; await assert.rejects(api.read(), e => e.kind === 'login'); assert.ok(box().client);
 });
 test('Instagram: both kinds of keys, reels only, missing metric', async t => {

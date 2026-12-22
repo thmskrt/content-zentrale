@@ -71,6 +71,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // after() runs on the new page before it is shown.
 function act(change, kind, after) {
   const run = () => { change(); draw(); after?.(); };
+  // From tab to tab nothing is frozen: the next click counts even while things still move
+  if (kind === 'tab') { const l = ['alle', ...openTabs().map(c => c.id), 'neu'], from = l.indexOf(S.tab), turn = turnPage(); run(); turn?.(Math.sign(l.indexOf(S.tab) - from) || 1); return null; }
   if (kind === 'move' && document.startViewTransition && !calm.matches && document.visibilityState === 'visible') {
     const t = document.startViewTransition(run);
     t.ready.catch(() => {}); t.finished.catch(() => {}); return t;
@@ -94,7 +96,7 @@ function go(patch, tab = S.tab, after) {
     if (patch.v && h.v + (h.id || '') !== was) h.scroll = 0;
     if (chan(tab)) chan(tab).seen = true;
     setHash();
-  }, 'move', () => { restoreScroll(); after?.(); });
+  }, tab !== S.tab && !S.phone ? 'tab' : 'move', () => { restoreScroll(); after?.(); });
 }
 // The clicked picture grows into the stage
 function openVideo(id, step, el) {

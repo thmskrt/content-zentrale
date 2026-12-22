@@ -39,10 +39,10 @@ async function sync() {
   if (busy) { again = true; return; }
   busy = true; say('yt', state());
   try {
-    const mine = await tube.mine(cache.get().mine), watched = {};
+    const old = cache.get(), mine = await tube.mine(old.mine), watched = {}; mine.channel.face = await face(mine.channel.face, old.mine?.channel?.face);
     cache.set({ ...cache.get(), mine });
     for (const c of data.all.channels.filter(c => !c.own && c.p === 'yt' && c.handle)) {
-      try { watched[c.id] = await tube.watch(c.handle); } catch (e) { if (['login', 'quota'].includes(e.kind)) throw e; if (cache.get().watched?.[c.id]) watched[c.id] = cache.get().watched[c.id]; }
+      try { const w = await tube.watch(c.handle); w.face = await face(w.face, old.watched?.[c.id]?.face); watched[c.id] = w; } catch (e) { if (['login', 'quota'].includes(e.kind)) throw e; if (cache.get().watched?.[c.id]) watched[c.id] = cache.get().watched[c.id]; }
     }
     cache.set({ ...cache.get(), watched }); trouble = null;
   } catch (e) {
@@ -66,6 +66,7 @@ class Net {
     this.busy = true; say('yt', state());
     try {
       const old = this.box.get(), now = await this.api.read(old), covers = {};
+      now.channel.face = await face(now.channel.face, old.channel?.face);
       for (const v of now.videos) covers[v.vid] = old.covers?.[v.vid] || await picture(v.cover);
       this.box.set({ ...now, ...grow(old, now), covers, at: Date.now() }); this.trouble = null;
     } catch (e) { this.trouble = e.kind ? { kind: e.kind, text: e.message } : { kind: 'offline', text: `Keine Verbindung zu ${this.name === 'tiktok' ? 'TikTok' : 'Instagram'}.` }; }
@@ -78,6 +79,12 @@ async function picture(url) {
   try { const r = await get(url); if (!r.ok || !/^image\//.test(r.headers.get('content-type') || '')) return null; const b = await r.arrayBuffer(); return b.byteLength < 8e6 ? 'asset:' + data.addPicture(b) : null; } catch { return null; }
 }
 const get = (u, o) => net.fetch(TEST?.api ? TEST.api + '/' + encodeURIComponent(u) : u, { ...o, credentials: 'omit' });
+
+// A channel's own picture. Fetched again when its address changes, for services with fleeting addresses at most once a day
+async function face(url, old) {
+  if (!url) return old || null; const from = url.split('?')[0]; if (old?.id && (old.from === from || Date.now() - old.at < 24 * HOUR)) return old;
+  const id = await picture(url); return id ? { id, from, at: Date.now() } : old || null;
+}
 
 async function retention(vid) {
   const { mine, curves = {} } = cache.get(), v = mine?.videos.find(x => x.vid === vid); if (!v) return null;
@@ -175,7 +182,7 @@ function window() {
   const { screen } = require('electron'), seen = b.width && screen.getAllDisplays().some(d => b.x < d.workArea.x + d.workArea.width - 80 && b.x + b.width > d.workArea.x + 80 && b.y >= d.workArea.y - 10 && b.y < d.workArea.y + d.workArea.height - 80);
   win = new BrowserWindow({
     width: b.width || 1360, height: b.height || 880, ...(seen && { x: b.x, y: b.y }), minWidth: 820, minHeight: 600, show: false, title: 'Content-Zentrale', backgroundColor: '#000000',
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 22 },
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 24 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { try { openOutside(url); } catch { /* stays closed */ } return { action: 'deny' }; });

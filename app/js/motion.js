@@ -140,9 +140,12 @@ function Lens({ pick = '[aria-pressed="true"]', at }) {
   const ref = useRef(), st = useRef();
   const place = first => {
     const i = ref.current, box = i?.parentElement, el = box?.querySelector(pick); if (!i) return; if (!el || !el.offsetWidth) { i.style.opacity = 0; if (st.current) st.current.lost = true; return; } i.style.opacity = '';
-    const to = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }; let g = st.current;
-    if (!g) g = st.current = Object.assign(Motion.group(to, { response: .38, damping: .8, on: v => { const s = g.parts.x.v, t = g.parts.y.v, k = Math.min(.16, Math.abs(s) / 9000), q = Math.min(.12, Math.abs(t) / 9000); i.style.width = v.w + 'px'; i.style.height = v.h + 'px'; i.style.transform = `translate(${v.x.toFixed(2)}px,${v.y.toFixed(2)}px) scale(${(1 + k - q).toFixed(3)},${(1 - k + q).toFixed(3)})`; } }), { lost: true });
-    if (first === true || g.lost) { g.lost = false; g.set(to); } else if (Object.keys(to).some(k => g.parts[k].goal !== to[k])) g.to(to);
+    const x = el.offsetLeft, y = el.offsetTop, to = { l: x, r: x + el.offsetWidth, t: y, b: y + el.offsetHeight }; let g = st.current;
+    if (!g) g = st.current = Object.assign(Motion.group(to, { on: v => { const w = v.r - v.l, h = v.b - v.t, long = Math.max(0, w - g.w), tall = Math.max(0, h - g.h), dx = Math.min(w * .12, tall * .05), dy = Math.min(h * .16, long * .05); i.style.width = Math.max(4, w - dx * 2).toFixed(2) + 'px'; i.style.height = Math.max(4, h - dy * 2).toFixed(2) + 'px'; i.style.transform = `translate(${(v.l + dx).toFixed(2)}px,${(v.t + dy).toFixed(2)}px)`; } }), { lost: true });
+    g.w = to.r - to.l; g.h = to.b - to.t; if (first === true || g.lost) { g.lost = false; g.set(to); return; }
+    // The edge in front leaves first, the one behind follows, so it stretches and draws itself together again
+    const was = Object.fromEntries(Object.entries(g.parts).map(([k, s]) => [k, s.goal])), go = (k, front) => { if (was[k] !== to[k]) g.parts[k].to(to[k], front ? { response: .28, damping: .9 } : { response: .46, damping: .78 }); };
+    const right = to.l + to.r >= was.l + was.r, down = to.t + to.b >= was.t + was.b; go('l', !right); go('r', right); go('t', !down); go('b', down);
   };
   useLayoutEffect(() => { place(); }, [at]); useLayoutEffect(() => { place(); });
   useEffect(() => { let first = true; const o = new ResizeObserver(() => { if (first) { first = false; return; } place(true); }); o.observe(ref.current.parentElement); return () => o.disconnect(); }, []);
