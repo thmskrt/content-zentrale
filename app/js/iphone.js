@@ -35,14 +35,14 @@ function Qr({ text, label }) {
 
 // Two codes: the first brings the app onto the phone, the second connects it with this Mac
 function PairCodes() {
-  const [code, setCode] = useState(null), since = useRef(Date.now()), done = S.pair.met > since.current;
+  const [code, setCode] = useState(null), [before] = useState(S.pair.met || 0), done = (S.pair.met || 0) !== before; // compared with the last note, not with this Mac's clock
   useEffect(() => { zentrale.phone('code').then(setCode, say); }, []);
   useEffect(() => { if (done) return; const t = setInterval(() => zentrale.phone('look').then(x => { S.pair = x; draw(); }, () => {}), 4000); return () => clearInterval(t); }, [done]);
   if (done) return html`<section class="connect done"><h1>Dein iPhone ist gekoppelt.</h1><p>Was du hier änderst, steht kurz darauf auch dort, und umgekehrt.</p><footer><button class="pill" onClick=${closeSheet}>Fertig</button></footer></section>`;
   return html`<section class="connect pair"><h1>Jetzt das iPhone.</h1>
     <ol><li><div><h2>App laden</h2><p>Öffne die Kamera, halte sie auf den Code und tippe auf den Link. In Safari dann auf „Teilen“ und „Zum Home-Bildschirm“.</p></div><${Qr} text=${WEB} label="Adresse der App" /></li>
       <li><div><h2>Koppeln</h2><p>Öffne die Zentrale vom Home-Bildschirm und tippe dort auf „Code scannen“. Zeig diesen Code sonst niemandem, er öffnet deine Einträge.</p><button class="quiet" onClick=${() => zentrale.copy(code).then(() => toast('Kopiert. Auf dem iPhone kannst du ihn einsetzen.'), say)}>Code kopieren</button></div>${code ? html`<${Qr} text=${code} label="Code zum Koppeln" />` : html`<span class="qr" />`}</li></ol>
-    <p class="wait-line" role="status">Warte auf dein iPhone.</p></section>`;
+    ${before ? html`<p class="wait-line" role="status">Ein iPhone ist schon gekoppelt. Die Codes brauchst du nur für ein weiteres Gerät.</p>` : html`<p class="wait-line" role="status">Warte auf dein iPhone.</p>`}<footer><button class="pill ghost" onClick=${closeSheet}>Schließen</button></footer></section>`;
 }
 function PhoneSheet() {
   const p = S.pair, [codes, setCodes] = useState(false), [renewing, setRenewing] = useState(false), [key, setKey] = useState(''), [asking, setAsking] = useState(false), bad = ['login', 'rights'].includes(p.trouble?.kind);

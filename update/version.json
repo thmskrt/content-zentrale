@@ -1,8 +1,8 @@
 {
-  "version": "1.3.0",
+  "version": "1.3.1",
   "gen": 1,
-  "sha256": "7748cb102a7cd9b0b62b63834e64ca18c43476850cb42ce2118b01221e2a1eee",
+  "sha256": "2ef68c1caf0e21a19191cce941d5f09243940f25c6f9c9c0678470ab2d0b1418",
   "notes": [
-    "Die Zentrale gibt es jetzt auch fürs iPhone. Du findest sie im Menü unter „iPhone …“."
+    "Das Fenster zum Koppeln merkt jetzt, wenn dein iPhone schon verbunden ist."
   ]
 }
