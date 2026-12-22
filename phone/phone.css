@@ -1,0 +1,18 @@
+/* Only on the iPhone: room for the camera and the home bar, sizes for thumbs */
+html { background: #000; } body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+#top { padding-top: env(safe-area-inset-top); }
+main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+@media (min-width: 641px) { .strip { padding-left: max(14px, env(safe-area-inset-left)); } }
+.veil { padding-top: calc(12px + env(safe-area-inset-top)); }
+/* Safari enlarges the whole page when a field has smaller type */
+input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16px; }
+.newer { top: auto; bottom: calc(84px + env(safe-area-inset-bottom)); }
+body:has(.gate) { display: block; overflow: auto; background: #000; } body:has(.gate) #top { display: none; } body:has(.gate) #app { display: block; min-height: 100dvh; }
+main.gate { min-height: 100dvh; background: #000; color: #fff; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 14px; padding: calc(28px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom)); overflow: visible; max-width: 560px; margin: 0 auto; }
+.gate-logo { width: 76px; height: 76px; border-radius: 50%; margin-bottom: auto; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .3); }
+.gate h1 { font-size: clamp(38px, 11.4vw, 56px); line-height: 1; letter-spacing: -.05em; font-weight: 800; text-wrap: balance; margin-top: 28px; }
+.gate p { font-size: 18px; line-height: 1.45; color: #b5b5b5; text-wrap: pretty; } .gate .wrong { color: #fff; font-weight: 650; }
+.gate ol { list-style: none; counter-reset: g; margin: 6px 0; } .gate li { counter-increment: g; display: grid; grid-template-columns: 40px 1fr; padding: 15px 0; border-top: 1px solid rgb(255 255 255 / .2); font-size: 18px; line-height: 1.4; } .gate li::before { content: counter(g); font-size: 28px; line-height: 1; font-weight: 800; }
+.gate .pill { background: #fff; color: #000; min-height: 56px; font-size: 18px; justify-content: center; } .gate .pill.ghost { background: rgb(255 255 255 / .18); color: #fff; } .gate .quiet { color: #b5b5b5; } .gate :focus-visible { outline-color: #fff; }
+.gate form { display: grid; gap: 10px; } .gate form input { min-height: 56px; padding: 0 18px; border-radius: 16px; background: rgb(255 255 255 / .14); color: #fff; font-size: 17px; }
+.scan { position: relative; aspect-ratio: 1; border-radius: 28px; overflow: hidden; background: #1a1a1a; } .scan video { width: 100%; height: 100%; object-fit: cover; } .scan i { position: absolute; inset: 14%; border: 4px solid #fff; border-radius: 24px; }

@@ -12,10 +12,12 @@ function takeYt(y) {
   S.yt = y;
   if (S.own.state === 'ok') {
     const out = [], keep = (kind, o, was) => { if (JSON.stringify(o) !== was) out.push([kind, o.id, o]); };
-    if (y.mine) joinOwn(y.mine, keep);
-    for (const p of NETS) if (y.net[p]?.mine) joinNet(p, y.net[p].mine, keep);
+    // On the iPhone the entries arrive joined, only the days are missing
+    const days = m => m.days.map(r => ({ ...r, d: midnight(r.d + 'T00:00') }));
+    if (S.phone) { live.days = y.mine ? days(y.mine) : []; for (const p of NETS) live.net[p] = y.net[p]?.mine ? days(y.net[p].mine) : []; }
+    else { if (y.mine) joinOwn(y.mine, keep); for (const p of NETS) if (y.net[p]?.mine) joinNet(p, y.net[p].mine, keep); }
     for (const c of S.own.channels) if (!c.own && y.watched[c.id]) joinWatched(c, y.watched[c.id], keep);
-    if (out.length) own.many(out);
+    if (out.length && !S.phone) own.many(out);
     seriesCache.clear();
   }
   draw();
@@ -99,6 +101,7 @@ const CONSOLE = 'https://console.cloud.google.com/';
 
 // Google wants everyone who reads their numbers with an own app to register it once. The way there, step by step.
 function Connect({ onSkip }) {
+  if (S.phone) return html`<${AtMac} name="YouTube" onSkip=${onSkip} />`;
   const file = useRef(), [over, setOver] = useState(false), y = S.yt;
   const take = async f => { if (!f) return; try { if (f.size > 1e5) throw new Error('Das ist nicht die Datei von Google. Sie heißt client_secret_….json.'); await zentrale.client(await f.text()); } catch (e) { say(e); } };
   if (y.client) return html`<section class="connect done"><h1>Noch einmal anmelden, dann läuft es.</h1>
@@ -136,6 +139,7 @@ const NET = {
     ] },
 };
 function ConnectNet({ p, onSkip }) {
+  if (S.phone) return html`<${AtMac} name=${PLATFORMS[p].name} onSkip=${onSkip} />`;
   const n = NET[p], y = S.yt.net[p] || {}, name = PLATFORMS[p].name, [f, setF] = useState({}), [again, setAgain] = useState(false), full = n.fields.every(([k]) => f[k]?.trim());
   if (y.client && p === 'tt' && !again) return html`<section class="connect done"><h1>Noch einmal erlauben, dann läuft es.</h1><p>Dein Browser öffnet sich. Melde dich mit dem Konto an, das du als „Target user“ eingetragen hast, und erlaube alle Zugriffe.</p>
     <footer><button class="pill" disabled=${S.asking === p} onClick=${() => link(p)}>${S.asking === p ? 'Warte auf deinen Browser' : 'Mit TikTok anmelden'}</button>${S.asking === p && html`<button class="pill ghost" onClick=${() => link(p)}>Browser noch einmal öffnen</button>`}<button class="quiet" onClick=${() => setAgain(true)}>Andere Schlüssel einsetzen</button></footer></section>`;
@@ -152,14 +156,15 @@ const renew = p => p === 'yt' ? signIn() : p === 'tt' ? link('tt') : openSheet({
 function Fresh({ p = 'yt' }) {
   const y = stateOf(p), m = y.mine, last = p === 'yt' && live.days.at(-1); if (!m) return null;
   const at0 = new Date(m.at), t = y.trouble;
-  return html`<p class="fresh" role="status">${t ? html`<b>${t.kind === 'login' ? `${WANTS[p]} möchte, dass du dich neu anmeldest.` : t.text}</b> ` : ''}${y.busy ? 'Neue Zahlen werden geladen.' : `Abgerufen ${dayDiff(at0) === 0 ? 'heute' : when(at0).toLowerCase()} um ${fTime(at0)}.`}${last && !y.busy ? ` YouTube liefert die Tageswerte bis zum ${fDate(last.d)}.` : ''}
-    ${t?.kind === 'login' ? html`<button class="pill small" disabled=${!!S.asking} onClick=${() => renew(p)}>Anmelden</button>` : html`<button class="quiet" disabled=${y.busy} onClick=${() => zentrale.sync(p)}>Aktualisieren</button>`}</p>`;
+  return html`<p class="fresh" role="status">${t ? html`<b>${t.kind === 'login' ? `${WANTS[p]} möchte, dass du dich neu ${S.phone ? 'am Mac ' : ''}anmeldest.` : t.text}</b> ` : ''}${y.busy ? 'Neue Zahlen werden geladen.' : `Abgerufen ${dayDiff(at0) === 0 ? 'heute' : when(at0).toLowerCase()} um ${fTime(at0)}.`}${last && !y.busy ? ` YouTube liefert die Tageswerte bis zum ${fDate(last.d)}.` : ''}
+    ${S.phone ? null : t?.kind === 'login' ? html`<button class="pill small" disabled=${!!S.asking} onClick=${() => renew(p)}>Anmelden</button>` : html`<button class="quiet" disabled=${y.busy} onClick=${() => zentrale.sync(p)}>Aktualisieren</button>`}</p>`;
 }
 function ConnectSheet() {
   const p = S.sheet.p, y = p && stateOf(p), pick = p => { S.sheet = { type: 'connect', p }; draw(); };
   if (!p) return html`<${Sheet} label="Verbindungen" cls="connect-sheet"><section class="connect"><h1>Verbindungen</h1>
     <ul class="links">${['yt', ...NETS].map(p => { const y = stateOf(p); return html`<li key=${p}><${Mark} p=${p} s=${24} /><div><h2>${PLATFORMS[p].name}</h2><p>${y.trouble?.kind === 'login' ? 'Bitte neu anmelden' : y.signed ? y.mine ? y.mine.channel.handle || y.mine.channel.name : 'Verbunden' : 'Noch nicht verbunden'}</p></div><button class=${'pill small' + (y.signed && y.trouble?.kind !== 'login' ? ' ghost' : '')} onClick=${() => pick(p)}>${y.signed ? 'Ansehen' : 'Verbinden'}</button></li>`; })}
-      <li><${Mark} p="sc" s=${24} /><div><h2>Snapchat</h2><p>${SNAP}</p></div></li></ul></section></${Sheet}>`;
+      <li><${Mark} p="sc" s=${24} /><div><h2>Snapchat</h2><p>${SNAP}</p></div></li>
+      <li><${Icon} n="device-mobile" s=${24} /><div><h2>iPhone</h2><p>${S.pair.on ? S.pair.trouble && S.pair.trouble.kind !== 'offline' ? S.pair.trouble.text : S.pair.at ? `Abgeglichen ${syncedAt(S.pair.at)}` : 'Verbunden' : 'Noch nicht verbunden'}</p></div><button class=${'pill small' + (S.pair.on ? ' ghost' : '')} onClick=${() => { S.sheet = { type: 'phone' }; draw(); }}>${S.pair.on ? 'Ansehen' : 'Verbinden'}</button></li></ul></section></${Sheet}>`;
   const name = y.mine?.channel.name || PLATFORMS[p].name, login = y.trouble?.kind === 'login';
   return html`<${Sheet} label=${PLATFORMS[p].name + '-Verbindung'} cls="connect-sheet">${y.signed && !S.sheet.fresh ? html`<section class="connect done"><h1>${login ? `${WANTS[p]} möchte, dass du dich neu anmeldest.` : `${name} ist verbunden.`}</h1><p>${login ? 'Deine bisherigen Zahlen bleiben erhalten.' : y.trouble?.text || (p === 'yt' && y.mine?.reachOff ? `Die Klickrate fehlt noch. ${y.mine.reachOff}` : 'Die Zahlen kommen jede Stunde neu, solange die Zentrale läuft.')}</p>
     <footer><button class="pill" data-focus onClick=${closeSheet}>Fertig</button><button class="pill ghost" disabled=${!!S.asking} onClick=${() => renew(p)}>Neu anmelden</button><button class="quiet" onClick=${() => { (p === 'yt' ? zentrale.signOut() : zentrale.disconnect(p)).catch(say); closeSheet(); }}>Trennen</button></footer></section>` : p === 'yt' ? html`<${Connect} />` : html`<${ConnectNet} p=${p} />`}</${Sheet}>`;

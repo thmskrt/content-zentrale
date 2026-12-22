@@ -14,7 +14,8 @@ contextBridge.exposeInMainWorld('zentrale', {
   signIn: () => ask('signIn'),
   signOut: () => ask('signOut'),
   retention: vid => ask('retention', vid),
+  phone: (what, x) => ask('phone', what, x),
   restart: () => ask('restart'),
   open: url => ask('open', url),
-  on: (name, f) => { if (['yt', 'menu', 'full', 'update'].includes(name)) ipc.on(name, (_, x) => f(x)); },
+  on: (name, f) => { if (['yt', 'menu', 'full', 'update', 'adopt', 'phone', 'picture'].includes(name)) ipc.on(name, (_, x) => f(x)); },
 });

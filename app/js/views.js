@@ -54,6 +54,7 @@ function Start() {
     ${clips.length > 0 && html`<${Shelf} title=${c ? PLATFORMS[c.p].clip : 'Clips'}><${Rail} cls="clips">${clips.map(i => html`<${Card} key=${i.id} i=${i} tall />`)}</${Rail}></${Shelf}>`}
     ${online.length > 0 && html`<${Shelf} title="Online" side=${online.length > 2 && html`<${Seg} label="Reihenfolge" value=${h.sort || 'new'} options=${[['new', 'Neueste'], ['top', 'Beliebteste']]} onPick=${v => act(() => h.sort = v, 'move')} />`}>
       <div class=${'grid' + (clipOnly ? ' tall' : '')}>${best.map(i => html`<${Card} key=${i.id} i=${i} tall=${clipOnly} />`)}</div></${Shelf}>`}
+    ${S.phone && S.tab === 'alle' && html`<${PhoneLine} />`}
     ${S.mode === 'demo' && S.tab === 'alle' && html`<p class="foot">Alle Videos, Kanäle und Zahlen in diesem Bereich sind erfunden. Unter „Meins“ ist dein eigener Kanal.</p>`}
   </div>`;
 }
@@ -244,7 +245,7 @@ function Mine({ c }) {
     if (n.mine && c.net && !isLive(c)) return html`<${OwnNumbers} c=${c} />`;
     if (!n.signed && !n.mine) return byHand || D().log.some(l => l.ch === c.id) ? html`<${OwnNumbers} c=${c} /><p class="fresh"><button class="quiet" onClick=${() => openSheet({ type: 'connect', p: c.p })}>Mit ${PLATFORMS[c.p].name} verbinden</button></p>` : html`<${ConnectNet} p=${c.p} onSkip=${() => setByHand(true)} />`;
     if (!n.mine) return html`<section class="connect done"><h1>${n.trouble ? 'Das hat noch nicht geklappt.' : 'Deine Zahlen werden geladen.'}</h1><p>${n.trouble?.kind === 'login' ? `${WANTS[c.p]} möchte, dass du dich neu anmeldest.` : n.trouble?.text || 'Beim ersten Mal dauert das einen Moment.'}</p>
-      <footer>${n.trouble?.kind === 'login' ? html`<button class="pill" disabled=${!!S.asking} onClick=${() => renew(c.p)}>Anmelden</button>` : html`<button class="pill" disabled=${n.busy} onClick=${() => zentrale.sync(c.p)}>${n.busy ? 'Lädt' : 'Noch einmal abrufen'}</button>`}</footer></section>`;
+      ${!S.phone && html`<footer>${n.trouble?.kind === 'login' ? html`<button class="pill" disabled=${!!S.asking} onClick=${() => renew(c.p)}>Anmelden</button>` : html`<button class="pill" disabled=${n.busy} onClick=${() => zentrale.sync(c.p)}>${n.busy ? 'Lädt' : 'Noch einmal abrufen'}</button>`}</footer>`}</section>`;
     if (daysOf(c).length > 1) return html`<${Numbers} c=${c} /><${Fresh} p=${c.p} />`;
     const all = k => n.mine.videos.reduce((a, v) => a + (v[k] || 0), 0);
     return html`<section class="block"><div class="facts wide">${[['Follower', c.fans], ['Aufrufe aller Clips', all('views')], ['Likes', all('likes')]].map(([t, v]) => html`<div class="fact"><span>${t}</span><b>${num(v)}</b></div>`)}</div><p class="hint">${PLATFORMS[c.p].name} nennt nur den heutigen Stand, keinen Verlauf. Die Zentrale merkt ihn sich ab jetzt, in zwei Tagen steht hier die Kurve.</p></section><${Fresh} p=${c.p} />`;
@@ -252,7 +253,7 @@ function Mine({ c }) {
   if (c.p !== 'yt' || (y.mine && !isLive(c))) return html`<${OwnNumbers} c=${c} />`;
   if (!y.signed && !y.mine) return byHand || D().log.some(l => l.ch === c.id) ? html`<${OwnNumbers} c=${c} /><p class="fresh"><button class="quiet" onClick=${() => openSheet({ type: 'connect', p: 'yt' })}>Mit YouTube verbinden</button></p>` : html`<${Connect} onSkip=${() => setByHand(true)} />`;
   if (!live.days.length) return html`<section class="connect done"><h1>${y.trouble && !y.mine ? 'Das hat noch nicht geklappt.' : y.mine ? 'Noch keine Tageswerte.' : 'Deine Zahlen werden geladen.'}</h1><p>${y.trouble?.text || (y.mine ? 'YouTube liefert die ersten zwei bis drei Tage nach dem ersten Video. Die Kurve erscheint dann von selbst.' : 'Beim ersten Mal dauert das einen Moment.')}</p>
-    <footer>${y.trouble?.kind === 'login' || y.trouble?.kind === 'nochannel' ? html`<button class="pill" disabled=${S.asking} onClick=${signIn}>Mit Google anmelden</button>` : html`<button class="pill" disabled=${y.busy} onClick=${() => zentrale.sync()}>${y.busy ? 'Lädt' : 'Noch einmal abrufen'}</button>`}</footer></section>`;
+    ${!S.phone && html`<footer>${y.trouble?.kind === 'login' || y.trouble?.kind === 'nochannel' ? html`<button class="pill" disabled=${S.asking} onClick=${signIn}>Mit Google anmelden</button>` : html`<button class="pill" disabled=${y.busy} onClick=${() => zentrale.sync()}>${y.busy ? 'Lädt' : 'Noch einmal abrufen'}</button>`}</footer>`}</section>`;
   return html`<${Numbers} c=${c} /><${Fresh} />`;
 }
 

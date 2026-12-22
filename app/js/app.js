@@ -2,9 +2,10 @@
 
 function App() {
   const v = S.tab === 'neu' ? NewTab : { start: Start, plan: Plan, analyse: Analyse, radar: Radar, video: Video }[here().v] || Start;
+  if (S.gate) return html`<${S.gate} />`;
   return html`<${Guide} />
     <main id="main" tabindex="-1" aria-labelledby=${'tab-' + S.tab}><${v} key=${S.mode + S.tab + here().v + (here().id || '')} /></main>
-    ${S.sheet?.type === 'create' && html`<${CreateSheet} />`}${S.sheet?.type === 'search' && html`<${SearchSheet} />`}${S.sheet?.type === 'connect' && html`<${ConnectSheet} />`}
+    ${S.sheet?.type === 'create' && html`<${CreateSheet} />`}${S.sheet?.type === 'search' && html`<${SearchSheet} />`}${S.sheet?.type === 'connect' && html`<${ConnectSheet} />`}${S.sheet?.type === 'phone' && html`<${PhoneSheet} />`}${S.sheet?.type === 'link' && html`<${LinkSheet} />`}
     <${Newer} /><${Toast} />`;
 }
 
@@ -23,7 +24,8 @@ addEventListener('keydown', e => {
 });
 
 const MENU = {
-  create: () => openSheet({ type: 'create' }), search: () => openSheet({ type: 'search' }), connect: () => { const show = () => openSheet({ type: 'connect' }); if (S.mode === 'demo') { setMode('own'); setTimeout(show, 500); } else show(); },
+  create: () => openSheet({ type: 'create' }), search: () => openSheet({ type: 'search' }), connect: (type = 'connect') => { const show = () => openSheet({ type }); if (S.mode === 'demo') { setMode('own'); setTimeout(show, 500); } else show(); },
+  phone: () => MENU.connect('phone'),
   tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),
 };
 zentrale.on('menu', what => { if (MENU[what]) MENU[what](); else { const c = chan(S.tab), tab = S.tab === 'neu' || (c && !c.own) ? 'alle' : S.tab; go({ v: what }, tab); } });

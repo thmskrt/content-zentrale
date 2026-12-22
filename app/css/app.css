@@ -451,3 +451,10 @@ body { user-select: none; cursor: default; } input, textarea, .script, .cut, .tb
 .same { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 14px; margin-top: 14px; } .same select { max-width: 340px; text-overflow: ellipsis; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 .newer { position: fixed; z-index: 29; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 14px; max-width: min(520px, calc(100vw - 48px)); padding: 12px 10px 12px 22px; border-radius: 22px; background: var(--paper); color: var(--ink); font-size: 15px; box-shadow: 0 0 0 1px var(--line), 0 12px 40px rgb(0 0 0 / .18); } .newer span { min-width: 0; text-wrap: pretty; } .newer b { display: block; font-weight: 750; letter-spacing: -.02em; } .newer .pill { flex: none; } .newer-x { flex: none; width: 36px; height: 36px; display: grid; place-content: center; border-radius: 50%; color: var(--soft); }
+
+/* ---------- pairing with the iPhone ---------- */
+
+.qr { display: block; width: 196px; height: 196px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--line); margin-left: 28px; }
+.pair ol { display: block; } .pair li { align-items: start; } .pair li .quiet { margin-top: 6px; } .wait-line { font-weight: 650; }
+.link-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } .link-line .quiet { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) { .connect li { grid-template-columns: 44px minmax(0, 1fr); } .connect li .pill, .qr { grid-column: 2; margin: 10px 0 0; justify-self: start; } }

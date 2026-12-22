@@ -1,6 +1,8 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "gen": 1,
-  "sha256": "6b690a922fdfdf8b478a9842d0c55ef444baf0294b4f45cf4481f2fca447b0b4",
-  "notes": []
+  "sha256": "7748cb102a7cd9b0b62b63834e64ca18c43476850cb42ce2118b01221e2a1eee",
+  "notes": [
+    "Die Zentrale gibt es jetzt auch fürs iPhone. Du findest sie im Menü unter „iPhone …“."
+  ]
 }

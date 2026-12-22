@@ -1,6 +1,6 @@
-const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const { Data, writeSafely } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js');
+const { Data, writeSafely } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
@@ -8,8 +8,8 @@ const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another dat
 protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(begin);
 
-let win, data, google, tube, dir, update;
-const say = (name, x) => { if (win && !win.isDestroyed()) win.webContents.send(name, x); };
+let win, data, google, tube, dir, update, phone;
+const say = (name, x) => { if (name === 'yt') phone?.soon(1500); if (win && !win.isDestroyed()) win.webContents.send(name, x); };
 
 /* ---------- what is kept beside the entries ---------- */
 
@@ -86,6 +86,21 @@ async function retention(vid) {
   catch (e) { if (curves[vid]) return curves[vid].l; throw e; }
 }
 
+/* ---------- the iPhone ---------- */
+
+// What the phone shows as figures. Nothing in it opens a door to a service.
+function numbers() {
+  const { busy, ...s } = state(); if (busy || Object.values(s.net).some(n => n.busy)) return null;
+  const { curves = {} } = cache.get();
+  return JSON.parse(JSON.stringify({ state: { ...s, busy: false }, curves: Object.fromEntries(Object.entries(curves).map(([k, c]) => [k, c.l])) }));
+}
+function adopt(patches) {
+  const before = watching(); data.saveMany(patches.map(([kind, id, , now]) => [kind, id, now])); say('adopt', patches);
+  if (watching() !== before) setTimeout(sync);
+}
+// A picture for a small screen
+function small(bytes) { const i = nativeImage.createFromBuffer(bytes), { width, height } = i.getSize(); if (!width) return null; const f = Math.min(1, 720 / Math.min(width, height)); return f < 1 ? i.resize({ width: Math.round(width * f), quality: 'best' }).toJPEG(78) : bytes; }
+
 /* ---------- start ---------- */
 
 function begin() {
@@ -95,6 +110,7 @@ function begin() {
   google = new Google({ vault: vault('google'), fetch: get, open });
   nets.tt = new Net('tiktok', new TikTok({ vault: vault('tiktok'), fetch: get, open })); nets.ig = new Net('instagram', new Instagram({ vault: vault('instagram'), fetch: get }));
   tube = new YouTube(google);
+  phone = new Phone({ vault: vault('iphone'), mem: shelf('abgleich'), fetch: get, data, numbers, adopt, tell: say, small, ...(TEST && { pause: 20 }) });
   update = new Update({ Z, fetch: get, tell: n => say('update', n) });
   app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
 
@@ -111,9 +127,10 @@ function begin() {
     try { return { ok: true, v: await f(...a) }; } catch (x) { return { ok: false, message: x.message, kind: x.kind }; }
   });
   answer('restart', () => { app.relaunch(); app.quit(); });
-  answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), full: win.isFullScreen() }));
-  answer('save', (kind, id, entry) => { const before = kind === 'channels' && watching(); data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); });
-  answer('saveMany', list => data.saveMany(list));
+  answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), full: win.isFullScreen() }));
+  answer('save', (kind, id, entry) => { const before = kind === 'channels' && watching(); data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); phone.soon(); });
+  answer('saveMany', list => { data.saveMany(list); phone.soon(); });
+  answer('phone', async (what, x) => { if (what === 'connect') await phone.connect(x); else if (what === 'off') phone.disconnect(); else if (what === 'code') return phone.code(); else if (what === 'look') return phone.look(); else if (what === 'run') await phone.run(); return phone.state(); });
   answer('picture', bytes => { if (bytes.byteLength > 3e7) throw new Error('Das Bild ist zu groß.'); return data.addPicture(bytes); });
   answer('sync', p => { if (nets[p]) nets[p].sync(); else sync(); });
   answer('connect', async (p, input) => { const n = nets[p]; if (!n) throw new Error('Unbekannter Dienst'); await n.api.connect(input); n.trouble = null; win?.show(); app.focus({ steal: true }); n.sync(); });
@@ -130,6 +147,7 @@ function begin() {
   if (MAC && app.isPackaged && !app.isInApplicationsFolder()) offerInstall();
   syncIfOld(5 * 6e4); setTimeout(lookQuietly, TEST ? 500 : 8e3);
   setInterval(() => { syncIfOld(HOUR); lookQuietly(); }, 5 * 6e4); // checks often, fetches once an hour, also with the window closed
+  setInterval(() => { if (Date.now() - phone.at > (win && !win.isDestroyed() && win.isFocused() ? 25e3 : 5 * 6e4)) phone.run(); }, 3e4); setTimeout(() => phone.run(), TEST ? 300 : 3e3);
   powerMonitor.on('resume', () => setTimeout(() => syncIfOld(HOUR / 2), 15e3));
 }
 const lookQuietly = () => { if (Date.now() - update.at > HOUR) update.look().catch(() => {}); };
@@ -148,7 +166,7 @@ function offerInstall() {
   if (k === 0) try { app.moveToApplicationsFolder(); } catch { dialog.showMessageBox(win, { type: 'warning', message: 'Das Verschieben hat nicht geklappt', detail: 'Zieh die App bitte im Finder selbst in den Ordner „Programme“.' }); }
 }
 
-const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com)\//;
+const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com)\//;
 function openOutside(url) { if (OUTSIDE.test(url)) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
 
 function window() {
@@ -163,7 +181,7 @@ function window() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('zentrale://app/')) e.preventDefault(); });
   win.on('enter-full-screen', () => say('full', true)); win.on('leave-full-screen', () => say('full', false));
   win.on('close', () => { try { fs.writeFileSync(spot, JSON.stringify(win.getNormalBounds())); } catch { /* next time in the middle */ } });
-  win.on('focus', () => { syncIfOld(HOUR / 2); if (Date.now() - update.at > 10 * 6e4) update.look().catch(() => {}); });
+  win.on('focus', () => { syncIfOld(HOUR / 2); if (Date.now() - phone.at > 5e3) phone.run(); if (Date.now() - update.at > 10 * 6e4) update.look().catch(() => {}); });
   win.once('ready-to-show', () => win.show());
   win.loadURL('zentrale://app/');
 }
@@ -172,13 +190,17 @@ app.on('activate', () => { if (data && (!win || win.isDestroyed())) window(); })
 app.on('second-instance', () => { if (!win || win.isDestroyed()) window(); else { win.restore(); win.focus(); } });
 app.on('window-all-closed', () => { if (!MAC) app.quit(); }); // on the Mac it goes on fetching numbers until one quits it
 
+// What was typed last still goes to the phone, but quitting never takes long
+let leaving = false;
+app.on('will-quit', e => { if (leaving || !phone?.on || !(phone.waiting || phone.busy)) return; e.preventDefault(); leaving = true; Promise.race([phone.run(), new Promise(ok => setTimeout(ok, 4000))]).finally(() => app.quit()); });
+
 function menu() {
   const tell = what => () => { if (!win || win.isDestroyed()) { window(); win.webContents.once('did-finish-load', () => setTimeout(() => say('menu', what), 400)); } else { win.show(); say('menu', what); } };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Content-Zentrale', submenu: [
       { role: 'about', label: 'Über Content-Zentrale' }, { label: 'Nach Aktualisierung suchen …', click: () => lookNow() }, { type: 'separator' },
       { label: 'Zahlen jetzt aktualisieren', accelerator: 'CmdOrCtrl+R', click: () => syncAll() },
-      { label: 'Verbindungen …', click: tell('connect') },
+      { label: 'Verbindungen …', click: tell('connect') }, { label: 'iPhone …', click: tell('phone') },
       { label: 'Datenordner zeigen', click: () => shell.openPath(dir) }, { type: 'separator' },
       { role: 'hide', label: 'Content-Zentrale ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, { type: 'separator' },
       { role: 'quit', label: 'Content-Zentrale beenden' }] },

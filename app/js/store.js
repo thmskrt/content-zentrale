@@ -61,7 +61,7 @@ function ago(d) {
   if (n < 60) return `vor ${Math.floor(n / 7)} Wochen`; if (n < 730) return `vor ${Math.floor(n / 30.4)} Monaten`; return `vor ${Math.floor(n / 365)} Jahren`;
 }
 const uid = () => 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const coverUrl = (c, big) => !c ? null : c.startsWith('asset:') ? 'zentrale://bild/' + c.slice(6) : c.startsWith('https:') || c.startsWith('blob:') || c.startsWith('data:') ? c : `img/${c}${big ? '' : '-s'}.jpg`;
+const coverUrl = (c, big) => !c ? null : c.startsWith('asset:') ? (S.phone ? zentrale.pictureUrl(c.slice(6)) : 'zentrale://bild/' + c.slice(6)) : c.startsWith('https:') || c.startsWith('blob:') || c.startsWith('data:') ? c : `img/${c}${big ? '' : '-s'}.jpg`;
 
 /* ---------- drawing and moving around ---------- */
 
@@ -145,7 +145,7 @@ const own = {
       // The real channel is offered from the start. It is stored with the first change to it.
       if (!S.own.channels.length) S.own.channels = [{ id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: 1 }];
       S.own.brands = [{ id: 'ant', name: 'The Antagonist', logo: 'img/logo.svg' }];
-      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); takeYt(d.yt);
+      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.gate = d.gate; takeYt(d.yt);
       if (d.waits) { S.waits = { version: d.waits }; draw(); } else if (d.news) toast(d.news.notes[0] ? `Neu: ${d.news.notes[0]}` : `Aktualisiert auf ${d.news.version}`);
     } catch { S.own.state = 'lost'; draw(); }
   },
@@ -162,7 +162,7 @@ const own = {
   // Whatever is still waiting for a pause goes out before the window closes
   flush() { for (const x of [...own.timers.values()]) { clearTimeout(x.t); x.run(); } },
   drop(kind, id) { if (S.mode === 'own') { clearTimeout(own.timers.get(kind + '/' + id)?.t); own.timers.delete(kind + '/' + id); own.write(kind, id); } },
-  fail() { toast('Nicht gespeichert. Ist auf deinem Mac noch Platz frei?'); },
+  fail() { toast(`Nicht gespeichert. Ist auf deinem ${S.phone ? 'iPhone' : 'Mac'} noch Platz frei?`); },
 };
 addEventListener('pagehide', () => own.flush()); addEventListener('blur', () => own.flush());
 const save = (o, typing) => own.save('items', o, typing);

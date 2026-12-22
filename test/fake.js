@@ -43,12 +43,34 @@ module.exports = function fake(opt = {}) {
     if (p.includes('/media/')) return [200, `date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${vids.slice(0, 3).map((v, k) => `${day(now - 5 * D).replace(/-/g, '')},UCmine,${v[0]},1000,${[.052, .034, .081][k]}`).join('\n')}\n`];
     return [404, { error: { message: 'nicht da ' + u } }];
   }
+  // GitHub: one private repository with contents, blobs, commits. mode.gh: 'public', 'late' (next write loses the race), 'lost' (next write arrives, its answer does not)
+  const hub = { files: new Map(), n: 0, writes: 0, date: 0 }, sha = b => require('node:crypto').createHash('sha1').update(b).digest('hex');
+  function github(u, body, q) {
+    const p = u.pathname, d = body && JSON.parse(body), full = 'ich/zentrale-daten', key = (q.headers.authorization || '').replace('Bearer ', '');
+    if (key !== 'github_pat_11AAAAAAA0123456789abcdef') return [401, { message: 'Bad credentials' }]; if (mode.gh === 'down') return [502, {}];
+    if (p === '/user') return [200, { login: 'ich' }]; if (p === '/user/repos') return [200, []]; if (!p.startsWith('/repos/' + full)) return [404, {}]; const r = p.slice(7 + full.length);
+    if (!r) return [200, { full_name: full, private: mode.gh !== 'public', default_branch: 'main' }];
+    if (r.startsWith('/contents/')) {
+      const name = r.slice(10), f = hub.files.get(name);
+      if (q.method === 'PUT') {
+        if (mode.gh === 'late') { mode.gh = null; return [409, {}]; } if ((f?.sha || undefined) !== d.sha) return [f && !d.sha ? 422 : 409, {}];
+        const b = Buffer.from(d.content, 'base64'), s = sha(b); hub.files.set(name, { b, sha: s }); hub.writes++; hub.date = Date.now(); if (mode.gh === 'lost') { mode.gh = null; return [502, {}]; } return [f ? 200 : 201, { content: { sha: s } }];
+      }
+      if (!f) { const l = [...hub.files.keys()].filter(x => x.startsWith(name + '/')); return l.length ? [200, l.map(x => ({ name: x.split('/').pop() }))] : [404, {}]; }
+      if (q.headers['if-none-match'] === `"${f.sha}"`) return [304, '']; const big = f.b.length > 1e6;
+      return [200, { sha: f.sha, size: f.b.length, content: big ? '' : f.b.toString('base64').replace(/.{60}/g, '$&\n'), encoding: big ? 'none' : 'base64' }, { etag: `"${f.sha}"` }];
+    }
+    if (r.startsWith('/git/blobs/')) return [200, [...hub.files.values()].find(f => f.sha === r.slice(11)).b];
+    if (r === '/git/ref/heads/main') return [200, { object: { sha: 'c' + hub.writes } }]; if (r === '/git/commits' && q.method === 'POST') { hub.fresh = d; return [201, { sha: 'neu' }]; }
+    if (r.startsWith('/git/commits/')) return [200, { tree: { sha: 'baum' }, committer: { date: new Date(hub.date).toISOString() } }]; if (r === '/git/refs/heads/main' && q.method === 'PATCH') { hub.moved = d; return [200, {}]; }
+    return [404, {}];
+  }
   const server = http.createServer((q, r) => {
     let b = ''; q.on('data', x => b += x); q.on('end', () => {
       if (q.url.startsWith('/consent?')) { const s = new URLSearchParams(q.url.slice(9)); log.push('consent ' + s.get('code_challenge_method') + (s.get('client_key') ? ' tt ' + s.get('code_challenge') : '')); r.writeHead(302, { location: `${s.get('redirect_uri').replace(/\/?$/, '/')}?code=c&state=${s.get('state')}` }); return r.end(); }
       const u = new URL(decodeURIComponent(q.url.slice(1))); log.push(u.href);
-      const [n, d] = api(u, b); r.writeHead(n, { 'content-type': Buffer.isBuffer(d) ? 'image/jpeg' : typeof d === 'string' ? 'text/csv' : 'application/json' }); r.end(typeof d === 'string' || Buffer.isBuffer(d) ? d : JSON.stringify(d));
+      const [n, d, h] = u.host === 'api.github.com' ? github(u, b, q) : api(u, b); r.writeHead(n, { ...h, 'content-type': Buffer.isBuffer(d) ? 'image/jpeg' : typeof d === 'string' ? 'text/csv' : 'application/json' }); r.end(typeof d === 'string' || Buffer.isBuffer(d) ? d : JSON.stringify(d));
     });
   });
-  return { server, log, mode, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
+  return { server, log, mode, hub, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
 };

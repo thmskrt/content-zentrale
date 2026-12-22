@@ -8,4 +8,5 @@ const gz = zlib.gzipSync(JSON.stringify(files), { level: 9 }), notes = process.a
 fs.mkdirSync(out, { recursive: true }); for (const f of fs.readdirSync(out)) if (f.endsWith('.gz')) fs.rmSync(path.join(out, f));
 fs.writeFileSync(path.join(out, version + '.gz'), gz);
 fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify({ version, gen, sha256: crypto.createHash('sha256').update(gz).digest('hex'), notes }, null, 2) + '\n');
+if (fs.existsSync(path.join(dir, 'phone'))) await import('./phone.mjs');
 console.log(version, (gz.length / 1e6).toFixed(1) + ' MB');
