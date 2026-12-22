@@ -24,6 +24,7 @@ addEventListener('keydown', e => {
 });
 
 const MENU = {
+  start: () => go({ v: 'start' }, 'alle'), make: () => { const c = chan(S.tab); go({ v: 'start' }, c?.own ? c.id : ownOpen()[0]?.id || 'neu'); },
   create: () => openSheet({ type: 'create' }), search: () => openSheet({ type: 'search' }), connect: (type = 'connect') => { const show = () => openSheet({ type }); if (S.mode === 'demo') { setMode('own'); setTimeout(show, 500); } else show(); },
   phone: () => MENU.connect('phone'),
   tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),

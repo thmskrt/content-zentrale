@@ -1,77 +1,16 @@
-// The four sections and the new-tab page.
+// Plan, Analyse and the new-tab page. The front pages of the tabs live in home.js, create.js and radar.js.
 
 const byDate = l => sorted(l, i => nextPost(i)?.at || '9');
 const byNew = l => sorted(l, i => nextPost(i)?.at || '', true);
 
 /* ---------- Start ---------- */
 
-// The big picture on top: the next release, on the work page the video itself
-function Stage({ i, work, children, cls = '' }) {
-  const p = nextPost(i), st = stepNow(i), h = here(), clip = i.kind === 'clip';
-  const pick = (id, el) => work ? (h.step = id, draw()) : openVideo(i.id, id, el);
-  return html`<section class=${`stage ${work ? 'work' : 'next'}${clip ? ' clip' : ''}${i.cover ? '' : ' bare'} ${cls}`} data-id=${i.id}>
-    ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(i.cover, false, 480)} />`}<${Pic} key=${i.cover} i=${i} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
-    ${children || html`<div class="stage-in">
-      <p class="stage-when">${p ? html`${S.tab === 'alle' && html`<${Glyphs} posts=${i.posts.filter(q => q.at === p.at)} />`}${when(p.at, true)}` : i.state === 'idea' ? 'Idee' : 'Noch ohne Termin'}</p>
-      <h1>${i.title}</h1>
-      ${!work && html`<button class="pill light" onClick=${e => openVideo(i.id, null, e.currentTarget)}><${Icon} n="play-fill" s=${18} />${st ? st.go : 'Veröffentlichen'}</button>`}
-    </div>`}
-    <${Scrub} i=${i} now=${work ? h.step : null} onPick=${pick} />
-  </section>`;
-}
-
-function NewIdea() {
-  const [t, setT] = useState('');
-  const add = e => { e.preventDefault(); if (!t.trim()) return; const c = chan(S.tab); addItem({ title: t.trim(), kind: c?.own && !PLATFORMS[c.p].wide ? 'clip' : 'long', ch: c?.own ? c.id : undefined }); setT(''); draw(); };
-  return html`<form class="idea new" onSubmit=${add}>
-    <label class="sr" for="idea-in">Neue Idee</label>
-    <textarea id="idea-in" rows="3" placeholder="Neue Idee" value=${t} onInput=${e => setT(e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey) add(e); }} />
-    <button class="round light" aria-label="Idee speichern" disabled=${!t.trim()}><${Icon} n="arrow-up" s=${18} /></button>
-  </form>`;
-}
-function begin(i) {
-  const before = beginItem(i), p = i.posts[0]; openVideo(i.id, 'idee');
-  toast(p ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
-}
-const Idea = ({ i }) => html`<article class="idea" data-card=${i.id}>
-  <button class="idea-hit" onClick=${() => openVideo(i.id, 'idee')}>${i.title}</button>
-  <button class="pill small" onClick=${() => begin(i)}>Beginnen</button>
-</article>`;
-
+// Section 'start' is the front page of a tab. The house tab only shows (home.js), a channel of one's own is where things are made (create.js), a watched one lists its videos (radar.js)
 function Start() {
-  const c = chan(S.tab), h = here();
+  const c = chan(S.tab);
   if (c && !c.own) return html`<${Watched} c=${c} />`;
   if (S.mode === 'own' && S.own.state !== 'ok') return html`<${Waiting} />`;
-  const all = scoped(), work = byDate(all.filter(i => i.state === 'work')), ideas = all.filter(i => i.state === 'idea'), out = byNew(all.filter(i => i.state === 'online'));
-  const clipOnly = c && !PLATFORMS[c.p].wide, main = clipOnly ? 'clip' : 'long';
-  const hero = work.find(i => i.kind === main) || work[0], rest = work.filter(i => i !== hero && i.kind === main);
-  const clips = clipOnly ? [] : [...work, ...out].filter(i => i.kind === 'clip' && i !== hero), online = out.filter(i => i.kind === main);
-  const best = h.sort === 'top' ? sorted(online, i => viewsOf(i), true) : online;
-  return html`<${StartPage} ...${{ c, h, hero, main, clipOnly, any: out.length, rest, ideas, clips, best }} />`;
-}
-function StartPage({ c, h, hero, main, clipOnly, any, rest, ideas, clips, best }) {
-  const [restS, restE] = useSome('work', rest), [ideaS, ideaE] = useSome('ideas', ideas, 12), [clipS, clipE] = useSome('clips', clips, 16), [bestS, bestE] = useSome('online', best);
-  return html`<div class="page start">
-    ${hero ? html`<${Stage} key=${hero.id} i=${hero} />` : html`<${First} main=${main} any=${any} />`}
-    ${rest.length > 0 && html`<${Shelf} title="In Arbeit"><div class=${'grid' + (clipOnly ? ' tall' : ' three')}>${restS.map(i => html`<${Card} key=${i.id} i=${i} tall=${clipOnly} />`)}${restE}</div></${Shelf}>`}
-    <${Shelf} title="Ideen"><${Rail} cls="ideas"><${NewIdea} />${ideaS.map(i => html`<${Idea} key=${i.id} i=${i} />`)}${ideaE}</${Rail}></${Shelf}>
-    ${clips.length > 0 && html`<${Shelf} title=${c ? PLATFORMS[c.p].clip : 'Clips'}><${Rail} cls="clips">${clipS.map(i => html`<${Card} key=${i.id} i=${i} tall />`)}${clipE}</${Rail}></${Shelf}>`}
-    ${best.length > 0 && html`<${Shelf} title="Online" side=${best.length > 2 && html`<${Seg} label="Reihenfolge" value=${h.sort || 'new'} options=${[['new', 'Neueste'], ['top', 'Beliebteste']]} onPick=${v => act(() => h.sort = v, 'move')} />`}>
-      <div class=${'grid' + (clipOnly ? ' tall' : '')}>${bestS.map(i => html`<${Card} key=${i.id} i=${i} tall=${clipOnly} />`)}${bestE}</div></${Shelf}>`}
-    ${S.phone && S.tab === 'alle' && html`<${PhoneLine} />`}
-    ${S.mode === 'demo' && S.tab === 'alle' && html`<p class="foot">Alle Videos, Kanäle und Zahlen in diesem Bereich sind erfunden. Unter „Meins“ ist dein eigener Kanal.</p>`}
-  </div>`;
-}
-
-// Nothing in production: the stage itself asks for the next video
-function First({ main, any }) {
-  const [t, setT] = useState('');
-  const go2 = e => { e.preventDefault(); if (!t.trim()) return; const c = chan(S.tab), ch = c?.id || D().channels.find(x => x.own && (main === 'clip' || PLATFORMS[x.p].wide))?.id; const o = addItem({ title: t.trim(), kind: main, state: 'work', ch }); if (ch) { o.posts = [{ ch, at: freeSlot(ch) }]; save(o); } openVideo(o.id, stepsOf(o)[0].id); };
-  return html`<form class="stage next bare first" onSubmit=${go2}>${S.phone ? html`<${Room} />` : html`<${Zeichen} size=${Math.round(Math.min(430, Math.max(260, innerWidth * .27)))} big follow hold cls="first-z" />`}<div class="stage-in">
-    <label class="first-q" for="first-in">${any ? 'Was kommt als Nächstes?' : 'Was wird dein erstes Video?'}</label>
-    <input id="first-in" autocomplete="off" placeholder="Arbeitstitel" value=${t} onInput=${e => setT(e.currentTarget.value)} />
-    <button class="pill light" disabled=${!t.trim()}><${Icon} n="play-fill" s=${18} />Anfangen</button>
-  </div></form>`;
+  return c ? html`<${Create} key=${c.id} c=${c} />` : html`<${Home} />`;
 }
 const Waiting = () => html`<div class="page"><p class="wait" role="status">${{ load: '', idle: '', lost: 'Deine Einträge ließen sich nicht lesen. Bitte starte die Zentrale neu.' }[S.own.state]}</p></div>`;
 
@@ -286,39 +225,6 @@ function OwnNumbers({ c }) {
 function OwnTotals() {
   const list = ownOpen();
   return html`<section class="block"><div class="facts wide" role="group" aria-label="Kanäle">${list.map(c => { const l = D().log.filter(x => x.ch === c.id).sort((a, b) => a.d < b.d ? -1 : 1).at(-1); const fans = isLive(c) ? c.fans : l?.fans; return html`<button class="fact link" onClick=${() => go({ v: 'analyse' }, c.id)}><span>${tabName(c)}</span><b>${fans != null ? num(fans) : '–'}</b><em>${fans != null ? PLATFORMS[c.p].fans : c.p === 'yt' || netOf(c) ? 'Verbinden' : 'Stand eintragen'}</em></button>`; })}</div></section>`;
-}
-
-/* ---------- Radar ---------- */
-
-const RADAR = 18, factor = r => r.views / (chan(r.ch)?.usual || r.views);
-const times = f => nf1.format(f) + '×';
-function Out({ r, big, channel }) {
-  const done = D().items.some(i => i.from === r.id);
-  return html`<article class=${'out' + (big ? ' big' : '')}>
-    <div class="out-pic"><span class="thumb">${r.cover && html`<${Pic} i=${r} big=${big} />`}</span><b class="x">${times(factor(r))}</b></div>
-    <h3>${r.title}</h3><p class="meta">${channel && html`<span>${chan(r.ch).name}</span>`}${short(r.views)} Aufrufe · ${ago(r.at)}</p>
-    ${done ? html`<p class="noted"><${Icon} n="check" s=${16} />Als Idee gemerkt</p>` : html`<button class="pill small ghost" onClick=${() => openSheet({ type: 'create', kind: 'idea', from: r.id })}>Als Idee merken</button>`}
-  </article>`;
-}
-function Radar() {
-  const c = chan(S.tab), seen = D().channels.filter(x => !x.own && (!c || x.p === c.p)), ids = seen.map(x => x.id);
-  const list = sorted(D().radar.filter(r => ids.includes(r.ch) && factor(r) >= 1.5), factor, true), [some, end] = useSome('radar', list, RADAR);
-  if (!list.length) return html`<div class="page radar"><header class="page-head tall"><h1>${seen.length ? 'Gerade kein Ausreißer.' : `Du beobachtest noch niemanden${c ? ' auf ' + PLATFORMS[c.p].name : ''}.`}</h1>
-    <p>Hier erscheinen Videos fremder Kanäle, die weit über deren üblichen Aufrufen liegen.</p><button class="pill" onClick=${() => { S.preset = { p: c?.p, own: false }; go({}, 'neu', () => document.getElementById('new-handle')?.focus()); }}>Kanal beobachten</button></header></div>`;
-  return html`<div class="page radar"><header class="page-head tall"><h1>Ausreißer</h1><p>Videos beobachteter Kanäle, die ein Vielfaches ihrer üblichen Aufrufe erreichen.</p></header>
-    <div class="outs">${some.map((r, k) => html`<${Out} key=${r.id} r=${r} big=${k === 0} channel />`)}${end}</div></div>`;
-}
-
-// Tab of a channel one only watches: its uploads, newest first
-function Watched({ c }) {
-  const list = sorted(D().radar.filter(r => r.ch === c.id), r => r.at, true), [some, end] = useSome('watched', list, RADAR), [f, setF] = useState({ t: '', v: '' });
-  const own1 = S.mode === 'own' && !S.yt.watched[c.id]?.videos;
-  const add = e => { e.preventDefault(); const v = parseNum(f.v); if (!f.t.trim() || v == null) return; const r = { id: uid(), ch: c.id, title: f.t.trim(), cover: null, at: iso(new Date()), views: v }; D().radar.push(r); own.save('radar', r); setF({ t: '', v: '' }); draw(); };
-  return html`<div class="page radar"><header class="page-head tall"><h1>${c.name}</h1>
-    ${c.missing ? html`<p>YouTube findet keinen Kanal mit dem Namen ${c.handle}. Schließe den Tab und öffne ihn mit dem Link zum Kanal.</p>` : own1 && c.p === 'yt' && S.yt.signed ? html`<p>Die Videos werden geladen.</p>` : own1 ? html`<label class="usual" for="usual">Übliche Aufrufe je Video<input id="usual" inputmode="numeric" placeholder="0" value=${c.usual ? num(c.usual) : ''} onChange=${e => { c.usual = parseNum(e.currentTarget.value) || 0; saveChannels(); draw(); }} /></label>`
-      : html`<p>${short(c.fans)} ${PLATFORMS[c.p].fans}, üblich sind ${num(c.usual)} Aufrufe je Video.</p>`}</header>
-    ${own1 && !(c.p === 'yt' && S.yt.signed) && html`<form class="line-form" onSubmit=${add}><label class="sr" for="w-t">Titel des Videos</label><input id="w-t" placeholder="Titel eines Videos" autocomplete="off" value=${f.t} onInput=${e => setF({ ...f, t: e.currentTarget.value })} /><label class="sr" for="w-v">Aufrufe</label><input id="w-v" class="n" placeholder="Aufrufe" inputmode="numeric" autocomplete="off" value=${f.v} onInput=${e => setF({ ...f, v: e.currentTarget.value })} /><button class="pill">Merken</button></form>`}
-    <div class="outs even">${some.map(r => html`<${Out} key=${r.id} r=${r} />`)}${end}</div></div>`;
 }
 
 /* ---------- new tab ---------- */

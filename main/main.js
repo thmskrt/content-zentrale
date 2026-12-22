@@ -233,7 +233,7 @@ function menu() {
     { label: 'Ablage', submenu: [{ label: 'Neues Video oder neue Idee', accelerator: 'CmdOrCtrl+N', click: tell('create') }, { label: 'Neuer Tab', accelerator: 'CmdOrCtrl+T', click: tell('tab') }, { type: 'separator' }, { role: 'close', label: 'Fenster schließen' }] },
     { label: 'Bearbeiten', submenu: [{ role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' }, { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' }, { role: 'selectAll', label: 'Alles auswählen' }, { type: 'separator' }, { label: 'Suchen', accelerator: 'CmdOrCtrl+K', click: tell('search') }] },
     { label: 'Darstellung', submenu: [
-      ...[['start', 'Start'], ['plan', 'Plan'], ['analyse', 'Analyse'], ['radar', 'Radar']].map(([id, label], k) => ({ label, accelerator: `CmdOrCtrl+${k + 1}`, click: tell(id) })), { type: 'separator' },
+      ...[['start', 'Start'], ['make', 'Create'], ['plan', 'Plan'], ['analyse', 'Analyse'], ['radar', 'Radar']].map(([id, label], k) => ({ label, accelerator: `CmdOrCtrl+${k + 1}`, click: tell(id) })), { type: 'separator' },
       { label: 'Beispiel ein- oder ausblenden', click: tell('demo') }, { type: 'separator' },
       { role: 'resetZoom', label: 'Originalgröße' }, { role: 'zoomIn', label: 'Vergrößern' }, { role: 'zoomOut', label: 'Verkleinern' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Vollbild' },
       ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },

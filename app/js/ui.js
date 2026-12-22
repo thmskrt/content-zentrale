@@ -138,9 +138,11 @@ const Mode = () => html`<div class="mode" role="group" aria-label="Datenbestand"
 /* ---------- guide ---------- */
 
 const SECTIONS = [['start', 'Start', 'house'], ['plan', 'Plan', 'calendar-blank'], ['analyse', 'Analyse', 'chart-line-up'], ['radar', 'Radar', 'binoculars']];
+// The first section has two names: the house tab starts with an overview, a channel with its Create page
+const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple'], ...SECTIONS.slice(1)];
 function Guide() {
   const c = chan(S.tab), foreign = c && !c.own;
-  const list = foreign ? [['start', 'Videos', 'film-strip']] : SECTIONS;
+  const list = foreign ? [['start', 'Videos', 'film-strip']] : sectionsFor(S.tab);
   const v = here().v === 'video' ? here().back || 'start' : here().v;
   const btn = ([id, t, ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
     <${Icon} n=${v === id && S.tab !== 'neu' ? ic + '-fill' : ic} s=${26} /><span>${t}</span></button>`;
@@ -171,40 +173,13 @@ function Sheet({ label, children, cls = '' }) {
   return html`<div class="veil" onMouseDown=${e => { if (e.target === e.currentTarget) closeSheet(); }}><div class=${'sheet ' + cls} role="dialog" aria-modal="true" aria-label=${label} ref=${ref} onKeyDown=${trap}>${children}</div></div>`;
 }
 
-function CreateSheet() {
-  const s = S.sheet, c = chan(S.tab), ref = s.from && D().radar.find(r => r.id === s.from);
-  const clipOnly = c?.own && !PLATFORMS[c.p].wide;
-  const [kind, setKind] = useState(s.kind || (s.date ? (clipOnly ? 'clip' : 'long') : 'idea')), [text, setText] = useState('');
-  const kinds = [['idea', 'Idee'], ...(clipOnly ? [] : [['long', 'Video']]), ['clip', c?.own ? { yt: 'Short', ig: 'Reel' }[c.p] || 'Clip' : 'Clip']];
-  const submit = e => {
-    e.preventDefault(); const title = text.trim(); if (!title) return;
-    const isClip = kind === 'clip' || (kind === 'idea' && clipOnly);
-    const ch = s.ch || (c?.own ? c.id : D().channels.find(x => x.own && (isClip || PLATFORMS[x.p].wide))?.id);
-    const o = addItem({ title, kind: isClip ? 'clip' : 'long', state: kind === 'idea' ? 'idea' : 'work', ch, from: s.from, date: s.date });
-    if (kind === 'idea') { closeSheet(); toast('Als Idee gespeichert'); }
-    else { if (!o.posts.length) { o.posts = [{ ch, at: freeSlot(ch) }]; save(o); } S.sheet = null; openVideo(o.id); }
-  };
-  return html`<${Sheet} label="Erstellen" cls="create-sheet">
-    <form onSubmit=${submit}>
-      ${ref && html`<div class="ref"><span class="thumb"><${Pic} i=${ref} /></span><p>${ref.title}</p></div>`}
-      <label class="sr" for="new-title">Arbeitstitel</label>
-      <input id="new-title" data-focus class="giant" autocomplete="off" placeholder=${ref ? 'Dein eigener Dreh' : 'Worum geht es?'} value=${text} onInput=${e => setText(e.currentTarget.value)} />
-      <footer>
-        <${Seg} label="Was entsteht" value=${kind} options=${kinds} onPick=${setKind} />
-        ${s.date && html`<p class="sheet-date">${when(s.date, true)}</p>`}
-        <button class="pill" disabled=${!text.trim()}>Anlegen</button>
-      </footer>
-    </form>
-  </${Sheet}>`;
-}
-
 function SearchSheet() {
   const [q, setQ] = useState(''), [k, setK] = useState(0), t = q.trim().toLowerCase();
   const hit = s => s.toLowerCase().includes(t);
   const list = [
     ...D().items.filter(i => t ? hit(i.title) || i.titles?.some(hit) || hit(i.script || '') : i.state === 'work').sort((a, b) => hit(b.title) - hit(a.title)).map(i => ({ key: i.id, i, run: () => openVideo(i.id) })),
     ...(t ? D().channels.filter(c => hit(c.name) || hit(PLATFORMS[c.p].name) || hit(c.handle || '')).map(c => ({ key: 'c' + c.id, c, run: () => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); } })) : []),
-    ...(t ? SECTIONS.filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
+    ...(t ? sectionsFor(S.tab).filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
   ].slice(0, 8);
   const keys = e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setK(x => (x + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % (list.length || 1)); }

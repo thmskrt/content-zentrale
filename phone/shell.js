@@ -118,7 +118,7 @@ function Pane({ v }) {
   useLayoutEffect(() => { if (k.view && !k.placed) { k.placed = true; ref.current.scrollTop = h.tops?.[v] || 0; Logo3.show(); } });
   useEffect(() => () => { Late.delete(k); }, []);
   const on = () => { if (!ref.current) return; (h.tops ||= {})[v] = ref.current.scrollTop; if (v === 'start') Logo3.show(); };
-  return html`<section class="pane" data-v=${v} aria-label=${SECTIONS.find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in">${k.view}</div></section>`;
+  return html`<section class="pane" data-v=${v} aria-label=${sectionsFor(S.tab).find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in">${k.view}</div></section>`;
 }
 function Pages({ list }) {
   const ref = useRef(); useLayoutEffect(() => Pager.attach(ref.current, list), []);
@@ -217,7 +217,7 @@ const Bar = (() => {
 })();
 function Dock({ list }) {
   const ref = useRef(); useLayoutEffect(() => { Bar.touch(ref.current); }, []); useLayoutEffect(() => { Bar.show(Pager.pos.x); Bar.mark(); });
-  const items = list.length > 1 ? SECTIONS : [['start', 'Videos', 'film-strip']];
+  const items = list.length > 1 ? sectionsFor(S.tab) : [['start', 'Videos', 'film-strip']];
   return html`<div class="dock-row"><nav class="dock glass" aria-label="Bereiche" ref=${ref} data-still style=${`--n:${items.length}`}><i class="dock-lens" />
       ${items.map(([id, t, ic]) => html`<button key=${id} class="dk" data-v=${id} onClick=${() => { if (section() === id) { up(); return; } go({ v: id }); }}><span class="dk-ic"><${Icon} n=${ic} s=${25} /><${Icon} n=${ic + '-fill'} s=${25} /></span><span>${t}</span></button>`)}</nav>
     <button class="plus metal" aria-label="Erstellen" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${24} /></button></div>`;
