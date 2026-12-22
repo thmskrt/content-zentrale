@@ -1,0 +1,20 @@
+// The only door between the page and the Mac. Everything here is a plain question or a plain message.
+const { contextBridge, ipcRenderer: ipc } = require('electron');
+const ask = (name, ...a) => ipc.invoke(name, ...a).then(r => { if (r.ok) return r.v; throw Object.assign(new Error(r.message), { kind: r.kind }); });
+contextBridge.exposeInMainWorld('zentrale', {
+  load: () => ask('load'),
+  save: (kind, id, entry) => ask('save', kind, id, entry),
+  saveMany: list => ask('saveMany', list),
+  picture: bytes => ask('picture', bytes),
+  sync: p => ask('sync', p),
+  connect: (p, input) => ask('connect', p, input),
+  disconnect: p => ask('disconnect', p),
+  copy: text => ask('copy', text),
+  client: text => ask('client', text),
+  signIn: () => ask('signIn'),
+  signOut: () => ask('signOut'),
+  retention: vid => ask('retention', vid),
+  restart: () => ask('restart'),
+  open: url => ask('open', url),
+  on: (name, f) => { if (['yt', 'menu', 'full', 'update'].includes(name)) ipc.on(name, (_, x) => f(x)); },
+});

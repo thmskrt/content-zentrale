@@ -1,0 +1,194 @@
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
+const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
+const { Data, writeSafely } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js');
+
+const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
+const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(begin);
+
+let win, data, google, tube, dir, update;
+const say = (name, x) => { if (win && !win.isDestroyed()) win.webContents.send(name, x); };
+
+/* ---------- what is kept beside the entries ---------- */
+
+// Keys are encrypted with a password from this Mac's keychain, one small file per service
+const vault = name => ({
+  box: null, file() { return path.join(dir, name + '.bin'); },
+  get() { if (!this.box) { try { this.box = JSON.parse(safeStorage.decryptString(fs.readFileSync(this.file()))); } catch { this.box = {}; } } return this.box; },
+  set(o) {
+    if (!safeStorage.isEncryptionAvailable() && !TEST) throw new Error('Der Schlüsselbund dieses Macs ist gesperrt. Entsperre ihn und versuche es noch einmal.');
+    fs.writeFileSync(this.file(), safeStorage.encryptString(JSON.stringify(o)), { mode: 0o600 }); this.box = o;
+  },
+});
+// The latest numbers, so that the app shows them at once and without a connection
+const shelf = name => ({
+  box: null, file() { return path.join(dir, name + '.json'); },
+  get() { if (!this.box) { try { this.box = JSON.parse(fs.readFileSync(this.file(), 'utf8')); } catch { this.box = {}; } } return this.box; },
+  set(o) { writeSafely(this.file(), JSON.stringify(o)); this.box = o; },
+});
+const cache = shelf('youtube');
+
+/* ---------- YouTube ---------- */
+
+let busy = false, again = false, trouble = null;
+const state = () => { const { mine, watched } = cache.get(); return { client: google.hasClient, signed: google.signedIn, busy, trouble, mine: mine && { at: mine.at, channel: mine.channel, days: mine.days, videos: mine.videos, reachOff: mine.reach?.off || null }, watched: watched || {}, net: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.state()])) }; };
+async function sync() {
+  if (!google.signedIn) return;
+  if (busy) { again = true; return; }
+  busy = true; say('yt', state());
+  try {
+    const mine = await tube.mine(cache.get().mine), watched = {};
+    cache.set({ ...cache.get(), mine });
+    for (const c of data.all.channels.filter(c => !c.own && c.p === 'yt' && c.handle)) {
+      try { watched[c.id] = await tube.watch(c.handle); } catch (e) { if (['login', 'quota'].includes(e.kind)) throw e; if (cache.get().watched?.[c.id]) watched[c.id] = cache.get().watched[c.id]; }
+    }
+    cache.set({ ...cache.get(), watched }); trouble = null;
+  } catch (e) {
+    trouble = e.kind ? { kind: e.kind, text: e.message } : e.status ? { kind: 'google', text: `YouTube antwortet mit einem Fehler: ${e.message}` } : { kind: 'offline', text: 'Keine Verbindung zu YouTube.' };
+  }
+  busy = false; say('yt', state());
+  if (again) { again = false; return sync(); }
+}
+const fresh = () => Date.now() - (cache.get().mine?.at || 0);
+const syncIfOld = age => { if (google.signedIn && fresh() > age) sync(); for (const n of Object.values(nets)) if (n.api.ready && Date.now() - (n.box.get().at || 0) > age) n.sync(); };
+const syncAll = () => { sync(); for (const n of Object.values(nets)) n.sync(); };
+
+/* ---------- TikTok and Instagram ---------- */
+
+const nets = {};
+class Net {
+  constructor(name, api) { Object.assign(this, { api, name, box: shelf(name), busy: false, trouble: null }); }
+  state() { const b = this.box.get(); return { client: this.api.hasClient, signed: this.api.ready, busy: this.busy, trouble: this.trouble, mine: b.at && this.api.ready ? { at: b.at, channel: b.channel, days: rowsOf(b.days), videos: b.videos.map(v => ({ ...v, clip: true, cover: b.covers[v.vid] || null })) } : null }; }
+  async sync() {
+    if (!this.api.ready || this.busy) return;
+    this.busy = true; say('yt', state());
+    try {
+      const old = this.box.get(), now = await this.api.read(old), covers = {};
+      for (const v of now.videos) covers[v.vid] = old.covers?.[v.vid] || await picture(v.cover);
+      this.box.set({ ...now, ...grow(old, now), covers, at: Date.now() }); this.trouble = null;
+    } catch (e) { this.trouble = e.kind ? { kind: e.kind, text: e.message } : { kind: 'offline', text: `Keine Verbindung zu ${this.name === 'tiktok' ? 'TikTok' : 'Instagram'}.` }; }
+    this.busy = false; say('yt', state());
+  }
+}
+// Their pictures live behind links that run out after a few hours, so a copy is kept
+async function picture(url) {
+  if (!url?.startsWith('https://')) return null;
+  try { const r = await get(url); if (!r.ok || !/^image\//.test(r.headers.get('content-type') || '')) return null; const b = await r.arrayBuffer(); return b.byteLength < 8e6 ? 'asset:' + data.addPicture(b) : null; } catch { return null; }
+}
+const get = (u, o) => net.fetch(TEST?.api ? TEST.api + '/' + encodeURIComponent(u) : u, { ...o, credentials: 'omit' });
+
+async function retention(vid) {
+  const { mine, curves = {} } = cache.get(), v = mine?.videos.find(x => x.vid === vid); if (!v) return null;
+  if (curves[vid] && Date.now() - curves[vid].at < 12 * HOUR) return curves[vid].l;
+  try { const l = await tube.retention(vid, v.at); cache.set({ ...cache.get(), curves: { ...cache.get().curves, [vid]: { at: Date.now(), l } } }); return l; }
+  catch (e) { if (curves[vid]) return curves[vid].l; throw e; }
+}
+
+/* ---------- start ---------- */
+
+function begin() {
+  if (TEST && !MAC) safeStorage.setUsePlainTextEncryption(true);
+  dir = app.getPath('userData'); data = new Data(dir);
+  const open = u => TEST?.api ? net.fetch(TEST.api + '/consent?' + u.split('?')[1]) : shell.openExternal(u);
+  google = new Google({ vault: vault('google'), fetch: get, open });
+  nets.tt = new Net('tiktok', new TikTok({ vault: vault('tiktok'), fetch: get, open })); nets.ig = new Net('instagram', new Instagram({ vault: vault('instagram'), fetch: get }));
+  tube = new YouTube(google);
+  update = new Update({ Z, fetch: get, tell: n => say('update', n) });
+  app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
+
+  protocol.handle('zentrale', q => {
+    const u = new URL(q.url), rel = decodeURIComponent(u.pathname), [root, name] = u.host === 'bild' ? [data.pictures, rel] : [PAGE, rel === '/' ? '/index.html' : rel];
+    const file = path.join(root, name);
+    if (!['app', 'bild'].includes(u.host) || !file.startsWith(root + path.sep)) return new Response('', { status: 404 });
+    return net.fetch(pathToFileURL(file).toString()).catch(() => new Response('', { status: 404 }));
+  });
+  session.defaultSession.setPermissionRequestHandler((_, __, ok) => ok(false));
+
+  const answer = (name, f) => ipcMain.handle(name, async (e, ...a) => {
+    if (!e.senderFrame?.url.startsWith('zentrale://app/')) return { ok: false, message: 'Nicht erlaubt' };
+    try { return { ok: true, v: await f(...a) }; } catch (x) { return { ok: false, message: x.message, kind: x.kind }; }
+  });
+  answer('restart', () => { app.relaunch(); app.quit(); });
+  answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), full: win.isFullScreen() }));
+  answer('save', (kind, id, entry) => { const before = kind === 'channels' && watching(); data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); });
+  answer('saveMany', list => data.saveMany(list));
+  answer('picture', bytes => { if (bytes.byteLength > 3e7) throw new Error('Das Bild ist zu groß.'); return data.addPicture(bytes); });
+  answer('sync', p => { if (nets[p]) nets[p].sync(); else sync(); });
+  answer('connect', async (p, input) => { const n = nets[p]; if (!n) throw new Error('Unbekannter Dienst'); await n.api.connect(input); n.trouble = null; win?.show(); app.focus({ steal: true }); n.sync(); });
+  answer('disconnect', p => { const n = nets[p]; if (!n) return; n.api.disconnect(); n.trouble = null; say('yt', state()); });
+  answer('copy', text => clipboard.writeText(String(text).slice(0, 500)));
+  answer('client', text => { google.setClient(String(text)); say('yt', state()); });
+  answer('signIn', async () => { await google.signIn(); trouble = null; win?.show(); app.focus({ steal: true }); sync(); });
+  answer('signOut', () => { google.signOut(); cache.set({}); trouble = null; say('yt', state()); });
+  answer('retention', retention);
+  answer('open', url => openOutside(url));
+
+  menu(); window(); data.backup();
+  if (data.restored) dialog.showMessageBox(win, { type: 'info', message: 'Deine Einträge wurden wiederhergestellt', detail: `Die gespeicherte Datei war nicht lesbar. Die Zentrale zeigt jetzt den Stand vom ${data.restored.split('-').reverse().join('.')}. Die alte Datei liegt noch im Datenordner.` });
+  if (MAC && app.isPackaged && !app.isInApplicationsFolder()) offerInstall();
+  syncIfOld(5 * 6e4); setTimeout(lookQuietly, TEST ? 500 : 8e3);
+  setInterval(() => { syncIfOld(HOUR); lookQuietly(); }, 5 * 6e4); // checks often, fetches once an hour, also with the window closed
+  powerMonitor.on('resume', () => setTimeout(() => syncIfOld(HOUR / 2), 15e3));
+}
+const lookQuietly = () => { if (Date.now() - update.at > HOUR) update.look().catch(() => {}); };
+async function lookNow() {
+  const tell = (message, detail) => dialog.showMessageBox({ type: 'info', message, detail });
+  try {
+    const a = await update.look();
+    if (a === 'same') tell('Du hast die neueste Fassung.', `Content-Zentrale ${Z.version}`);
+    else if (a === 'install') tell('Diese Aktualisierung braucht eine neue Installation.', 'Lade die App einmal neu herunter und ersetze sie im Ordner „Programme“. Deine Einträge bleiben.');
+  } catch (e) { tell('Gerade nichts gefunden', e.kind || /^net::/.test(e.message) ? 'Keine Verbindung zu GitHub.' : e.message); }
+}
+const watching = () => data.all.channels.filter(c => !c.own && c.p === 'yt').map(c => c.handle).sort().join();
+
+function offerInstall() {
+  const k = dialog.showMessageBoxSync(win, { type: 'question', message: 'In den Ordner „Programme“ verschieben?', detail: 'Dort findest du die Content-Zentrale im Launchpad und über die Suche. Sie startet danach neu.', buttons: ['Verschieben', 'Nicht jetzt'], defaultId: 0, cancelId: 1 });
+  if (k === 0) try { app.moveToApplicationsFolder(); } catch { dialog.showMessageBox(win, { type: 'warning', message: 'Das Verschieben hat nicht geklappt', detail: 'Zieh die App bitte im Finder selbst in den Ordner „Programme“.' }); }
+}
+
+const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com)\//;
+function openOutside(url) { if (OUTSIDE.test(url)) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
+
+function window() {
+  const spot = path.join(dir, 'fenster.json'); let b = {}; try { b = JSON.parse(fs.readFileSync(spot, 'utf8')); } catch { /* first start */ }
+  const { screen } = require('electron'), seen = b.width && screen.getAllDisplays().some(d => b.x < d.workArea.x + d.workArea.width - 80 && b.x + b.width > d.workArea.x + 80 && b.y >= d.workArea.y - 10 && b.y < d.workArea.y + d.workArea.height - 80);
+  win = new BrowserWindow({
+    width: b.width || 1360, height: b.height || 880, ...(seen && { x: b.x, y: b.y }), minWidth: 820, minHeight: 600, show: false, title: 'Content-Zentrale', backgroundColor: '#000000',
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 22 },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true },
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => { try { openOutside(url); } catch { /* stays closed */ } return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('zentrale://app/')) e.preventDefault(); });
+  win.on('enter-full-screen', () => say('full', true)); win.on('leave-full-screen', () => say('full', false));
+  win.on('close', () => { try { fs.writeFileSync(spot, JSON.stringify(win.getNormalBounds())); } catch { /* next time in the middle */ } });
+  win.on('focus', () => { syncIfOld(HOUR / 2); if (Date.now() - update.at > 10 * 6e4) update.look().catch(() => {}); });
+  win.once('ready-to-show', () => win.show());
+  win.loadURL('zentrale://app/');
+}
+
+app.on('activate', () => { if (data && (!win || win.isDestroyed())) window(); });
+app.on('second-instance', () => { if (!win || win.isDestroyed()) window(); else { win.restore(); win.focus(); } });
+app.on('window-all-closed', () => { if (!MAC) app.quit(); }); // on the Mac it goes on fetching numbers until one quits it
+
+function menu() {
+  const tell = what => () => { if (!win || win.isDestroyed()) { window(); win.webContents.once('did-finish-load', () => setTimeout(() => say('menu', what), 400)); } else { win.show(); say('menu', what); } };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'Content-Zentrale', submenu: [
+      { role: 'about', label: 'Über Content-Zentrale' }, { label: 'Nach Aktualisierung suchen …', click: () => lookNow() }, { type: 'separator' },
+      { label: 'Zahlen jetzt aktualisieren', accelerator: 'CmdOrCtrl+R', click: () => syncAll() },
+      { label: 'Verbindungen …', click: tell('connect') },
+      { label: 'Datenordner zeigen', click: () => shell.openPath(dir) }, { type: 'separator' },
+      { role: 'hide', label: 'Content-Zentrale ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, { type: 'separator' },
+      { role: 'quit', label: 'Content-Zentrale beenden' }] },
+    { label: 'Ablage', submenu: [{ label: 'Neues Video oder neue Idee', accelerator: 'CmdOrCtrl+N', click: tell('create') }, { label: 'Neuer Tab', accelerator: 'CmdOrCtrl+T', click: tell('tab') }, { type: 'separator' }, { role: 'close', label: 'Fenster schließen' }] },
+    { label: 'Bearbeiten', submenu: [{ role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' }, { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' }, { role: 'selectAll', label: 'Alles auswählen' }, { type: 'separator' }, { label: 'Suchen', accelerator: 'CmdOrCtrl+K', click: tell('search') }] },
+    { label: 'Darstellung', submenu: [
+      ...[['start', 'Start'], ['plan', 'Plan'], ['analyse', 'Analyse'], ['radar', 'Radar']].map(([id, label], k) => ({ label, accelerator: `CmdOrCtrl+${k + 1}`, click: tell(id) })), { type: 'separator' },
+      { label: 'Beispiel ein- oder ausblenden', click: tell('demo') }, { type: 'separator' },
+      { role: 'resetZoom', label: 'Originalgröße' }, { role: 'zoomIn', label: 'Vergrößern' }, { role: 'zoomOut', label: 'Verkleinern' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Vollbild' },
+      ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
+    { label: 'Fenster', role: 'windowMenu' },
+  ]));
+}

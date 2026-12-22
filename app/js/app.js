@@ -1,0 +1,39 @@
+// Puts the page together, handles keys and the address bar.
+
+function App() {
+  const v = S.tab === 'neu' ? NewTab : { start: Start, plan: Plan, analyse: Analyse, radar: Radar, video: Video }[here().v] || Start;
+  return html`<${Guide} />
+    <main id="main" tabindex="-1" aria-labelledby=${'tab-' + S.tab}><${v} key=${S.mode + S.tab + here().v + (here().id || '')} /></main>
+    ${S.sheet?.type === 'create' && html`<${CreateSheet} />`}${S.sheet?.type === 'search' && html`<${SearchSheet} />`}${S.sheet?.type === 'connect' && html`<${ConnectSheet} />`}
+    <${Newer} /><${Toast} />`;
+}
+
+const stripEl = document.getElementById('strip'), appEl = document.getElementById('app');
+draw = () => { render(html`<${Strip} />`, stripEl); render(html`<${App} />`, appEl); };
+
+addEventListener('hashchange', () => { if (!quiet && readHash()) act(() => {}, 'move', () => restoreScroll()); });
+addEventListener('keydown', e => {
+  const typing = e.target.closest?.('input,textarea,select,[contenteditable]');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSheet({ type: 'search' }); return; }
+  if (e.key === 'Escape') { if (typing) typing.blur(); else if (S.sheet) closeSheet(); else if (here().v === 'video') closeVideo(); return; }
+  if (typing || S.sheet || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); openSheet({ type: 'search' }); }
+  else if (e.key.toLowerCase() === 'n') { e.preventDefault(); openSheet({ type: 'create' }); }
+  else if (/^[1-9]$/.test(e.key)) { const id = ['alle', ...openTabs().map(c => c.id)][e.key - 1]; if (id && id !== S.tab) go({}, id); }
+});
+
+const MENU = {
+  create: () => openSheet({ type: 'create' }), search: () => openSheet({ type: 'search' }), connect: () => { const show = () => openSheet({ type: 'connect' }); if (S.mode === 'demo') { setMode('own'); setTimeout(show, 500); } else show(); },
+  tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),
+};
+zentrale.on('menu', what => { if (MENU[what]) MENU[what](); else { const c = chan(S.tab), tab = S.tab === 'neu' || (c && !c.own) ? 'alle' : S.tab; go({ v: what }, tab); } });
+zentrale.on('yt', takeYt);
+zentrale.on('update', n => { S.waits = n; draw(); });
+zentrale.on('full', on => document.documentElement.classList.toggle('full', on));
+// The app stays open for days: at midnight today becomes yesterday
+setInterval(() => { const d = midnight(new Date()); if (+d !== +TODAY) { TODAY = d; draw(); } }, 30e3);
+// A file dropped beside its place must not replace the page
+for (const t of ['dragover', 'drop']) addEventListener(t, e => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); } });
+
+draw();
+own.start().then(() => { if (!readHash()) setHash(); draw(); });

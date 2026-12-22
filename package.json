@@ -1,0 +1,19 @@
+{
+  "name": "content-zentrale",
+  "productName": "Content-Zentrale",
+  "version": "1.2.0",
+  "description": "Hauptzentrale für die eigene Content-Produktion",
+  "main": "main/boot.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "build": "node build/build.mjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "^4.0.0",
+    "@electron/fuses": "^2.0.0",
+    "@electron/packager": "^20.0.0",
+    "electron": "45.8.2"
+  }
+}

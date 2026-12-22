@@ -1,0 +1,54 @@
+// A stand-in for Google with the shapes from its documentation. Used only by the tests.
+const http = require('node:http');
+const D = 864e5, day = d => new Date(d).toLocaleDateString('sv-SE');
+module.exports = function fake(opt = {}) {
+  const log = [], now = Date.now(), first = now - 40 * D, mode = { fail: null, ...opt }, pic = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/img/chair-s.jpg')); let grown = 0;
+  const vids = [['aB-_1234567', 'Why You Never Hear Your Own Villain Story', 30, 'PT9M12S', 8421], ['bB-_1234567', 'Your Life as a Pawn', 22, 'PT8M', 5210], ['cB-_1234567', 'The Trolley Problem Is a Trap', 12, 'PT10M5S', 12950], ['dB-_1234567', 'One question', 9, 'PT41S', 40210]];
+  const other = Array.from({ length: 12 }, (_, k) => ['w' + String(k).padStart(10, '0'), 'Fremdes Video ' + (k + 1), 5 + k * 9, 'PT14M', k === 2 ? 900000 : 100000 + k * 1000]);
+  const table = (names, rows) => ({ columnHeaders: names.map(name => ({ name })), rows });
+  const vid = ([id, title, ago, duration, viewCount]) => ({ id, snippet: { title, publishedAt: new Date(now - ago * D).toISOString(), liveBroadcastContent: 'none', thumbnails: { high: { url: `https://i.ytimg.com/vi/${id}/hq.jpg` } } }, contentDetails: { duration }, statistics: { viewCount: String(viewCount), likeCount: '77' }, status: { privacyStatus: 'public' } });
+  function api(u, body) {
+    const p = u.pathname, q = u.searchParams;
+    if (u.host === 'raw.githubusercontent.com') { const f = mode.update && require('node:path').join(mode.update, p.split('/').pop()); return f && require('node:fs').existsSync(f) ? [200, f.endsWith('.gz') ? require('node:fs').readFileSync(f) : JSON.parse(require('node:fs').readFileSync(f))] : [404, {}]; }
+    if (u.host === 'open.tiktokapis.com') {
+      if (p.endsWith('/token/')) return mode.tt === 'grant' ? [400, { error: 'invalid_grant', error_description: 'x' }] : [200, { access_token: 'tat', expires_in: 86400, refresh_token: 'trt', scope: 'user.info.basic,user.info.stats,video.list' }];
+      if (p.endsWith('/user/info/')) return [200, { data: { user: { open_id: 'tt1', display_name: 'The Antagonist', follower_count: 1204 + grown * 6, likes_count: 9000, video_count: 22 } }, error: { code: 'ok' } }];
+      const { cursor } = JSON.parse(body), all = [['71', 'One question. #philosophy', 9, 41, 88000], ['72', 'You are the trolley\n#fyp', 4, 33, 15400], ...Array.from({ length: 20 }, (_, k) => [String(80 + k), 'Alter Clip ' + (k + 1), 40 + k * 3, 20 + k, 1000 + k])];
+      return [200, { data: { videos: all.slice(cursor ? 20 : 0, cursor ? 40 : 20).map(([id, title, ago, duration, n]) => ({ id, title, video_description: title, create_time: Math.round((now - ago * D) / 1000), duration, cover_image_url: 'https://p16.tiktokcdn.com/' + id + '.jpg', view_count: n + grown * 250, like_count: 50 + grown, comment_count: 1, share_count: 1 })), cursor: 5, has_more: !cursor }, error: { code: 'ok' } }];
+    }
+    if (u.host === 'p16.tiktokcdn.com' || u.host === 'scontent.cdninstagram.com') return [200, pic];
+    if (u.host === 'graph.instagram.com' || u.host === 'graph.facebook.com') {
+      const key = q.get('access_token'), old = u.host === 'graph.instagram.com';
+      if (mode.ig === 'out' || key !== (old ? 'IGold' : 'EAAnew')) return [400, { error: { code: 190, message: 'Invalid OAuth access token' } }];
+      if (p.endsWith('/refresh_access_token')) return [200, { access_token: 'IGold', expires_in: 5183944 }];
+      if (p.endsWith('/me')) return [200, { user_id: 'ig1' }]; if (p.endsWith('/assigned_instagram_accounts')) return [200, { data: mode.ig === 'none' ? [] : [{ id: 'ig1', username: 'an_antagonist' }] }];
+      if (p.endsWith('/ig1')) return [200, { id: 'ig1', username: 'an_antagonist', name: 'The Antagonist', followers_count: 310 + grown }];
+      if (p.endsWith('/ig1/media')) return [200, { data: [{ id: '901', caption: 'One question. Which one are you?', media_type: 'VIDEO', media_product_type: 'REELS', timestamp: new Date(now - 9 * D).toISOString().replace('Z', '+0000'), thumbnail_url: 'https://scontent.cdninstagram.com/901.jpg', like_count: 210 }, { id: '902', media_type: 'VIDEO', timestamp: new Date(now - 3 * D).toISOString().replace('Z', '+0000'), like_count: 12 }, { id: '903', caption: 'Bild', media_type: 'IMAGE', timestamp: new Date(now - 2 * D).toISOString() }], paging: { cursors: { after: 'z' } } }];
+      if (p.endsWith('/insights')) return mode.skip === false && q.get('metric').includes('skip') ? [400, { error: { code: 100, message: 'metric' } }] : [200, { data: [{ name: 'views', values: [{ value: p.includes('901') ? 6200 : 700 }] }, ...(q.get('metric').includes('skip') ? [{ name: 'reels_skip_rate', values: [{ value: 38.5 }] }] : [])] }];
+    }
+    if (u.host === 'oauth2.googleapis.com') { if (mode.fail === 'grant') return [400, { error: 'invalid_grant' }]; return [200, { access_token: 'at', expires_in: 3600, refresh_token: 'rt', scope: 'https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly' }]; }
+    if (mode.fail === 'disabled') return [403, { error: { status: 'PERMISSION_DENIED', message: 'x', errors: [{ reason: 'accessNotConfigured' }] } }];
+    if (p.endsWith('/channels')) { if (q.get('mine')) return [200, { items: [{ id: 'UCmine', snippet: { title: 'The Antagonist', customUrl: '@an-tag-o-nist', publishedAt: new Date(first).toISOString() }, statistics: { subscriberCount: '412', viewCount: '66791' }, contentDetails: { relatedPlaylists: { uploads: 'UUmine' } } }] }]; return [200, q.get('forHandle') === '@veritasium' ? { items: [{ id: 'UCo', snippet: { title: 'Veritasium', customUrl: '@veritasium' }, statistics: { subscriberCount: '17000000' }, contentDetails: { relatedPlaylists: { uploads: 'UUo' } } }] } : {}]; }
+    if (p.endsWith('/playlistItems')) return [200, { items: (q.get('playlistId') === 'UUmine' ? vids : other).map(v => ({ contentDetails: { videoId: v[0] } })) }];
+    if (p.endsWith('/videos')) { const ids = q.get('id').split(','); return [200, { items: [...vids, ...other].filter(v => ids.includes(v[0])).map(vid) }]; }
+    if (u.host === 'youtubeanalytics.googleapis.com') {
+      const dim = q.get('dimensions'), days = Array.from({ length: 28 }, (_, k) => day(now - (30 - k) * D));
+      if (dim === 'day,creatorContentType') return [200, table(['day', 'creatorContentType', 'views', 'estimatedMinutesWatched'], days.flatMap((d, k) => [[d, 'VIDEO_ON_DEMAND', 600 + k * 20, 2400], ...(k > 20 ? [[d, 'SHORTS', 3000, 900]] : [])]))];
+      if (dim === 'day') return [200, table(['day', 'views', 'estimatedMinutesWatched', 'subscribersGained', 'subscribersLost', 'likes'], days.map((d, k) => [d, 600 + k * 20 + (k > 20 ? 3000 : 0), 2400 + (k > 20 ? 900 : 0), 16, 1, 20]))];
+      if (dim.startsWith('video')) return dim.includes(',') && mode.noType ? [400, { error: { message: 'bad' } }] : [200, table(['video', 'creatorContentType', 'views', 'averageViewPercentage', 'subscribersGained'], vids.map((v, k) => [v[0], k === 3 ? 'SHORTS' : 'VIDEO_ON_DEMAND', v[4], [48.2, 41.7, 55.1, 92][k], 40 + k]))];
+      return [200, table(['elapsedVideoTimeRatio', 'audienceWatchRatio'], Array.from({ length: 100 }, (_, k) => [(k + 1) / 100, k < 2 ? 1.1 : .75 - k * .005]))];
+    }
+    if (p === '/v1/jobs') return body ? [200, { id: 'job1' }] : [200, {}];
+    if (p.endsWith('/reports')) return [200, { reports: [{ startTime: 'a', createTime: '1', downloadUrl: 'https://youtubereporting.googleapis.com/v1/media/old' }, { startTime: 'a', createTime: '2', downloadUrl: 'https://youtubereporting.googleapis.com/v1/media/new' }, { startTime: 'b', createTime: '2', downloadUrl: 'https://evil.example/x' }] }];
+    if (p.includes('/media/')) return [200, `date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${vids.slice(0, 3).map((v, k) => `${day(now - 5 * D).replace(/-/g, '')},UCmine,${v[0]},1000,${[.052, .034, .081][k]}`).join('\n')}\n`];
+    return [404, { error: { message: 'nicht da ' + u } }];
+  }
+  const server = http.createServer((q, r) => {
+    let b = ''; q.on('data', x => b += x); q.on('end', () => {
+      if (q.url.startsWith('/consent?')) { const s = new URLSearchParams(q.url.slice(9)); log.push('consent ' + s.get('code_challenge_method') + (s.get('client_key') ? ' tt ' + s.get('code_challenge') : '')); r.writeHead(302, { location: `${s.get('redirect_uri').replace(/\/?$/, '/')}?code=c&state=${s.get('state')}` }); return r.end(); }
+      const u = new URL(decodeURIComponent(q.url.slice(1))); log.push(u.href);
+      const [n, d] = api(u, b); r.writeHead(n, { 'content-type': Buffer.isBuffer(d) ? 'image/jpeg' : typeof d === 'string' ? 'text/csv' : 'application/json' }); r.end(typeof d === 'string' || Buffer.isBuffer(d) ? d : JSON.stringify(d));
+    });
+  });
+  return { server, log, mode, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
+};
