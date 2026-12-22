@@ -63,8 +63,8 @@ function demoData() {
     { id: 'tt', p: 'tt', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: true, takt: 3, fans0: 0 },
     { id: 'ig', p: 'ig', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: true, takt: 3, fans0: 0 },
     { id: 'sc', p: 'sc', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: false, takt: 2, fans0: 0 },
-    { id: 'qp', p: 'yt', name: 'Quiet Paradox', handle: '@quietparadox', own: false, open: true, usual: 48200, fans: 412000, news: 1 },
-    { id: 'se', p: 'yt', name: 'Second Person', handle: '@secondperson', own: false, open: true, usual: 126000, fans: 1180000, news: 2 },
+    { id: 'qp', p: 'yt', name: 'Quiet Paradox', handle: '@quietparadox', cover: 'stairs', own: false, open: true, usual: 48200, fans: 412000, news: 1 },
+    { id: 'se', p: 'yt', name: 'Second Person', handle: '@secondperson', cover: 'taster', own: false, open: true, usual: 126000, fans: 1180000, news: 2 },
   ];
 
   const long = (id, title, extra) => ({ id, kind: 'long', title, titles: [title], cover: id, note: '', script: '', premise: '', why: '', desc: '', moments: [], ...extra });
@@ -158,7 +158,16 @@ function demoData() {
     ['r7', 'qp', 'You Have Ninety Seconds Left', 'hourglass', 25, 38600],
   ].map(([id, ch, title, cover, d, views]) => ({ id, ch, title, cover, at: iso(at(addDays(TODAY, -d), '16:00')), views }));
 
-  return { brands, channels, items: [...items, ...clips], radar, log: [] };
+  // Channels the radar has found by itself, in the shape main/radar.js gives them. hits: the topics they share with his videos
+  const found = [
+    ['n1', 'Midnight Thesis', 'facade', 42000, 61000, 180000, 84, null, [['f:life', 'Your Life as …', 'Your Life as a Lighthouse Keeper'], ['philosoph', 'philosophy']], [['Your Life as the Last Night Guard', 'facade', 5, 486000], ['The Room You Can Never Describe', 'mary', 19, 214000]]],
+    ['n2', 'Third Lever', 'rails', 230000, 88000, 142000, 77, 'Quiet Paradox', [['moral dilemma', 'moral dilemma'], ['trolle problem', 'trolley problem']], [['The Trolley Problem Has a Third Lever', 'rails', 9, 611000], ['One of These Doors Was Never Closed', 'doors', 30, 158000]]],
+    ['n3', 'Small Infinity', 'hotel', 12400, 9800, 27500, 71, null, [['paradox', 'paradox'], ['thought experiment', 'thought experiment']], [['A Thought Experiment You Cannot Win', 'hotel', 12, 96000], ['The Ship of Theseus Has a Twin', 'ship', 26, 31000]]],
+    ['n4', 'Hollow Hours', 'cat', 91000, 58000, 74000, 63, 'Second Person', [['f:are', 'You Are …', 'You Are the Villain in Someone’s Story']], [['You Are Awake in the Wrong House', 'cat', 15, 163000]]],
+    ['n5', 'Uphill', 'boulder', 318000, 104000, 121000, 55, null, [['existential', 'existential'], ['philosoph', 'philosophy']], [['Why You Keep Pushing the Same Stone', 'boulder', 21, 266000]]],
+  ].map(([id, name, face, fans, usual, typical, score, tip, hits, videos]) => ({ id, name, handle: '@' + name.replace(/ /g, '').toLowerCase(), face, fans, usual, typical, score, near: score / 100, ...(tip && { tip }), hits: hits.map(([id, say, like]) => ({ id, say, like })), videos: videos.map(([title, cover, d, views], k) => ({ vid: id + k, title, cover, at: iso(at(addDays(TODAY, -d), '16:00')), views })) }));
+
+  return { brands, channels, items: [...items, ...clips], radar, found, log: [] };
 }
 
 // Where the picture has its weight when the stage crops it

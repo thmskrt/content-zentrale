@@ -87,7 +87,7 @@ class YouTube {
     const list = (await this.videos(await this.uploads(ch.contentDetails.relatedPlaylists.uploads, 50))).filter(v => v.open && !v.live);
     // Shorts and long videos draw very different numbers. Compare with the kind the channel mostly makes.
     const long = list.filter(v => v.dur > 180), pick = long.length >= 5 ? long : list, settled = pick.filter(v => Date.now() - new Date(v.at) > 7 * DAY);
-    return { name: ch.snippet.title, handle: ch.snippet.customUrl || handle, face: picture(ch.snippet.thumbnails), fans: +ch.statistics.subscriberCount || 0, usual: median((settled.length >= 3 ? settled : pick).map(v => v.views)), videos: pick.slice(0, 30).map(({ vid, title, at, views, cover }) => ({ vid, title, at, views, cover })) };
+    return { id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || handle, face: picture(ch.snippet.thumbnails), fans: +ch.statistics.subscriberCount || 0, usual: median((settled.length >= 3 ? settled : pick).map(v => v.views)), videos: pick.slice(0, 30).map(({ vid, title, at, views, cover }) => ({ vid, title, at, views, cover })) };
   }
 }
 
@@ -117,4 +117,4 @@ function videosOf(list, byVideo, reach) {
     return { ...v, clip: a?.creatorContentType ? /short/i.test(a.creatorContentType) : v.dur > 0 && v.dur <= 60, hold: a ? Math.min(100, a.averageViewPercentage) : null, fans: a ? a.subscribersGained : null, ctr: s?.[0] ? s[1] / s[0] * 100 : null };
   });
 }
-module.exports = { YouTube, daysOf, videosOf, csv, seconds, median };
+module.exports = { YouTube, daysOf, videosOf, csv, seconds, median, picture };

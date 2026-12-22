@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Scout } = require('./radar.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
@@ -8,7 +8,7 @@ const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another dat
 protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(begin);
 
-let win, data, google, tube, dir, update, phone;
+let win, data, google, tube, dir, update, phone, scout;
 const say = (name, x) => { if (name === 'yt') phone?.soon(1500); if (win && !win.isDestroyed()) win.webContents.send(name, x); };
 
 /* ---------- what is kept beside the entries ---------- */
@@ -34,7 +34,7 @@ const cache = shelf('youtube');
 /* ---------- YouTube ---------- */
 
 let busy = false, again = false, trouble = null;
-const state = () => { const { mine, watched } = cache.get(); return { client: google.hasClient, signed: google.signedIn, busy, trouble, mine: mine && { at: mine.at, channel: mine.channel, days: mine.days, videos: mine.videos, reachOff: mine.reach?.off || null }, watched: watched || {}, net: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.state()])) }; };
+const state = () => { const { mine, watched } = cache.get(); return { client: google.hasClient, signed: google.signedIn, busy, trouble, mine: mine && { at: mine.at, channel: mine.channel, days: mine.days, videos: mine.videos, reachOff: mine.reach?.off || null }, watched: watched || {}, radar: scout.state(), net: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.state()])) }; };
 async function sync() {
   if (!google.signedIn) return;
   if (busy) { again = true; return; }
@@ -51,7 +51,10 @@ async function sync() {
   }
   busy = false; say('yt', state());
   if (again) { again = false; return sync(); }
+  lookAround();
 }
+// The radar searches once a day by itself, after the numbers so that it knows what is new
+const lookAround = () => { if (google.signedIn && !busy && !trouble && scout.due && (!TEST || TEST.radar)) scout.run(); };
 const fresh = () => Date.now() - (cache.get().mine?.at || 0);
 const syncIfOld = age => { if (google.signedIn && fresh() > age) sync(); for (const n of Object.values(nets)) if (n.api.ready && Date.now() - (n.box.get().at || 0) > age) n.sync(); };
 const syncAll = () => { sync(); for (const n of Object.values(nets)) n.sync(); };
@@ -99,8 +102,8 @@ async function retention(vid) {
 // What the phone shows as figures. Nothing in it opens a door to a service.
 let counted = [];
 function numbers() {
-  if (busy || Object.values(nets).some(n => n.busy)) return null;
-  const from = [cache.get(), trouble, google.hasClient, google.signedIn, ...Object.values(nets).flatMap(n => [n.box.get(), n.trouble, n.api.ready])];
+  if (busy || scout.busy || Object.values(nets).some(n => n.busy)) return null;
+  const from = [cache.get(), scout.box.get(), scout.trouble, data.all.log, trouble, google.hasClient, google.signedIn, ...Object.values(nets).flatMap(n => [n.box.get(), n.trouble, n.api.ready])];
   if (counted.at && from.every((x, k) => x === counted[k])) return counted.at; // nothing new since the last time
   const { busy: _, ...s } = state(), { curves = {} } = cache.get(); counted = from;
   return counted.at = JSON.parse(JSON.stringify({ state: { ...s, busy: false }, curves: Object.fromEntries(Object.entries(curves).map(([k, c]) => [k, c.l])) }));
@@ -132,6 +135,7 @@ function begin() {
   google = new Google({ vault: vault('google'), fetch: get, open });
   nets.tt = new Net('tiktok', new TikTok({ vault: vault('tiktok'), fetch: get, open })); nets.ig = new Net('instagram', new Instagram({ vault: vault('instagram'), fetch: get }));
   tube = new YouTube(google);
+  scout = new Scout({ tube, box: shelf('radar'), entries: () => data.all, numbers: () => cache.get(), tell: x => { say('radar', x); if (!x.busy) phone?.soon(1500); } });
   phone = new Phone({ vault: vault('iphone'), mem: shelf('abgleich'), fetch: get, data, numbers, adopt, tell: say, small, ...(TEST && { pause: 20 }) });
   update = new Update({ Z, fetch: get, tell: n => say('update', n) });
   app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
@@ -158,12 +162,13 @@ function begin() {
   answer('phone', async (what, x) => { if (what === 'connect') await phone.connect(x); else if (what === 'off') phone.disconnect(); else if (what === 'code') return phone.code(); else if (what === 'look') return phone.look(); else if (what === 'run') await phone.run(); return phone.state(); });
   answer('picture', bytes => { if (bytes.byteLength > 3e7) throw new Error('Das Bild ist zu groß.'); return data.addPicture(bytes); });
   answer('sync', p => { if (nets[p]) nets[p].sync(); else sync(); });
+  answer('radar', () => { if (google.signedIn) scout.run(); });
   answer('connect', async (p, input) => { const n = nets[p]; if (!n) throw new Error('Unbekannter Dienst'); await n.api.connect(input); n.trouble = null; win?.show(); app.focus({ steal: true }); n.sync(); });
   answer('disconnect', p => { const n = nets[p]; if (!n) return; n.api.disconnect(); n.trouble = null; say('yt', state()); });
   answer('copy', text => clipboard.writeText(String(text).slice(0, 500)));
   answer('client', text => { google.setClient(String(text)); say('yt', state()); });
   answer('signIn', async () => { await google.signIn(); trouble = null; win?.show(); app.focus({ steal: true }); sync(); });
-  answer('signOut', () => { google.signOut(); cache.set({}); trouble = null; say('yt', state()); });
+  answer('signOut', () => { google.signOut(); cache.set({}); scout.clear(); trouble = null; say('yt', state()); });
   answer('retention', retention);
   answer('open', url => openOutside(url));
 
@@ -171,7 +176,7 @@ function begin() {
   if (data.restored) dialog.showMessageBox(win, { type: 'info', message: 'Deine Einträge wurden wiederhergestellt', detail: `Die gespeicherte Datei war nicht lesbar. Die Zentrale zeigt jetzt den Stand vom ${data.restored.split('-').reverse().join('.')}. Die alte Datei liegt noch im Datenordner.` });
   if (MAC && app.isPackaged && !app.isInApplicationsFolder()) offerInstall();
   syncIfOld(5 * 6e4); setTimeout(lookQuietly, TEST ? 500 : 8e3);
-  setInterval(() => { syncIfOld(HOUR); lookQuietly(); }, 5 * 6e4); // checks often, fetches once an hour, also with the window closed
+  setInterval(() => { syncIfOld(HOUR); lookAround(); lookQuietly(); }, 5 * 6e4); // checks often, fetches once an hour, also with the window closed
   setInterval(() => { if (Date.now() - phone.at > (win && !win.isDestroyed() && win.isFocused() ? 25e3 : 5 * 6e4)) phone.run(); }, 3e4); setTimeout(() => phone.run(), TEST ? 300 : 3e3);
   powerMonitor.on('resume', () => setTimeout(() => syncIfOld(HOUR / 2), 15e3));
 }

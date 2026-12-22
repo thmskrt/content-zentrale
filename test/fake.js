@@ -28,6 +28,7 @@ module.exports = function fake(opt = {}) {
     }
     if (u.host === 'oauth2.googleapis.com') { if (mode.fail === 'grant') return [400, { error: 'invalid_grant' }]; return [200, { access_token: 'at', expires_in: 3600, refresh_token: 'rt', scope: 'https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.readonly' }]; }
     if (mode.fail === 'disabled') return [403, { error: { status: 'PERMISSION_DENIED', message: 'x', errors: [{ reason: 'accessNotConfigured' }] } }];
+    const found = foreign(p, q, now, mode, vid); if (found) return found;
     if (p.endsWith('/channels')) { if (q.get('mine')) return [200, { items: [{ id: 'UCmine', snippet: { title: 'The Antagonist', customUrl: '@an-tag-o-nist', thumbnails: { high: { url: 'https://yt3.ggpht.com/ich=s800' } }, publishedAt: new Date(first).toISOString() }, statistics: { subscriberCount: '412', viewCount: '66791' }, contentDetails: { relatedPlaylists: { uploads: 'UUmine' } } }] }]; return [200, q.get('forHandle') === '@veritasium' ? { items: [{ id: 'UCo', snippet: { title: 'Veritasium', customUrl: '@veritasium' }, statistics: { subscriberCount: '17000000' }, contentDetails: { relatedPlaylists: { uploads: 'UUo' } } }] } : {}]; }
     if (p.endsWith('/playlistItems')) return [200, { items: (q.get('playlistId') === 'UUmine' ? vids : other).map(v => ({ contentDetails: { videoId: v[0] } })) }];
     if (p.endsWith('/videos')) { const ids = q.get('id').split(','); return [200, { items: [...vids, ...other].filter(v => ids.includes(v[0])).map(vid) }]; }
@@ -69,8 +70,38 @@ module.exports = function fake(opt = {}) {
     let b = ''; q.on('data', x => b += x); q.on('end', () => {
       if (q.url.startsWith('/consent?')) { const s = new URLSearchParams(q.url.slice(9)); log.push('consent ' + s.get('code_challenge_method') + (s.get('client_key') ? ' tt ' + s.get('code_challenge') : '')); r.writeHead(302, { location: `${s.get('redirect_uri').replace(/\/?$/, '/')}?code=c&state=${s.get('state')}` }); return r.end(); }
       const u = new URL(decodeURIComponent(q.url.slice(1))); log.push(u.href);
+      if (mode.slow && u.pathname.endsWith('/search')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, mode.slow);
       const [n, d, h] = u.host === 'api.github.com' ? github(u, b, q) : api(u, b); r.writeHead(n, { ...h, 'content-type': Buffer.isBuffer(d) ? 'image/jpeg' : typeof d === 'string' ? 'text/csv' : 'application/json' }); r.end(typeof d === 'string' || Buffer.isBuffer(d) ? d : JSON.stringify(d));
     });
   });
   return { server, log, mode, hub, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
 };
+
+/* ---------- the radar: search, recommended channels, and channels nobody watches yet ---------- */
+
+// name: subscribers, usual views, titles, what is special about it
+const FOREIGN = {
+  UCmidnight: ['Midnight Thesis', 42000, 60000, ['Your Life as the Last Librarian', 'Your Life as a Lighthouse Nobody Sees', 'What If You Could Never Forget', 'Your Life as a Clock', 'The Paradox of Being Remembered', 'You Are the Only One Awake'], { top: 700000 }],
+  UCinfinity: ['Small Infinity', 12400, 21000, ['The Paradox That Broke Logic', 'A Thought Experiment You Cannot Win', 'Free Will Is a Trick', 'The Ship of Theseus Has a Twin', 'Why You Are Not Your Memories', 'The Paradox of Tomorrow'], { top: 96000 }],
+  UChollow: ['Hollow Hours', 91000, 58000, ['You Are the Ghost in This House', 'You Wake Up in 1348', 'Your Life as a Ferryman', 'You Have One Hour Left', 'You Are the Town Liar', 'Your Life as a Mirror'], { tip: true, top: 240000 }],
+  UCdilemma: ['Third Lever', 230000, 88000, ['The Trolley Problem Has a Third Lever', 'A Moral Dilemma Nobody Solves', 'Would You Save One Friend?', 'The Moral Dilemma of the Lifeboat', 'Human Nature in One Room', 'The Lever You Never Saw'], { top: 410000 }],
+  UCgiant: ['Giant Brain', 9100000, 4000000, ['The Greatest Paradox Ever', 'What If You Fell Into Philosophy', 'Thought Experiment Marathon', 'Your Life as a Star', 'Free Will Explained', 'Paradox'], {}],
+  UCdeutsch: ['Alte Fragen', 30000, 80000, ['Warum du nicht der Held bist und das Paradox', 'Das Paradox der Zeit und wir', 'Was ist ein Thought Experiment', 'Philosophie für die Nacht', 'Der freie Wille ist eine Lüge', 'Das Schiff und der Mann'], {}],
+  UCdead: ['Gone Quiet', 50000, 90000, ['A Paradox Before Sleep', 'Your Life as a Statue', 'Thought Experiment One', 'What If You Stayed', 'Free Will at Night', 'You Are the Echo'], { late: 80 }],
+  UCshorts: ['Fast Paradox', 60000, 500000, ['Paradox in a Minute', 'Your Life as a Bee', 'Thought Experiment Quickie', 'What If You Blink', 'Free Will Fast', 'You Are the Joke'], { dur: 'PT45S' }],
+  UCpasta: ['Pasta Lab', 40000, 300000, ['Ten Sauces From Sicily', 'Perfect Gnocchi Paradox', 'Fresh Tagliatelle', 'Slow Ragu', 'Lemon Risotto', 'Cheap Olive Oil'], {}],
+};
+function foreign(p, q, now, mode, vid) {
+  const all = Object.entries(FOREIGN).flatMap(([ch, [, , usual, titles, o]]) => Array.from({ length: 12 }, (_, k) => ({ ...vid([ch.slice(2, 8) + String(k).padStart(5, '0'), titles[k % 6] + (k > 5 ? ', Part Two' : ''), 3 + k * 6 + (o.late || 0), o.dur || 'PT14M', k === 1 && o.top || Math.round(usual * (.8 + (k * 7 % 5) / 10))]), ch }))).map(({ ch, ...v }) => ({ ...v, snippet: { ...v.snippet, channelId: ch } }));
+  if (p.endsWith('/search')) {
+    if (mode.search === 'quota') return [403, { error: { message: 'x', errors: [{ reason: 'quotaExceeded' }] } }];
+    const words = q.get('q').toLowerCase().match(/[a-z]{4,}/g) || [];
+    return [200, { items: all.filter(v => words.some(w => v.snippet.title.toLowerCase().includes(w.slice(0, 7)))).slice(0, 50).map(v => ({ id: { kind: 'youtube#video', videoId: v.id }, snippet: { channelId: v.snippet.channelId, title: v.snippet.title } })) }];
+  }
+  if (p.endsWith('/channelSections')) return [200, { items: [{ snippet: { type: 'recentUploads' } }, { snippet: { type: 'multipleChannels', title: 'Friends' }, contentDetails: { channels: Object.keys(FOREIGN).filter(k => FOREIGN[k][4].tip) } }] }];
+  const ids = (q.get('id') || '').split(',');
+  if (p.endsWith('/channels') && FOREIGN[ids[0]] || p.endsWith('/channels') && /^@(midnightthesis|hollowhours|smallinfinity|thirdlever)$/i.test(q.get('forHandle') || '')) return [200, { items: Object.entries(FOREIGN).filter(([id, [name]]) => ids.includes(id) || '@' + name.replace(/ /g, '').toLowerCase() === q.get('forHandle')?.toLowerCase()).map(([id, [name, fans]]) => ({ id, snippet: { title: name, customUrl: '@' + name.replace(/ /g, '').toLowerCase(), description: name + ' tells stories.', thumbnails: { high: { url: 'https://yt3.ggpht.com/' + id } } }, statistics: { subscriberCount: String(fans), videoCount: '12' }, contentDetails: { relatedPlaylists: { uploads: 'UU' + id.slice(2) } } })) }];
+  if (p.endsWith('/playlistItems') && FOREIGN['UC' + (q.get('playlistId') || '').slice(2)]) return [200, { items: all.filter(v => v.snippet.channelId.slice(2) === q.get('playlistId').slice(2)).map(v => ({ contentDetails: { videoId: v.id } })) }];
+  if (p.endsWith('/videos') && all.some(v => ids.includes(v.id))) return [200, { items: all.filter(v => ids.includes(v.id)) }];
+}
+module.exports.FOREIGN = FOREIGN;

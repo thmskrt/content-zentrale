@@ -1,6 +1,6 @@
 // Numbers that come from YouTube, TikTok and Instagram by themselves: joins them with the person's own entries.
 
-S.yt = { client: false, signed: false, busy: false, trouble: null, mine: null, watched: {}, net: {} };
+S.yt = { client: false, signed: false, busy: false, trouble: null, mine: null, watched: {}, net: {}, radar: null };
 const live = { days: [], net: {}, curves: new Map() };
 const NETS = ['tt', 'ig'], netOf = c => S.mode === 'own' && c?.own && NETS.includes(c.p) ? S.yt.net[c.p] : null;
 const isLive = c => !!(S.mode === 'own' && c?.own && (c.p === 'yt' ? c.yt && S.yt.mine?.channel.id === c.yt : c.net && netOf(c)?.mine?.channel.id === c.net));
@@ -85,7 +85,7 @@ function joinWatched(c, w, keep) {
   const ids = new Set(w.videos.map(v => plainId('r', v.vid)));
   S.own.radar = S.own.radar.filter(r => r.ch !== c.id || !r.auto || r.kept || ids.has(r.id));
   for (const v of w.videos) {
-    const id = plainId('r', v.vid), old = S.own.radar.find(r => r.id === id), o = { id, ch: c.id, title: v.title, cover: v.cover, at: iso(new Date(v.at)), views: v.views, auto: true };
+    const id = plainId('r', v.vid), old = S.own.radar.find(r => r.id === id), o = { id, vid: v.vid, ch: c.id, title: v.title, cover: v.cover, at: iso(new Date(v.at)), views: v.views, auto: true };
     if (!old) S.own.radar.push(o); else { const w0 = JSON.stringify(old); Object.assign(old, o); if (old.kept) keep('radar', old, w0); }
   }
 }
