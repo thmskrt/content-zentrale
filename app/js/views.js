@@ -104,7 +104,7 @@ const rateOf = rows => sumOf(rows, 'shown') ? sumOf(rows, 'clicks') / sumOf(rows
 function Analyse() {
   if (S.mode === 'own' && S.own.state !== 'ok') return html`<${Waiting} />`;
   const c = chan(S.tab), h = here();
-  if (S.mode === 'own') return html`<div class="page analyse">${c ? html`<${Mine} key=${c.id} c=${c} />` : html`<${OwnTotals} />${ownOpen().filter(x => isLive(x) && daysOf(x).length > 1).length > 1 && html`<${Totals} />`}`}${(!c || c.p !== 'yt' || isLive(c) || D().log.some(l => l.ch === c.id)) && html`<${Second} c=${c} />`}</div>`;
+  if (S.mode === 'own') return html`<div class="page analyse">${c ? html`<${Mine} key=${c.id} c=${c} />` : html`<${Totals} />`}${(!c || c.p !== 'yt' || isLive(c) || D().log.some(l => l.ch === c.id)) && html`<${Second} c=${c} />`}</div>`;
   return html`<div class="page analyse">${c ? html`<${Numbers} c=${c} />` : html`<${Totals} />`}<${Second} c=${c} /></div>`;
 }
 const RangePick = () => { const h = here(); return html`<${Seg} label="Zeitraum" value=${h.range ?? 28} options=${RANGES} onPick=${v => { h.range = v; draw(); }} />`; };
@@ -143,8 +143,9 @@ function Numbers({ c }) {
 // All channels: one number per place, each is the way into that channel
 function Totals() {
   const h = here(), [lit, setLit] = useState(null), n = h.range ?? 28, own = ownOpen();
-  const sets = own.flatMap(c => { const s = seriesOf(c); return PLATFORMS[c.p].wide ? [{ id: c.id, c, name: PLATFORMS[c.p].name, k: 'views', s }, { id: c.id + '-s', c, name: PLATFORMS[c.p].clip, k: 'short', s }] : [{ id: c.id, c, name: PLATFORMS[c.p].name, k: 'short', s }]; }).filter(x => x.s.length);
-  if (!sets.length) return html`<p class="wait">Öffne einen eigenen Kanal, um Zahlen zu sehen.</p>`;
+  const sets = own.flatMap(c => { const s = seriesOf(c); return PLATFORMS[c.p].wide ? [{ id: c.id, c, name: PLATFORMS[c.p].name, k: 'views', s }, { id: c.id + '-s', c, name: PLATFORMS[c.p].clip, k: 'short', s }] : [{ id: c.id, c, name: PLATFORMS[c.p].name, k: 'short', s }]; }).filter(x => x.s.length > 1);
+  if (!sets.length) return S.mode === 'own' && own.length ? html`<section class="connect done"><h1>Noch keine Tageswerte.</h1><p>Hier liegen die Aufrufe aller Kanäle übereinander, sobald einer davon verbunden ist und die ersten Tage gemeldet hat.</p><footer><button class="pill" onClick=${() => openSheet({ type: 'connect' })}>Verbindungen</button></footer></section>`
+    : html`<p class="wait">Öffne einen eigenen Kanal, um Zahlen zu sehen.</p>`;
   // YouTube reports two to three days late. The picture ends where all of them have reported, otherwise it would show a drop.
   const start = Math.min(...sets.map(x => +x.s[0].d)), yest = new Date(Math.max(+addDays(TODAY, -5), Math.min(...sets.map(x => +x.s.at(-1).d)))), total = Math.round((yest - start) / DAY) + 1, len = n ? Math.min(n, total) : total, days = [...Array(len)].map((_, k) => addDays(yest, k - len + 1));
   const val = (x, d) => { const k = Math.round((d - x.s[0].d) / DAY); return k < 0 ? 0 : x.s[k]?.[x.k] || 0; };
@@ -221,10 +222,6 @@ function OwnNumbers({ c }) {
     ${rows.length === 1 && !open && html`<p class="hint">Mit dem nächsten Eintrag beginnt hier die Kurve. Einmal pro Woche reicht.</p>`}
     ${rows.length > 1 && html`<${LineChart} key=${m[0]} rows=${rows} fmt=${exact} dots goal=${target && { v: target, label: rows.at(-1).v >= target ? `${num(target)} erreicht` : `Ziel ${num(target)}` }} label=${m[1]} />`}
   </${ChartFrame}></section>`;
-}
-function OwnTotals() {
-  const list = ownOpen();
-  return html`<section class="block"><div class="facts wide" role="group" aria-label="Kanäle">${list.map(c => { const l = D().log.filter(x => x.ch === c.id).sort((a, b) => a.d < b.d ? -1 : 1).at(-1); const fans = isLive(c) ? c.fans : l?.fans; return html`<button class="fact link" onClick=${() => go({ v: 'analyse' }, c.id)}><span>${tabName(c)}</span><b>${fans != null ? num(fans) : '–'}</b><em>${fans != null ? PLATFORMS[c.p].fans : c.p === 'yt' || netOf(c) ? 'Verbinden' : 'Stand eintragen'}</em></button>`; })}</div></section>`;
 }
 
 /* ---------- new tab ---------- */
