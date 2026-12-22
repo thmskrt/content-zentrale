@@ -153,7 +153,7 @@ const own = {
       // The real channel is offered from the start. It is stored with the first change to it.
       if (!S.own.channels.length) S.own.channels = [{ id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: 1 }];
       S.own.brands = [{ id: 'ant', name: 'The Antagonist', logo: 'img/logo.svg' }];
-      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.gate = d.gate; takeYt(d.yt);
+      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.images = d.images || {}; S.gate = d.gate; takeYt(d.yt);
       if (d.waits) { S.waits = { version: d.waits }; draw(); } else if (d.news) toast(d.news.notes[0] ? `Neu: ${d.news.notes[0]}` : `Aktualisiert auf ${d.news.version}`);
     } catch { S.own.state = 'lost'; draw(); }
   },

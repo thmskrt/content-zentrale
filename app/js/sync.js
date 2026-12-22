@@ -25,6 +25,8 @@ function merge(was, mine, theirs, name) {
   if (isObj(mine) && isObj(theirs)) {
     const w = isObj(was) ? was : {}, out = {};
     for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) { const v = merge(w[k], mine[k], theirs[k], k); if (v !== undefined) out[k] = v; }
+    // A picture somebody has chosen counts more than one the Mac has painted meanwhile
+    if (mine.drawn && mine.drawn === mine.cover && theirs.cover && theirs.drawn !== theirs.cover && theirs.cover !== w.cover) { out.cover = theirs.cover; delete out.drawn; }
     return out;
   }
   if (Array.isArray(mine) && Array.isArray(theirs)) {

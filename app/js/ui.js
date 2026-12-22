@@ -9,12 +9,12 @@ const faceOf = c => coverUrl(c.cover || (c.own && D().channels.find(x => x.own &
 const Face = ({ c, s = 30 }) => { const src = faceOf(c); return html`<span class="face" style=${`--s:${s}px`}><span class="face-pic">${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span><${Mark} p=${c.p} s=${Math.round(s * .47)} /></span>`; };
 const Logo = ({ src, s = 26 }) => html`<img class="logo" src=${src} width=${s} height=${s} alt="" />`;
 
-// Picture of a video. Without one, the title is the picture.
+// Picture of a video. Without one, a plate is drawn from the title (shelves.js).
 function Pic({ i, big, pos }) {
-  const src = coverUrl(i.cover, big), light = !big && !S.phone && i.cover?.startsWith('asset:');
+  const src = coverUrl(i.cover, big), came = src && cameOver(i), light = !big && !S.phone && i.cover?.startsWith('asset:');
   return src
-    ? html`<img loading=${big ? 'eager' : 'lazy'} sizes=${light ? 'auto' : null} srcset=${light ? `${coverUrl(i.cover, false, 480)} ${i.kind === 'clip' ? 480 : 853}w, ${src} 1280w` : null} src=${src} alt="" decoding="async" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; }} style=${pos ? `object-position:${pos}` : ''} />`
-    : html`<span class="nopic"><b>${i.title}</b></span>`;
+    ? html`${came != null && (came ? html`<img class="under" src=${coverUrl(came, big)} alt="" />` : html`<${Plate} i=${i} />`)}<img key=${i.cover} loading=${big ? 'eager' : 'lazy'} sizes=${light ? 'auto' : null} srcset=${light ? `${coverUrl(i.cover, false, 480)} ${i.kind === 'clip' ? 480 : 853}w, ${src} 1280w` : null} src=${src} alt="" decoding="async" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; settle(e.currentTarget, i, came); }} style=${pos ? `object-position:${pos}` : ''} />`
+    : (i.id && shown.set(i.id, ''), html`<${Plate} i=${i} />`);
 }
 
 // The blurred ground behind an upright clip: made small once and stretched. A real blur would be worked out anew with every movement.

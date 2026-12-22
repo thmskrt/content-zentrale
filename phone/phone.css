@@ -53,7 +53,6 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 /* a video in production fills the top of the screen, glass floats above it */
 .start > .stage.next:not(.first) { height: 640px; max-height: 78vh; margin: calc(-14px - var(--head)) -16px 0; border-radius: 0 0 38px 38px; }
 .stage.next h1 { font-size: clamp(38px, 11vw, 50px); } .start > .stage .stage-pic::before { content: ""; position: absolute; inset: 0 0 auto; height: 190px; z-index: 1; background: linear-gradient(rgb(0 0 0 / .62), transparent); }
-.idea.new { background: var(--plate); box-shadow: var(--edge); color: #fff; } .idea.new ::placeholder { color: #8d8d92; } .idea.new .round { width: 44px; height: 44px; background: var(--metal); box-shadow: var(--metal-edge); color: #000; }
 .agenda .round { background: var(--plate); }
 
 /* ---------- a video ---------- */

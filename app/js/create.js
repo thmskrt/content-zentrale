@@ -24,24 +24,6 @@ function Stage({ i, work, children, cls = '' }) {
   </section>`;
 }
 
-function NewIdea() {
-  const [t, setT] = useState('');
-  const add = e => { e.preventDefault(); if (!t.trim()) return; const c = chan(S.tab); addItem({ title: t.trim(), kind: c?.own && !PLATFORMS[c.p].wide ? 'clip' : 'long', ch: c?.own ? c.id : undefined }); setT(''); draw(); };
-  return html`<form class="idea new" onSubmit=${add}>
-    <label class="sr" for="idea-in">Neue Idee</label>
-    <textarea id="idea-in" rows="3" placeholder="Neue Idee" value=${t} onInput=${e => setT(e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey) add(e); }} />
-    <button class="round light" aria-label="Idee speichern" disabled=${!t.trim()}><${Icon} n="arrow-up" s=${18} /></button>
-  </form>`;
-}
-function begin(i) {
-  const before = beginItem(i), p = i.posts[0]; openVideo(i.id, 'idee');
-  toast(p ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
-}
-const Idea = ({ i }) => html`<article class="idea" data-card=${i.id}>
-  <button class="idea-hit" onClick=${() => openVideo(i.id, 'idee')}>${i.title}</button>
-  <button class="pill small" onClick=${() => begin(i)}>Beginnen</button>
-</article>`;
-
 // Nothing in production: the stage itself asks for the next video
 function First({ main, any }) {
   const [t, setT] = useState('');
