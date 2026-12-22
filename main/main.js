@@ -199,7 +199,7 @@ function window() {
   const { screen } = require('electron'), seen = b.width && screen.getAllDisplays().some(d => b.x < d.workArea.x + d.workArea.width - 80 && b.x + b.width > d.workArea.x + 80 && b.y >= d.workArea.y - 10 && b.y < d.workArea.y + d.workArea.height - 80);
   win = new BrowserWindow({
     width: b.width || 1360, height: b.height || 880, ...(seen && { x: b.x, y: b.y }), minWidth: 820, minHeight: 600, show: false, title: 'Content-Zentrale', backgroundColor: '#000000',
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 24 },
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 18 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { try { openOutside(url); } catch { /* stays closed */ } return { action: 'deny' }; });
@@ -230,7 +230,9 @@ function menu() {
       { label: 'Datenordner zeigen', click: () => shell.openPath(dir) }, { type: 'separator' },
       { role: 'hide', label: 'Content-Zentrale ausblenden' }, { role: 'hideOthers', label: 'Andere ausblenden' }, { role: 'unhide', label: 'Alle einblenden' }, { type: 'separator' },
       { role: 'quit', label: 'Content-Zentrale beenden' }] },
-    { label: 'Ablage', submenu: [{ label: 'Neues Video oder neue Idee', accelerator: 'CmdOrCtrl+N', click: tell('create') }, { label: 'Neuer Tab', accelerator: 'CmdOrCtrl+T', click: tell('tab') }, { type: 'separator' }, { role: 'close', label: 'Fenster schließen' }] },
+    { label: 'Ablage', submenu: [{ label: 'Neues Video oder neue Idee', accelerator: 'CmdOrCtrl+N', click: tell('create') }, { label: 'Neuer Tab', accelerator: 'CmdOrCtrl+T', click: tell('tab') }, { type: 'separator' },
+      // as in a browser: the page closes its tab, or the window when only the house is left
+      { label: 'Tab schließen', accelerator: 'CmdOrCtrl+W', click: () => say('menu', 'close') }, { role: 'close', label: 'Fenster schließen', accelerator: 'CmdOrCtrl+Shift+W' }] },
     { label: 'Bearbeiten', submenu: [{ role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' }, { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' }, { role: 'selectAll', label: 'Alles auswählen' }, { type: 'separator' }, { label: 'Suchen', accelerator: 'CmdOrCtrl+K', click: tell('search') }] },
     { label: 'Darstellung', submenu: [
       ...[['start', 'Start'], ['make', 'Create'], ['plan', 'Plan'], ['analyse', 'Analyse'], ['radar', 'Radar']].map(([id, label], k) => ({ label, accelerator: `CmdOrCtrl+${k + 1}`, click: tell(id) })), { type: 'separator' },

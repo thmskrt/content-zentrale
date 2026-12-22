@@ -100,7 +100,6 @@ function go(patch, tab = S.tab, after) {
     const h = here(), was = h.v + (h.id || ''); Object.assign(h, patch);
     if (patch.v && patch.v !== 'video') delete h.id;
     if (patch.v && h.v + (h.id || '') !== was) { h.scroll = 0; if (patch.v !== 'video') delete h.many; }
-    if (chan(tab)) chan(tab).seen = true;
     setHash();
   }, S.phone ? 'move' : tab !== S.tab ? 'tab' : patch.v && patch.v !== 'video' ? 'section' : 'move', () => { restoreScroll(); after?.(); });
 }

@@ -233,7 +233,7 @@ const HOSTS = [['yt', /youtu\.?be/], ['tt', /tiktok\./], ['ig', /instagram\./], 
 function NewTab() {
   const pre = S.preset || {}, [t, setT] = useState(''), [p, setP] = useState(pre.p || 'yt'), [mine, setMine] = useState(pre.own ?? true);
   useEffect(() => { delete S.preset; }, []);
-  const closed = D().channels.filter(c => !c.open).sort((a, b) => (b.closed || 0) - (a.closed || 0));
+  const closed = sorted(D().channels.filter(c => !c.open && c.closed), c => c.closed, true); // a channel only followed on the radar was never a tab
   const type = v => { setT(v); const f = HOSTS.find(([, re]) => re.test(v.toLowerCase())); if (f) setP(f[0]); };
   const handle = (/@([\w.-]+)/.exec(t) || /\/([\w.-]+)\/?$/.exec(t.trim()) || [, t.trim().replace(/\s+/g, '')])[1];
   const open = e => {
@@ -242,7 +242,7 @@ function NewTab() {
     // a platform the brand is not on yet joins the brand, a second channel on the same platform stands for itself
     const kin = mine && D().channels.find(x => x.own && x.brand && !D().channels.some(y => y.own && y.brand === x.brand && y.p === p));
     const c = old || { id: 'k' + uid().slice(1), p, ...(kin && { brand: kin.brand }), name: /[@/]/.test(t) ? handle : t.trim(), handle: '@' + handle, own: mine, takt: PLATFORMS[p].wide ? 1 : 3, usual: 0, fans: 0 };
-    if (!old) D().channels.push(c); c.open = true; c.seen = true; saveChannels(); go({ v: 'start' }, c.id);
+    if (!old) D().channels.push(c); openTab(c);
   };
   return html`<div class="page newtab"><form onSubmit=${open}>
     <h1><label for="new-handle">Welcher Kanal?</label></h1>
@@ -250,6 +250,6 @@ function NewTab() {
     <div class="plats" role="group" aria-label="Plattform">${Object.entries(PLATFORMS).map(([id, x]) => html`<button type="button" key=${id} aria-pressed=${p === id} onClick=${() => setP(id)}><${Mark} p=${id} s=${28} /><span>${x.name}</span></button>`)}</div>
     <footer><${Seg} label="Wem gehört der Kanal" value=${mine} options=${[[true, 'Mein Kanal'], [false, 'Nur beobachten']]} onPick=${setMine} /><button class="pill" disabled=${!handle}>Öffnen</button></footer>
   </form>
-  ${closed.length > 0 && html`<section class="shelf"><header><h2>Geschlossen</h2></header><div class="closed">${closed.map(c => html`<button key=${c.id} onClick=${() => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); }}><${Mark} p=${c.p} s=${20} /><span>${c.own ? tabName(c) : c.name}</span></button>`)}</div></section>`}
+  ${closed.length > 0 && html`<section class="shelf"><header><h2>Geschlossen</h2></header><div class="closed">${closed.map(c => html`<button key=${c.id} onClick=${() => openTab(c)}><${Mark} p=${c.p} s=${20} /><span>${c.own ? tabName(c) : c.name}</span></button>`)}</div></section>`}
   </div>`;
 }

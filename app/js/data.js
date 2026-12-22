@@ -62,7 +62,7 @@ function demoData() {
     { id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, fans0: 0, goals: { fans: 1000, hours: 8000 } },
     { id: 'tt', p: 'tt', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: true, takt: 3, fans0: 0 },
     { id: 'ig', p: 'ig', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: true, takt: 3, fans0: 0 },
-    { id: 'sc', p: 'sc', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: false, takt: 2, fans0: 0 },
+    { id: 'sc', p: 'sc', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: false, closed: 1, takt: 2, fans0: 0 },
     { id: 'qp', p: 'yt', name: 'Quiet Paradox', handle: '@quietparadox', own: false, open: true, usual: 48200, fans: 412000, news: 1 },
     { id: 'se', p: 'yt', name: 'Second Person', handle: '@secondperson', own: false, open: true, usual: 126000, fans: 1180000, news: 2 },
   ];

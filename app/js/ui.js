@@ -1,4 +1,4 @@
-// Building blocks: icons, pictures, the progress bar, cards, shelves, the tab strip and the guide.
+// Building blocks: icons, pictures, the progress bar, cards, shelves and the guide.
 
 const { html, render, useState, useEffect, useLayoutEffect, useRef } = htmPreact;
 
@@ -98,15 +98,8 @@ const Shelf = ({ title, side, children }) => html`<section class="shelf"><header
 
 const Seg = ({ label, value, options, onPick }) => html`<div class="seg-ctl" role="group" aria-label=${label}><${Lens} at=${value} />${options.map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${value === v} onClick=${() => onPick(v)}>${t}</button>`)}</div>`;
 
-/* ---------- tab strip ---------- */
+/* ---------- channels ---------- */
 
-// What happened in a tab since it was last opened
-function news(c) {
-  if (c.seen || S.mode !== 'demo') return '';
-  if (!c.own) return c.news ? `${c.news} neu` : '';
-  const last = seriesOf(c).at(-1); const v = last ? last.views + last.short : 0;
-  return v ? '+' + short(v) : '';
-}
 const seriesCache = new Map();
 function seriesOf(c) {
   const key = c.id + D().items.filter(i => i.state === 'online').length;
@@ -115,14 +108,7 @@ function seriesOf(c) {
   return seriesCache.get(key);
 }
 
-function closeTab(c) {
-  const was = S.tab, order = ['alle', ...openTabs().map(x => x.id)], k = order.indexOf(c.id);
-  c.open = false; c.closed = Date.now(); saveChannels();
-  if (was === c.id) go({}, order[k - 1] || 'alle'); else draw();
-  toast(`${c.own ? PLATFORMS[c.p].name : c.name} geschlossen`, () => { c.open = true; saveChannels(); was === c.id ? go({}, c.id) : draw(); });
-}
-
-// Outside the tabs, two own channels on the same platform need their name. Otherwise the platform is enough.
+// Two own channels on the same platform need their name. Otherwise the platform is enough.
 const tabName = c => D().channels.filter(x => x.own && x.p === c.p).length > 1 ? `${c.name}, ${PLATFORMS[c.p].name}` : PLATFORMS[c.p].name;
 
 function setMode(m) {
@@ -147,7 +133,7 @@ function Guide() {
   const btn = ([id, t, ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
     <${Icon} n=${v === id && S.tab !== 'neu' ? ic + '-fill' : ic} s=${26} /><span>${t}</span></button>`;
   return html`<nav class="guide" aria-label="Bereiche">
-    <button class="g-logo" aria-label="Zentrale, alle Kanäle" title="Alle Kanäle" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
+    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${list.map(btn)}
     <button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="link" s=${24} /><span>Verbinden</span></button>
