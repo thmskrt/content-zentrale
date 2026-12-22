@@ -118,7 +118,7 @@ function Pane({ v }) {
   useLayoutEffect(() => { if (k.view && !k.placed) { k.placed = true; ref.current.scrollTop = h.tops?.[v] || 0; Logo3.show(); } });
   useEffect(() => () => { Late.delete(k); }, []);
   const on = () => { if (!ref.current) return; (h.tops ||= {})[v] = ref.current.scrollTop; if (v === 'start') Logo3.show(); };
-  return html`<section class="pane" data-v=${v} aria-label=${SECTIONS.find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in">${k.view}</div></section>`;
+  return html`<section class="pane" data-v=${v} aria-label=${sectionsFor(S.tab).find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in">${k.view}</div></section>`;
 }
 function Pages({ list }) {
   const ref = useRef(); useLayoutEffect(() => Pager.attach(ref.current, list), []);
@@ -127,10 +127,10 @@ function Pages({ list }) {
 
 /* ---------- the logo between page and header ---------- */
 
-// On an empty Start it stands large on the page and rolls into the header as one scrolls or swipes on.
-// Pulling brings it back out of the header, it turns while the news come in.
+// On an empty Create page it stands large on the page. As one scrolls or swipes on it rolls towards the house in the header
+// and is gone when it arrives. Pulling the page down shows it in the gap, it turns while the news come in.
 const Logo3 = (() => {
-  const SIZE = 252; let fly, slot, lean = 0;
+  const SIZE = 252; let fly, house, lean = 0;
   const spin = Motion.spring(0, { response: 1.1, damping: .74, rest: .15, on: () => show() }), weight = Motion.spring(0, { response: .5, damping: .62, rest: .1, on: x => { lean = x; paint(); } }), there = Motion.spring(1, { response: .5, damping: .9, rest: .002, on: () => show() });
   // Turning follows the scrolling. As soon as that stops, the logo swings round until it faces forward
   const roll = Motion.spring(0, { response: .16, damping: 1, rest: .2, on: () => paint() }); let share = -1, calm;
@@ -140,25 +140,25 @@ const Logo3 = (() => {
   };
   let yaw = 0, big = false, lastRoom = null, pose = null;
   const dpr = Math.min(3, devicePixelRatio || 1);
-  let due = false; const paint = () => { if (due) return; due = true; queueMicrotask(() => { due = false; const c = big ? fly : slot; if (c) Turn.draw(c, yaw + roll.x + spin.x + lean, big && c.zoomed); }); };
+  let due = false; const paint = () => { if (due) return; due = true; queueMicrotask(() => { due = false; if (big && fly) Turn.draw(fly, yaw + roll.x + spin.x + lean, fly.zoomed); }); };
   const spot = (el, end) => { let x = 0, y = 0; for (let e = el; e && e !== end; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; };
   function show() {
-    if (!slot?.isConnected) return; const p = Pager.pos.x, v = Pager.pos.v, room = $('.pages:not(.leaving) .z-room'), pane = room?.closest('.pane'), y = Math.max(0, Pager.pull.x);
+    if (!house?.isConnected) return; const p = Pager.pos.x, v = Pager.pos.v, room = $('.pages:not(.leaving) .z-room'), pane = room?.closest('.pane'), y = Math.max(0, Pager.pull.x);
     if (!!room !== !!lastRoom) { there.to(room ? 0 : 1); if (room && there.x > .98 && !pose) there.set(0); } lastRoom = room;
-    const sb = slot.parentElement, [bx, by] = spot(sb, sb.closest('.hd')), sx = bx - sb.parentElement.scrollLeft + sb.offsetWidth / 2, sy = by + sb.offsetHeight / 2;
+    const [bx, by] = spot(house, house.closest('.hd')), sx = bx - house.parentElement.scrollLeft + house.offsetWidth / 2, sy = by + house.offsetHeight / 2;
     const W = Pager.w, low0 = sy + 30, small = 38 / SIZE; let f = 1, gap = 0;
     // While the page scrolls the logo stays in the gap between header and headline and shrinks with it, the last bit takes it into the header
     if (room) { gap = spot(room, pane)[1] + room.offsetHeight - low0; f = 1 - (1 - clamp((pane.scrollTop) / gap)) * (1 - clamp(Math.abs(p))); }
     f = Math.max(f, there.x); const e = soft(f), g = f > .999 ? clamp(y / 74) : 0; let X, Y, k;
-    if (g) { const q = soft(g); X = lerp(sx, W / 2, q); Y = lerp(sy, low0 + 6 + y * .5, q); k = lerp(small, 64 / SIZE, q); }
+    if (g) { X = W / 2; Y = low0 + 6 + y * .5; k = lerp(small, 64 / SIZE, soft(g)); }
     else { const d = soft(clamp((f - .66) / .34)); X = lerp(W / 2 - p * W * .12 * (1 - f), sx, e); Y = lerp(low0 + gap * (1 - f) / 2 + y, sy, d); k = Math.max(small, 1 - f) + y / 700; }
     follow(e); yaw = (room && !g ? y * 1.1 : 0) + (g ? y * 3 : 0); const target = clamp(-v * 13, -58, 58); if (Pager.pos.moving || Math.abs(v) > .02) weight.to(target, { response: .22, damping: .9 }); else if (weight.goal) weight.to(0, { response: .8, damping: .5 });
-    big = f < .999 || g > 0; pose = { X, Y, k, f, g }; if (fly) { fly.style.visibility = big ? '' : 'hidden'; fly.zoomed = k > .4; if (big) fly.style.transform = `translate3d(${(X - SIZE / 2).toFixed(2)}px,${(Y - SIZE / 2).toFixed(2)}px,0) scale(${k.toFixed(4)})`; }
-    slot.style.visibility = big ? 'hidden' : ''; const word = sb.firstElementChild; word.style.opacity = big ? (g ? g : clamp(1 - f * 2.4)).toFixed(3) : 0; paint();
+    big = f < .999 || g > 0; pose = { X, Y, k, f, g }; if (fly) { fly.style.visibility = big ? '' : 'hidden'; fly.zoomed = k > .4; if (big) { fly.style.opacity = g ? g : 1 - clamp((f - .7) / .25); fly.style.transform = `translate3d(${(X - SIZE / 2).toFixed(2)}px,${(Y - SIZE / 2).toFixed(2)}px,0) scale(${k.toFixed(4)})`; } }
+    paint();
   }
   return {
     show, spin, get pose() { return pose; },
-    ready(f, s) { fly = f; slot = s; fly.width = fly.height = Math.min(600, Math.round(SIZE * dpr)); slot.width = slot.height = Math.round(38 * dpr); Turn.ahead(); show(); return Turn.hear(show); },
+    ready(f, h) { fly = f; house = h; fly.width = fly.height = Math.min(600, Math.round(SIZE * dpr)); Turn.ahead(); show(); return Turn.hear(show); },
     kick(v = 900) { spin.to(Math.round(spin.x / 360) * 360 + (Math.abs(v) > 700 ? Math.sign(v) * 360 : 0), { velocity: v }); },
     // Runs as long as something is loading and comes to rest facing forward
     motor() { let on = true, last = performance.now(), v = Math.max(120, spin.v); const run = t => { if (!on) return; const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; v += (620 - v) * Math.min(1, dt * 4); spin.set(spin.x + v * dt, v); requestAnimationFrame(run); }; requestAnimationFrame(run); return () => { on = false; spin.to(Math.ceil(spin.x / 360 + .35) * 360, { velocity: v, response: 1, damping: .82 }); }; },
@@ -178,15 +178,14 @@ function Room() { const ref = useRef(); useLayoutEffect(() => { Logo3.hold(ref.c
 
 const order = tab => ['alle', ...openTabs().map(c => c.id)].indexOf(tab);
 function Head() {
-  const slot = useRef(), fly = useRef(), row = useRef();
-  useEffect(() => Logo3.ready(fly.current, slot.current), []);
+  const house = useRef(), fly = useRef(), row = useRef();
+  useEffect(() => Logo3.ready(fly.current, house.current), []);
   useEffect(() => { const r = row.current, el = r.querySelector('[aria-selected="true"]'); if (!el || r.scrollWidth <= r.clientWidth) return; const s = Motion.spring(r.scrollLeft, { response: .45, damping: 1, rest: .3, on: x => { r.scrollLeft = x; } }); s.to(clamp(el.offsetLeft - (r.clientWidth - el.offsetWidth) / 2, 0, r.scrollWidth - r.clientWidth)); return () => s.stop(); }, [S.tab]);
   const edge = () => { const r = row.current; r?.classList.toggle('more', r.scrollLeft + r.clientWidth < r.scrollWidth - 3); }; useLayoutEffect(edge);
-  const pick = id => { if (S.tab !== id) go({}, id); else if (section() !== 'start') go({ v: 'start' }); else { up(); Logo3.kick(900); } };
+  const pick = id => { if (S.tab !== id) go({}, id); else if (section() !== 'start') go({ v: 'start' }); else up(); };
   return html`<header class="hd"><div class="hd-row">
     <div class="chips glass" role="tablist" aria-label="Kanäle" ref=${row} onScroll=${() => { edge(); Logo3.show(); }}>
-      <${Lens} pick='[aria-selected="true"]' at=${S.tab} />
-      <button class="chip z" role="tab" id="tab-alle" aria-selected=${S.tab === 'alle'} aria-label="Alle Kanäle" onClick=${() => pick('alle')}><span class="z-word" aria-hidden="true">Alle</span><canvas class="z-slot" ref=${slot} aria-hidden="true" /></button>
+      <button class="chip z" role="tab" id="tab-alle" aria-selected=${S.tab === 'alle'} aria-label="Start" ref=${house} onClick=${() => pick('alle')}><${Icon} n=${S.tab === 'alle' ? 'house-fill' : 'house'} s=${21} /></button>
       ${openTabs().map(c => html`<button key=${c.id} class="chip" role="tab" id=${'tab-' + c.id} aria-selected=${S.tab === c.id} onClick=${() => pick(c.id)}><${Face} c=${c} s=${28} /><span>${c.own ? tabName(c) : c.name}</span></button>`)}
       <button class="chip add" aria-label="Kanäle bearbeiten" onClick=${() => openSheet({ type: 'neu' })}><${Icon} n="plus" s=${17} /></button>
     </div>
@@ -217,10 +216,10 @@ const Bar = (() => {
 })();
 function Dock({ list }) {
   const ref = useRef(); useLayoutEffect(() => { Bar.touch(ref.current); }, []); useLayoutEffect(() => { Bar.show(Pager.pos.x); Bar.mark(); });
-  const items = list.length > 1 ? SECTIONS : [['start', 'Videos', 'film-strip']];
+  const items = list.length > 1 ? sectionsFor(S.tab) : [['start', 'Videos', 'film-strip']];
   return html`<div class="dock-row"><nav class="dock glass" aria-label="Bereiche" ref=${ref} data-still style=${`--n:${items.length}`}><i class="dock-lens" />
       ${items.map(([id, t, ic]) => html`<button key=${id} class="dk" data-v=${id} onClick=${() => { if (section() === id) { up(); return; } go({ v: id }); }}><span class="dk-ic"><${Icon} n=${ic} s=${25} /><${Icon} n=${ic + '-fill'} s=${25} /></span><span>${t}</span></button>`)}</nav>
-    <button class="plus metal" aria-label="Erstellen" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${24} /></button></div>`;
+    ${S.tab !== 'alle' && html`<button class="plus metal" aria-label="Erstellen" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${24} /></button>`}</div>`;
 }
 
 /* ---------- a video grows out of its picture ---------- */
@@ -309,7 +308,7 @@ go = function (patch, tab = S.tab, after) {
   if (tab === 'neu') { openSheet({ type: 'neu' }); after?.(); return; }
   const was = S.tab, sec = section(); S.sheet = null;
   if (tab !== was) { const d = Math.sign(order(tab) - order(was)) || 1; S.tab = tab; if (!patch.v) patch = { ...patch, v: sectionsOf(tab).includes(sec) ? sec : 'start' }; Pager.turn(d); }
-  const h = here(); Object.assign(h, patch); if (h.v !== 'video') delete h.id; if (chan(tab)) chan(tab).seen = true;
+  const h = here(); Object.assign(h, patch); if (h.v !== 'video') delete h.id;
   setHash(); draw(); Pager.go(section()); after?.();
 };
 openVideo = function (id, step, el) {

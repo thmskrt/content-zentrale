@@ -1,0 +1,38 @@
+/* The tab bar. Loaded after app.css. The iPhone page carries the class "phone" on <html>. */
+
+/* --page is the ground of the whole page, the current tab is cut from the same piece. A page with a look of its own sets it, and
+   --page-scheme with it if it is always dark: :root:has(.page.radar) { --page: #0b0b0d; --page-scheme: dark; } */
+:root { --page: var(--paper); --strip: light-dark(#dddde0, #2b2b2d); }
+#app, .tab.on { color: var(--ink); color-scheme: var(--page-scheme); }
+
+#strip { min-width: 0; }
+.strip { display: flex; align-items: flex-end; height: 46px; padding: 0 8px 0 74px; color: light-dark(#55555a, #b2b2b7); -webkit-app-region: drag; }
+.full .strip { padding-left: 14px; } /* no window buttons there */
+.strip button, .tab { -webkit-app-region: no-drag; } .strip :focus-visible { outline-offset: -2px; }
+
+.tabs { display: flex; min-width: 0; height: 100%; padding: 8px 10px 0; overflow: auto hidden; scrollbar-width: none; }
+/* All of one width, and narrower together when it gets tight */
+.tab { position: relative; width: 220px; min-width: 36px; container-type: inline-size; } .tab.on { min-width: 72px; } .tab.alle { flex: none; width: 44px; min-width: 44px; }
+.tab.on { z-index: 1; border-radius: 10px 10px 0 0; background: var(--page); }
+.tab::before, .tab.on::after { content: ""; position: absolute; }
+/* a fine line between two that lie flat */
+.tab::before, .strip-btn:not(.find)::before { left: 0; top: 9px; width: 1px; height: 16px; background: light-dark(rgb(0 0 0 / .2), rgb(255 255 255 / .2)); transition: opacity .12s; }
+.tab:first-child:not(.on)::before { content: none; } .tab:is(.on, :hover)::before, .tab:is(.on, :hover) + .tab::before, .sorting .tab::before { opacity: 0; }
+/* the feet with which the current one runs into the page */
+.tab.on::before, .tab.on::after { opacity: 1; left: -10px; top: auto; bottom: 0; width: 10px; height: 10px; background: radial-gradient(circle at 0 0, transparent 9.6px, var(--page) 10.1px); transition: none; } .tab.on::after { left: 100%; scale: -1 1; }
+
+.tab-hit { position: absolute; inset: 0 2px 5px; display: flex; align-items: center; gap: 9px; padding: 0 8px; border-radius: 9px; font-size: 14px; font-weight: 600; letter-spacing: -.012em; white-space: nowrap; }
+.tab.alle .tab-hit { justify-content: center; }
+.tab-hit > span:last-child { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
+.tab-x { position: absolute; right: 9px; top: 6px; width: 21px; height: 21px; display: grid; place-items: center; border-radius: 7px; opacity: 0; } .tab-x::after { content: ""; position: absolute; inset: -5px; }
+.tab.on .tab-x, .tab-x:focus-visible { opacity: 1; } .tab.on .tab-hit > span:last-child { margin-right: 22px; }
+.strip-btn { position: relative; flex: none; width: 30px; height: 30px; margin-bottom: 6px; display: grid; place-items: center; border-radius: 9px; } .strip-btn.find { margin-left: auto; } .strip-btn:not(.find) { margin-right: 28px; } /* some free ground stays, to move the window by */
+@container (max-width: 84px) { .tab-hit > span:last-child, .tab:not(.on) > .tab-x { display: none; } .tab-hit { padding: 0 4px; } .tab:not(.on) > .tab-hit { justify-content: center; } }
+@media (hover: hover) {
+  .tab:not(.on):hover .tab-hit, .strip-btn:hover, .tab-x:hover { background: light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .12)); }
+  .tab:hover .tab-x { opacity: 1; } .tab:hover .tab-hit > span:last-child { margin-right: 22px; }
+}
+
+/* Taking one along: it follows the pointer, the others step aside */
+.sorting .tab { transition: transform .18s cubic-bezier(.2, 0, 0, 1); } .sorting .tab.held { transition: none; z-index: 2; }
+.tab.going { pointer-events: none; }

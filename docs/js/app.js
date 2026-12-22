@@ -16,17 +16,19 @@ addEventListener('hashchange', () => { if (!quiet && readHash()) act(() => {}, '
 addEventListener('keydown', e => {
   const typing = e.target.closest?.('input,textarea,select,[contenteditable]');
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSheet({ type: 'search' }); return; }
+  if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); if (!S.sheet) stepTab(e.shiftKey ? -1 : 1); return; }
   if (e.key === 'Escape') { if (typing) typing.blur(); else if (S.sheet) closeSheet(); else if (here().v === 'video') closeVideo(); return; }
   if (typing || S.sheet || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); openSheet({ type: 'search' }); }
   else if (e.key.toLowerCase() === 'n') { e.preventDefault(); openSheet({ type: 'create' }); }
-  else if (/^[1-9]$/.test(e.key)) { const id = ['alle', ...openTabs().map(c => c.id)][e.key - 1]; if (id && id !== S.tab) go({}, id); }
+  else if (/^[1-9]$/.test(e.key)) { const id = tabIds()[e.key - 1]; if (id && id !== S.tab) go({}, id); }
 });
 
 const MENU = {
+  start: () => go({ v: 'start' }, 'alle'), make: () => { const c = chan(S.tab); go({ v: 'start' }, c?.own ? c.id : ownOpen()[0]?.id || 'neu'); },
   create: () => openSheet({ type: 'create' }), search: () => openSheet({ type: 'search' }), connect: (type = 'connect') => { const show = () => openSheet({ type }); if (S.mode === 'demo') { setMode('own'); setTimeout(show, 500); } else show(); },
   phone: () => MENU.connect('phone'),
-  tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),
+  tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), close: closeCurrent, demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),
 };
 zentrale.on('menu', what => { if (MENU[what]) MENU[what](); else { const c = chan(S.tab), tab = S.tab === 'neu' || (c && !c.own) ? 'alle' : S.tab; go({ v: what }, tab); } });
 zentrale.on('yt', takeYt);

@@ -1,89 +1,55 @@
-// The tabs on the Mac. Each one is a channel with its face. Behind the current one lies a drop of chrome:
-// it flows from tab to tab, its front edge first, and grows thin in the middle while it is stretched.
+// The tab bar on the Mac, as in every browser: the house, the channels, a plus. How a tab looks and how wide it is
+// stands in tabs.css. Here is what css cannot know: opening, closing, and taking a tab along the row.
+
+const tabIds = () => ['alle', ...openTabs().map(c => c.id), ...(S.tab === 'neu' ? ['neu'] : [])];
+const stepTab = d => { const l = tabIds(), id = l[(l.indexOf(S.tab) + d + l.length) % l.length]; if (id !== S.tab) go({}, id); };
+
+// A channel that opens gets its tab at the end of the row, one that already has a tab stays where it is
+function openTab(c) {
+  const l = D().channels; if (!c.open) { l.splice(l.indexOf(c), 1); l.push(c); }
+  c.open = true; saveChannels(); go({ v: 'start' }, c.id);
+}
+// The next tab moves up to where the closed one was
+function closeTab(c) {
+  const was = S.tab, l = tabIds(), k = l.indexOf(c.id); c.open = false; c.closed = Date.now(); saveChannels();
+  if (was === c.id) go({}, l[k + 1] || l[k - 1]); else draw();
+  toast(`${c.own ? tabName(c) : c.name} geschlossen`, () => { c.open = true; saveChannels(); was === c.id ? go({}, c.id) : draw(); });
+}
+let cameFrom = 'alle'; // the new-tab page leads back there
+const closeNew = () => go({}, chan(cameFrom)?.open ? cameFrom : 'alle');
+const closeCurrent = () => { const c = chan(S.tab); if (S.sheet) closeSheet(); else if (c) closeTab(c); else if (S.tab === 'neu') closeNew(); else window.close(); };
 
 const TabRow = (() => {
-  const H = 42, FACE = 30, PAD = 6, GAP = 4, LINE = 15, SPOT = 32, quick = { response: .3, damping: .9 }, slow = { response: .5, damping: .9 };
-  let box, flow, glow, born = false, over = null, due = false, taken = 0, tight = {};
-  const show = () => { if (due) return; due = true; queueMicrotask(() => { due = false; paint(); }); };
-  const L = Motion.spring(0, { rest: .1, on: show }), R = Motion.spring(0, { rest: .1, on: show });
-  const G = Motion.group({ x: 0, w: 60, a: 0 }, { response: .28, damping: .86, on: v => { if (glow) { glow.style.width = Math.max(0, v.w).toFixed(1) + 'px'; glow.style.transform = `translate3d(${v.x.toFixed(1)}px,0,0)`; glow.style.opacity = clamp(v.a, 0, 1).toFixed(3); } } });
-  const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), all = () => box ? [...box.querySelectorAll('.tab:not(.going)')] : [], current = () => box?.querySelector('.tab.on:not(.going)');
-  const me = el => el.me ||= { w: Motion.spring(0, { response: .42, damping: .82, rest: .1, on: w => { el.style.width = Math.max(0, w).toFixed(2) + 'px'; } }), x: Motion.spring(0, { response: .36, damping: .8, rest: .1, on: () => { pose(el); show(); } }), up: Motion.spring(0, { response: .3, damping: .7, rest: .002, on: () => pose(el) }), l: 0, goal: 0 };
-  const pose = el => { const { x, up } = el.me; el.style.transform = x.x || up.x ? `translate3d(${x.x.toFixed(2)}px,${(-1.5 * up.x).toFixed(2)}px,0) scale(${(1 + .045 * up.x).toFixed(4)})` : ''; };
-
-  // How wide a tab wants to be. When it gets tight, first the counters go (1), then the names of one's own tabs (2), then all names (3)
-  function want(el, level, on = el.classList.contains('on')) {
-    const id = el.dataset.id, named = el.classList.contains('named'), bare = !on && (id === 'neu' || id !== 'alle' && (level > 2 || level > 1 && !named));
-    const [who, where] = el.querySelector('.tab-text').children, extra = !on && level < 1 && el.querySelector('.tab-new'), text = on && who.textContent ? Math.max(who.offsetWidth, where.offsetWidth * .8) : named ? who.offsetWidth : where.offsetWidth;
-    return { bare, short: !extra, text, w: Math.ceil(PAD * 2 + FACE + (bare ? 0 : 5 + text + 9 + (extra ? extra.offsetWidth + 7 : 0) + (on && id !== 'alle' && id !== 'neu' ? 25 : 0))) };
-  }
-  // There is always room for the widest tab to be the current one, so the others keep their size when it changes
-  const need = (l, level) => { const quiet = l.map(el => want(el, level, false).w); return quiet.reduce((s, w) => s + w + GAP, 0) + Math.max(...l.map((el, k) => want(el, level, true).w - quiet[k])); };
-  // Drawing happens with every key, measuring only when a tab really looks different
-  const looks = l => l.map(el => el.dataset.id + el.className + el.textContent).join('|'); let known = '';
-  function fit(jump) {
-    if (!box) return; const l = all(); if (!jump && known === looks(l)) return; const room = box.clientWidth, spare = box.querySelectorAll('.tab-gap').length * (LINE + GAP); const now = room + ' ' + l.length; if (tight.at !== now) tight = { at: now, level: 0 }; let level = tight.level; // what had to go comes back only with more room or fewer tabs, not with every click
-    while (level < 3 && need(l, level) + spare > room) level++; tight.level = level; const plan = l.map(el => want(el, level));
-    let x = 0; for (const el of box.children) {
-      if (el.classList.contains('tab-gap')) { x += LINE + GAP; continue; } const k = l.indexOf(el); if (k < 0) continue;
-      const p = plan[k], m = me(el), first = !el.met; el.met = true; m.l = x; m.goal = p.w; x += p.w + GAP; el.classList.toggle('bare', p.bare); el.classList.toggle('short', p.short); el.style.setProperty('--text', p.text.toFixed(1) + 'px');
-      if (jump || !born) m.w.set(p.w); else { if (first) m.w.set(0); if (m.w.goal !== p.w) m.w.to(p.w); }
-    }
-    known = looks(l); box.classList.toggle('over', x - GAP > room + 1); const on = current(), was = place(jump || !born); born = true;
-    if (on && was && box.classList.contains('over')) { const m = me(on); box.scrollTo({ left: m.l - (room - m.goal) / 2, behavior: Motion.still.matches ? 'auto' : 'smooth' }); }
-  }
-  function place(jump) {
-    const on = current(); if (!on) return false; const m = me(on), l = m.l, r = m.l + m.goal; if (jump) { L.set(l); R.set(r); return true; }
-    if (L.goal === l && R.goal === r) return false; const right = l + r > L.goal + R.goal; L.to(l, right ? slow : quick); R.to(r, right ? quick : slow); return true;
-  }
-  function paint() {
-    if (!flow) return; const on = current(), dx = on ? me(on).x.x : 0, up = on ? me(on).up.x : 0, l = L.x + dx, w = Math.max(H * .7, R.x - L.x), rest = Math.max(H, R.goal - L.goal), more = Math.max(0, w - rest);
-    // the same amount of metal: what it gains in length it loses in height, most of all in the middle
-    const thin = Math.min(5, more * .035), h = H - thin * 2, dip = Math.min(h * .3, more * .075), r = h / 2, c = Math.min(r * 1.12, w / 2), t = thin;
-    flow.style.width = w.toFixed(2) + 'px'; flow.style.transform = `translate3d(${l.toFixed(2)}px,${(-1.5 * up).toFixed(2)}px,0) scale(${(1 + .045 * up).toFixed(4)})`; const i = flow.firstElementChild, n = v => v.toFixed(2);
-    i.style.clipPath = `path('M${n(r)} ${n(t)}C${n(c * 1.6)} ${n(t)} ${n(w * .36)} ${n(t + dip)} ${n(w / 2)} ${n(t + dip)}S${n(w - c * 1.6)} ${n(t)} ${n(w - r)} ${n(t)}A${n(r)} ${n(r)} 0 0 1 ${n(w - r)} ${n(t + h)}C${n(w - c * 1.6)} ${n(t + h)} ${n(w * .64)} ${n(t + h - dip)} ${n(w / 2)} ${n(t + h - dip)}S${n(c * 1.6)} ${n(t + h)} ${n(r)} ${n(t + h)}A${n(r)} ${n(r)} 0 0 1 ${n(r)} ${n(t)}Z')`;
-    i.style.setProperty('--glint', (l * .9 + R.v * .02).toFixed(1) + 'px');
-    // letters turn dark exactly as far as the metal lies under them
-    let at = 0; for (const el of box.children) {
-      if (el.classList.contains('tab-gap')) { at += LINE + GAP; continue; } if (!el.classList.contains('tab')) continue; if (el.classList.contains('going')) { at += el.offsetWidth + (parseFloat(el.style.marginRight) || 0) + GAP; continue; }
-      const m = me(el), x = at + m.x.x, a = clamp(l - x, -9, m.w.x + 9), b = clamp(l + w - x, -9, m.w.x + 9), key = a.toFixed(1) + ' ' + b.toFixed(1); at += m.w.x + GAP; if (el.lit === key) continue; el.lit = key;
-      el.style.setProperty('--a', a.toFixed(1) + 'px'); el.style.setProperty('--b', b.toFixed(1) + 'px'); el.style.setProperty('--on', (clamp((SPOT - a) / 6 + .5, 0, 1) * clamp((b - SPOT) / 6 + .5, 0, 1)).toFixed(3));
-    }
-  }
-
-  // Light that follows the pointer from tab to tab
-  function hover(el) {
-    if (el === over) return; const was = over; over = el; if (!el || el.classList.contains('on')) { G.to({ a: 0 }); return; }
-    const m = me(el); if (!was || G.parts.a.x < .05) { G.parts.x.set(m.l); G.parts.w.set(m.goal); } G.to({ x: m.l, w: m.goal, a: 1 });
-  }
-
-  // A tab can be taken along the row, the others make room
-  function hold(e, c) {
-    if (e.button || !c || e.target.closest('.tab-x')) return; const el = e.currentTarget, m = me(el), x0 = e.clientX, tr = Motion.track(), peers = all().filter(o => o !== el && o.dataset.kind === el.dataset.kind); let on = false; tr.add(x0, e.timeStamp);
-    const ends = [el, ...peers].map(o => me(o)), lo = Math.min(...ends.map(o => o.l)) - m.l, hi = Math.max(...ends.map(o => o.l + o.goal)) - m.l - m.goal;
-    const move = q => {
-      let d = q.clientX - x0; tr.add(q.clientX, q.timeStamp); if (!on) { if (Math.abs(d) < 6) return; on = true; el.classList.add('held'); el.setPointerCapture(q.pointerId); m.up.to(1); hover(null); }
-      d = d < lo ? lo + Motion.rubber(d - lo, 90) : d > hi ? hi + Motion.rubber(d - hi, 90) : d; m.x.set(d); const mid = m.l + d + m.goal / 2;
-      for (const o of peers) { const p = me(o), half = p.l + p.goal / 2, to = p.l > m.l && mid > half ? -(m.goal + GAP) : p.l < m.l && mid < half ? m.goal + GAP : 0; if (p.x.goal !== to) p.x.to(to); }
-    };
-    const end = () => {
-      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); if (!on) return;
-      taken = performance.now(); el.classList.remove('held'); m.up.to(0); const v = tr.v, line = [el, ...peers].sort((a, b) => me(a).l + me(a).x.goal - me(b).l - me(b).x.goal), old = new Map([el, ...peers].map(o => [o, me(o).l + me(o).x.x])), mid = m.l + m.x.x + m.goal / 2;
-      line.splice(line.indexOf(el), 1); line.splice(line.filter(o => me(o).l + me(o).x.goal + me(o).goal / 2 < mid).length, 0, el);
-      const ids = line.map(o => o.dataset.id), l = D().channels, spots = l.map((x, k) => ids.includes(x.id) ? k : -1).filter(k => k >= 0), by = ids.map(id => l.find(x => x.id === id)); spots.forEach((k, n) => { l[k] = by[n]; });
-      saveChannels(); draw(); fit(true); for (const [o, was] of old) { const p = me(o); p.x.set(was - p.l); p.x.to(0, o === el ? { velocity: v, response: .4, damping: .72 } : {}); }
-    };
-    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
-  }
-
-  // A closed tab draws itself together
-  function gone(el) {
-    if (Motion.still.matches || !box?.isConnected) return; const copy = el.cloneNode(true), next = el.nextElementSibling, w = el.me?.w.x || el.offsetWidth; copy.removeAttribute('data-id'); copy.inert = true; copy.classList.add('going'); copy.classList.remove('on'); for (const x of copy.querySelectorAll('[id]')) x.removeAttribute('id');
-    queueMicrotask(() => { if (!box?.isConnected || !next?.isConnected) return; box.insertBefore(copy, next); const s = Motion.spring(w, { response: .3, damping: 1, rest: .3, on: x => { copy.style.width = Math.max(0, x).toFixed(1) + 'px'; copy.style.marginRight = (GAP * (x / w - 1)).toFixed(2) + 'px'; copy.style.opacity = clamp(x / w * 1.4 - .4, 0, 1).toFixed(3); } }); s.to(0, { done: () => copy.remove() }); });
-  }
+  const QUICK = { duration: 180, easing: 'cubic-bezier(.2, 0, 0, 1)' }, none = { width: '0px', minWidth: '0px', opacity: 0 };
+  // Only needed when there are more tabs than even the narrowest have room for
+  const inView = row => row.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   return {
-    fit, hover, hold, gone, get taken() { return performance.now() - taken < 80; },
-    ready(b, f, g) { box = b; flow = f; glow = g; const o = new ResizeObserver(() => fit(true)); o.observe(b); document.fonts?.ready.then(() => fit(true)); return () => o.disconnect(); },
+    inView,
+    // Tabs that are there from the beginning stand still
+    enter(el) { if (el.parentElement.ready && !calm.matches) el.animate([{ ...none, offset: 0 }], QUICK).finished.then(() => el.isConnected && inView(el.parentElement), () => {}); },
+    // Preact takes a closed tab away at once, a copy of it draws itself together
+    leave(el) {
+      const row = el.parentElement, next = el.nextElementSibling, copy = el.cloneNode(true), width = el.offsetWidth + 'px'; if (calm.matches) return;
+      copy.className = 'tab going'; copy.inert = true; copy.firstElementChild.removeAttribute('id');
+      queueMicrotask(() => { if (!row.isConnected) return; row.insertBefore(copy, next?.isConnected ? next : null); const off = () => copy.remove(); copy.animate([{ width, minWidth: '0px' }, none], QUICK).finished.then(off, off); });
+    },
+    // The held tab follows the pointer, the others make room as soon as it covers half of them
+    hold(e) {
+      const el = e.currentTarget, row = el.parentElement, from = e.clientX, off = new AbortController(), on = { signal: off.signal }; let l, k, to;
+      const move = q => {
+        let d = q.clientX - from;
+        if (!l) { if (Math.abs(d) < 5) return; l = [...row.querySelectorAll('.tab.chan:not(.going)')].map(t => ({ t, x: t.offsetLeft, w: t.offsetWidth })); k = l.findIndex(o => o.t === el); el.setPointerCapture(q.pointerId); el.classList.add('held'); row.classList.add('sorting'); }
+        const me = l[k], end = l.at(-1); d = Math.max(l[0].x - me.x, Math.min(end.x + end.w - me.x - me.w, d)); el.style.transform = `translateX(${d}px)`; to = k;
+        l.forEach((o, n) => { const half = o.x + o.w / 2, by = n > k && me.x + d + me.w > half ? -1 : n < k && me.x + d < half ? 1 : 0; to -= by; if (n !== k) o.t.style.transform = by ? `translateX(${by * me.w}px)` : ''; });
+      };
+      const drop = () => {
+        off.abort(); if (!l) return; const was = l.map(o => o.t.getBoundingClientRect().x), all = D().channels, open = openTabs(), spots = open.map(c => all.indexOf(c));
+        open.splice(to, 0, ...open.splice(k, 1)); spots.forEach((s, n) => { all[s] = open[n]; }); // closed channels keep their place in the list
+        el.classList.remove('held'); row.classList.remove('sorting'); for (const o of l) o.t.style.transform = ''; saveChannels(); draw();
+        if (!calm.matches) l.forEach((o, n) => { const d = was[n] - o.t.getBoundingClientRect().x; if (d) o.t.animate({ transform: [`translateX(${d}px)`, 'none'] }, QUICK); });
+      };
+      addEventListener('pointermove', move, on); addEventListener('pointerup', drop, on); addEventListener('pointercancel', drop, on);
+    },
   };
 })();
 
@@ -113,39 +79,31 @@ function turnPage() {
 }
 
 function Tab({ id, c }) {
-  const ref = useRef(), on = S.tab === id, twin = c?.own && D().channels.some(x => x !== c && x.own && x.open && x.p === c.p), named = !!c && (!c.own || twin), delta = c ? news(c) : '';
-  const who = c ? c.name : '', where = c ? PLATFORMS[c.p].name : id === 'alle' ? 'Alle' : 'Neuer Tab', label = c ? (c.own ? `${c.name}, ${where}` : `${c.name}, beobachtet`) : where;
-  useLayoutEffect(() => { const el = ref.current; return () => TabRow.gone(el); }, []);
-  const press = () => { if (TabRow.taken) return; if (on) { restoreScroll(0); return; } go({}, id, id === 'neu' ? () => document.getElementById('new-handle')?.focus() : undefined); };
-  return html`<div class=${'tab' + (on ? ' on' : '') + (named ? ' named' : '')} data-id=${id} data-kind=${c ? c.own ? 'own' : 'seen' : id} ref=${ref} onPointerDown=${e => TabRow.hold(e, c)} onPointerEnter=${() => TabRow.hover(ref.current)}>
-    <button class="tab-hit" role="tab" id=${'tab-' + id} aria-selected=${on} aria-label=${label} tabindex=${on ? 0 : -1} title=${on ? null : label} onClick=${press} onAuxClick=${e => { if (e.button === 1 && c) closeTab(c); }}>
-      ${c ? html`<${Face} c=${c} s=${30} />` : html`<span class="tab-sign"><${Icon} n=${id === 'alle' ? 'squares-four-fill' : 'plus'} s=${18} /></span>`}
-      <span class="tab-say"><span class="tab-text"><b>${who}</b><em>${where}</em></span>${delta && html`<span class="tab-new" aria-hidden=${on}>${delta}</span>`}</span>
-    </button>
-    ${c && on && html`<button class="tab-x" aria-label=${label + ' schließen'} title="Schließen" onClick=${() => closeTab(c)}><${Icon} n="x" s=${12} /></button>`}
+  const ref = useRef(), on = S.tab === id, name = c ? c.own ? tabName(c) : c.name : id === 'alle' ? 'Start' : 'Neuer Tab', close = () => c ? closeTab(c) : closeNew();
+  const show = () => { if (S.tab !== id) go({}, id); };
+  useLayoutEffect(() => { const el = ref.current; TabRow.enter(el); return () => TabRow.leave(el); }, []);
+  // As in a browser, a tab changes when the button goes down. The click is there for the keyboard and for VoiceOver
+  return html`<div class=${`tab ${c ? 'chan' : id}${on ? ' on' : ''}`} data-id=${id} data-kind=${c ? c.own ? 'own' : 'seen' : id} ref=${ref}
+    onPointerDown=${e => { if (e.button || e.target.closest('.tab-x')) return; show(); if (c) TabRow.hold(e); }} onAuxClick=${e => { if (e.button === 1 && id !== 'alle') close(); }}>
+    <button class="tab-hit" role="tab" data-still id=${'tab-' + id} aria-selected=${on} aria-label=${c && !c.own ? `${name}, beobachtet` : name} title=${name} tabindex=${on ? 0 : -1} onClick=${show}>
+      ${c ? html`<${Face} c=${c} s=${24} />` : id === 'alle' && html`<${Icon} n=${on ? 'house-fill' : 'house'} s=${19} />`}${id !== 'alle' && html`<span>${name}</span>`}</button>
+    ${id !== 'alle' && html`<button class="tab-x" data-still aria-label=${name + ' schließen'} tabindex=${on ? 0 : -1} onClick=${close}><${Icon} n="x" s=${11} /></button>`}
   </div>`;
 }
 
 function Strip() {
-  const own = openTabs().filter(c => c.own), seen = openTabs().filter(c => !c.own), row = useRef(), flow = useRef(), glow = useRef();
+  const row = useRef(); if (S.tab !== 'neu') cameFrom = S.tab;
   const keys = e => {
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
-    const l = [...e.currentTarget.querySelectorAll('[role=tab]')], k = l.indexOf(document.activeElement); if (k < 0) return;
-    e.preventDefault(); l[(k + d + l.length) % l.length].focus();
+    const l = [...row.current.querySelectorAll('.tab:not(.going) .tab-hit')], k = l.indexOf(document.activeElement), to = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: -1 }[e.key];
+    if (k >= 0 && to != null) { e.preventDefault(); l.at(to % l.length).focus(); }
   };
-  useLayoutEffect(() => TabRow.ready(row.current, flow.current, glow.current), []); useLayoutEffect(() => { TabRow.fit(); });
+  useLayoutEffect(() => { row.current.ready = true; });
+  useLayoutEffect(() => TabRow.inView(row.current), [S.tab]);
   return html`<div class="strip">
-    <div class="tabs" role="tablist" aria-label="Kanäle" ref=${row} onKeyDown=${keys} onPointerLeave=${() => TabRow.hover(null)}>
-      <i class="tab-glow" ref=${glow} aria-hidden="true" /><span class="tab-flow" ref=${flow} aria-hidden="true"><i /></span>
-      <${Tab} key="alle" id="alle" />
-      ${own.map(c => html`<${Tab} key=${c.id} id=${c.id} c=${c} />`)}
-      ${seen.length > 0 && html`<i class="tab-gap" key="gap" aria-hidden="true" />`}
-      ${seen.map(c => html`<${Tab} key=${c.id} id=${c.id} c=${c} />`)}
-      <${Tab} key="neu" id="neu" />
+    <div class="tabs" role="tablist" aria-label="Tabs" key=${S.mode + S.own.state} ref=${row} onKeyDown=${keys}>
+      ${tabIds().map(id => html`<${Tab} key=${id} id=${id} c=${chan(id)} />`)}
     </div>
-    <div class="strip-end">
-      <button class="find" aria-label="Suchen" title="Suchen ( / )" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${20} /></button>
-      <button class="create" title="Erstellen ( N )" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${18} /><span>Erstellen</span></button>
-    </div>
+    <button class="strip-btn" aria-label="Neuer Tab" title="Neuer Tab" onClick=${() => MENU.tab()}><${Icon} n="plus" s=${15} /></button>
+    <button class="strip-btn find" aria-label="Suchen" title="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${17} /></button>
   </div>`;
 }

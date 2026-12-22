@@ -1,20 +1,20 @@
-// Building blocks: icons, pictures, the progress bar, cards, shelves, the tab strip and the guide.
+// Building blocks: icons, pictures, the progress bar, cards, shelves and the guide.
 
 const { html, render, useState, useEffect, useLayoutEffect, useRef } = htmPreact;
 
 const Icon = ({ n, s = 24 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 256 256" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
 const Mark = ({ p, s = 18 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" aria-hidden="true"><path d=${MARKS[p]} /></svg>`;
 // A channel's face: its own picture, else that of its brand, else its first letter. The platform sits in a notch at the edge
-const faceOf = c => coverUrl(c.cover || (c.own && D().channels.find(x => x.own && x.brand && x.brand === c.brand && x.cover)?.cover), false, 96) || (c.own && brandOf(c)?.logo) || null;
-const Face = ({ c, s = 30 }) => { const src = faceOf(c); return html`<span class="face" style=${`--s:${s}px`}><span class="face-pic">${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span><${Mark} p=${c.p} s=${Math.round(s * .47)} /></span>`; };
+const faceOf = (c, size = 96) => coverUrl(c.cover || (c.own && D().channels.find(x => x.own && x.brand && x.brand === c.brand && x.cover)?.cover), false, size) || (c.own && brandOf(c)?.logo) || null;
+const Face = ({ c, s = 30 }) => { const [bad, setBad] = useState(null), f = faceOf(c), src = f !== bad && f; return html`<span class="face" style=${`--s:${s}px`}><span class="face-pic">${src ? html`<img src=${src} alt="" draggable=${false} onError=${() => setBad(src)} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span><${Mark} p=${c.p} s=${Math.round(s * .47)} /></span>`; };
 const Logo = ({ src, s = 26 }) => html`<img class="logo" src=${src} width=${s} height=${s} alt="" />`;
 
-// Picture of a video. Without one, the title is the picture.
+// Picture of a video. Without one, a plate is drawn from the title (shelves.js).
 function Pic({ i, big, pos }) {
-  const src = coverUrl(i.cover, big), light = !big && !S.phone && i.cover?.startsWith('asset:');
+  const src = coverUrl(i.cover, big), came = src && cameOver(i), light = !big && !S.phone && i.cover?.startsWith('asset:');
   return src
-    ? html`<img loading=${big ? 'eager' : 'lazy'} sizes=${light ? 'auto' : null} srcset=${light ? `${coverUrl(i.cover, false, 480)} ${i.kind === 'clip' ? 480 : 853}w, ${src} 1280w` : null} src=${src} alt="" decoding="async" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; }} style=${pos ? `object-position:${pos}` : ''} />`
-    : html`<span class="nopic"><b>${i.title}</b></span>`;
+    ? html`${came != null && (came ? html`<img class="under" src=${coverUrl(came, big)} alt="" />` : html`<${Plate} i=${i} />`)}<img key=${i.cover} loading=${big ? 'eager' : 'lazy'} sizes=${light ? 'auto' : null} srcset=${light ? `${coverUrl(i.cover, false, 480)} ${i.kind === 'clip' ? 480 : 853}w, ${src} 1280w` : null} src=${src} alt="" decoding="async" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; settle(e.currentTarget, i, came); }} style=${pos ? `object-position:${pos}` : ''} />`
+    : (i.id && shown.set(i.id, ''), html`<${Plate} i=${i} />`);
 }
 
 // The blurred ground behind an upright clip: made small once and stretched. A real blur would be worked out anew with every movement.
@@ -98,15 +98,8 @@ const Shelf = ({ title, side, children }) => html`<section class="shelf"><header
 
 const Seg = ({ label, value, options, onPick }) => html`<div class="seg-ctl" role="group" aria-label=${label}><${Lens} at=${value} />${options.map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${value === v} onClick=${() => onPick(v)}>${t}</button>`)}</div>`;
 
-/* ---------- tab strip ---------- */
+/* ---------- channels ---------- */
 
-// What happened in a tab since it was last opened
-function news(c) {
-  if (c.seen || S.mode !== 'demo') return '';
-  if (!c.own) return c.news ? `${c.news} neu` : '';
-  const last = seriesOf(c).at(-1); const v = last ? last.views + last.short : 0;
-  return v ? '+' + short(v) : '';
-}
 const seriesCache = new Map();
 function seriesOf(c) {
   const key = c.id + D().items.filter(i => i.state === 'online').length;
@@ -115,14 +108,7 @@ function seriesOf(c) {
   return seriesCache.get(key);
 }
 
-function closeTab(c) {
-  const was = S.tab, order = ['alle', ...openTabs().map(x => x.id)], k = order.indexOf(c.id);
-  c.open = false; c.closed = Date.now(); saveChannels();
-  if (was === c.id) go({}, order[k - 1] || 'alle'); else draw();
-  toast(`${c.own ? PLATFORMS[c.p].name : c.name} geschlossen`, () => { c.open = true; saveChannels(); was === c.id ? go({}, c.id) : draw(); });
-}
-
-// Outside the tabs, two own channels on the same platform need their name. Otherwise the platform is enough.
+// Two own channels on the same platform need their name. Otherwise the platform is enough.
 const tabName = c => D().channels.filter(x => x.own && x.p === c.p).length > 1 ? `${c.name}, ${PLATFORMS[c.p].name}` : PLATFORMS[c.p].name;
 
 function setMode(m) {
@@ -138,14 +124,16 @@ const Mode = () => html`<div class="mode" role="group" aria-label="Datenbestand"
 /* ---------- guide ---------- */
 
 const SECTIONS = [['start', 'Start', 'house'], ['plan', 'Plan', 'calendar-blank'], ['analyse', 'Analyse', 'chart-line-up'], ['radar', 'Radar', 'binoculars']];
+// The first section has two names: the house tab starts with an overview, a channel with its Create page
+const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple'], ...SECTIONS.slice(1)];
 function Guide() {
   const c = chan(S.tab), foreign = c && !c.own;
-  const list = foreign ? [['start', 'Videos', 'film-strip']] : SECTIONS;
+  const list = foreign ? [['start', 'Videos', 'film-strip']] : sectionsFor(S.tab);
   const v = here().v === 'video' ? here().back || 'start' : here().v;
   const btn = ([id, t, ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
     <${Icon} n=${v === id && S.tab !== 'neu' ? ic + '-fill' : ic} s=${26} /><span>${t}</span></button>`;
   return html`<nav class="guide" aria-label="Bereiche">
-    <button class="g-logo" aria-label="Zentrale, alle Kanäle" title="Alle Kanäle" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
+    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${list.map(btn)}
     <button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="link" s=${24} /><span>Verbinden</span></button>
@@ -171,40 +159,13 @@ function Sheet({ label, children, cls = '' }) {
   return html`<div class="veil" onMouseDown=${e => { if (e.target === e.currentTarget) closeSheet(); }}><div class=${'sheet ' + cls} role="dialog" aria-modal="true" aria-label=${label} ref=${ref} onKeyDown=${trap}>${children}</div></div>`;
 }
 
-function CreateSheet() {
-  const s = S.sheet, c = chan(S.tab), ref = s.from && D().radar.find(r => r.id === s.from);
-  const clipOnly = c?.own && !PLATFORMS[c.p].wide;
-  const [kind, setKind] = useState(s.kind || (s.date ? (clipOnly ? 'clip' : 'long') : 'idea')), [text, setText] = useState('');
-  const kinds = [['idea', 'Idee'], ...(clipOnly ? [] : [['long', 'Video']]), ['clip', c?.own ? { yt: 'Short', ig: 'Reel' }[c.p] || 'Clip' : 'Clip']];
-  const submit = e => {
-    e.preventDefault(); const title = text.trim(); if (!title) return;
-    const isClip = kind === 'clip' || (kind === 'idea' && clipOnly);
-    const ch = s.ch || (c?.own ? c.id : D().channels.find(x => x.own && (isClip || PLATFORMS[x.p].wide))?.id);
-    const o = addItem({ title, kind: isClip ? 'clip' : 'long', state: kind === 'idea' ? 'idea' : 'work', ch, from: s.from, date: s.date });
-    if (kind === 'idea') { closeSheet(); toast('Als Idee gespeichert'); }
-    else { if (!o.posts.length) { o.posts = [{ ch, at: freeSlot(ch) }]; save(o); } S.sheet = null; openVideo(o.id); }
-  };
-  return html`<${Sheet} label="Erstellen" cls="create-sheet">
-    <form onSubmit=${submit}>
-      ${ref && html`<div class="ref"><span class="thumb"><${Pic} i=${ref} /></span><p>${ref.title}</p></div>`}
-      <label class="sr" for="new-title">Arbeitstitel</label>
-      <input id="new-title" data-focus class="giant" autocomplete="off" placeholder=${ref ? 'Dein eigener Dreh' : 'Worum geht es?'} value=${text} onInput=${e => setText(e.currentTarget.value)} />
-      <footer>
-        <${Seg} label="Was entsteht" value=${kind} options=${kinds} onPick=${setKind} />
-        ${s.date && html`<p class="sheet-date">${when(s.date, true)}</p>`}
-        <button class="pill" disabled=${!text.trim()}>Anlegen</button>
-      </footer>
-    </form>
-  </${Sheet}>`;
-}
-
 function SearchSheet() {
   const [q, setQ] = useState(''), [k, setK] = useState(0), t = q.trim().toLowerCase();
   const hit = s => s.toLowerCase().includes(t);
   const list = [
     ...D().items.filter(i => t ? hit(i.title) || i.titles?.some(hit) || hit(i.script || '') : i.state === 'work').sort((a, b) => hit(b.title) - hit(a.title)).map(i => ({ key: i.id, i, run: () => openVideo(i.id) })),
     ...(t ? D().channels.filter(c => hit(c.name) || hit(PLATFORMS[c.p].name) || hit(c.handle || '')).map(c => ({ key: 'c' + c.id, c, run: () => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); } })) : []),
-    ...(t ? SECTIONS.filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
+    ...(t ? sectionsFor(S.tab).filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
   ].slice(0, 8);
   const keys = e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setK(x => (x + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % (list.length || 1)); }

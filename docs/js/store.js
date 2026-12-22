@@ -72,7 +72,9 @@ let draw = () => {};
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // Runs a change and redraws. "move" adds the page transition where the browser has one.
 // after() runs on the new page before it is shown.
+let waiting = null; // a change whose page transition has not begun yet
 function act(change, kind, after) {
+  waiting?.(); // it counts first, otherwise it would undo what comes now
   const run = () => { change(); draw(); after?.(); };
   // From tab to tab nothing is frozen: the next click counts even while things still move
   if (kind === 'tab' || kind === 'section') {
@@ -80,7 +82,8 @@ function act(change, kind, after) {
     const from = at(), turn = turnPage(); run(); turn?.(Math.sign(at() - from) || 1, kind === 'section'); return null;
   }
   if (kind === 'move' && document.startViewTransition && !calm.matches && document.visibilityState === 'visible') {
-    const t = document.startViewTransition(run);
+    const once = () => { if (waiting !== once) return; waiting = null; run(); }; waiting = once;
+    const t = document.startViewTransition(once);
     t.ready.catch(() => {}); t.finished.catch(() => {}); return t;
   }
   run(); return null;
@@ -100,7 +103,6 @@ function go(patch, tab = S.tab, after) {
     const h = here(), was = h.v + (h.id || ''); Object.assign(h, patch);
     if (patch.v && patch.v !== 'video') delete h.id;
     if (patch.v && h.v + (h.id || '') !== was) { h.scroll = 0; if (patch.v !== 'video') delete h.many; }
-    if (chan(tab)) chan(tab).seen = true;
     setHash();
   }, S.phone ? 'move' : tab !== S.tab ? 'tab' : patch.v && patch.v !== 'video' ? 'section' : 'move', () => { restoreScroll(); after?.(); });
 }
@@ -153,7 +155,7 @@ const own = {
       // The real channel is offered from the start. It is stored with the first change to it.
       if (!S.own.channels.length) S.own.channels = [{ id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: 1 }];
       S.own.brands = [{ id: 'ant', name: 'The Antagonist', logo: 'img/logo.svg' }];
-      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.gate = d.gate; takeYt(d.yt);
+      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.images = d.images || {}; S.gate = d.gate; takeYt(d.yt);
       if (d.waits) { S.waits = { version: d.waits }; draw(); } else if (d.news) toast(d.news.notes[0] ? `Neu: ${d.news.notes[0]}` : `Aktualisiert auf ${d.news.version}`);
     } catch { S.own.state = 'lost'; draw(); }
   },
@@ -178,11 +180,12 @@ const saveChannels = () => { if (S.mode === 'own') S.own.channels.forEach((c, k)
 
 /* ---------- actions on entries ---------- */
 
-// Next free release slot in the channel's rhythm: a week after its last planned long video
-function freeSlot(ch) {
-  const c = chan(ch); const planned = D().items.filter(i => i.kind === 'long').flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at).sort();
+// Next free release slot. What a channel lives on (videos, elsewhere clips) follows its rhythm, a Short beside the videos takes the next day without one.
+function freeSlot(ch, kind) {
+  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = D().items.filter(i => i.kind === k).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at).sort();
+  if (k !== main) { const busy = new Set(planned.map(a => a.slice(0, 10))); let d = at(addDays(TODAY, 1), '18:00'); while (busy.has(iso(d).slice(0, 10))) d = addDays(d, 1); return iso(d); }
   const last = planned.at(-1); const gap = Math.max(1, Math.round(7 / (c?.takt || 1)));
-  let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), '17:00');
+  let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), main === 'long' ? '17:00' : '18:00');
   while (d < new Date()) d = addDays(d, gap);
   return iso(d);
 }
@@ -195,7 +198,7 @@ function addItem({ title, kind = 'long', state = 'idea', ch, from, cover = null,
 function beginItem(o) {
   const ch = o.home || (chan(S.tab)?.own ? S.tab : D().channels.find(c => c.own && PLATFORMS[c.p].wide)?.id) || D().channels.find(c => c.own)?.id;
   const before = { state: o.state, posts: o.posts };
-  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: freeSlot(ch) }];
+  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: freeSlot(ch, o.kind) }];
   save(o); return before;
 }
 function removeItem(o) {
