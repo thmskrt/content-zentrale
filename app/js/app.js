@@ -10,7 +10,7 @@ function App() {
 }
 
 const stripEl = document.getElementById('strip'), appEl = document.getElementById('app');
-draw = () => { render(html`<${Strip} />`, stripEl); render(html`<${App} />`, appEl); };
+draw = S.phone ? () => render(html`<${S.shell} />`, appEl) : () => { render(html`<${Strip} />`, stripEl); render(html`<${App} />`, appEl); };
 
 addEventListener('hashchange', () => { if (!quiet && readHash()) act(() => {}, 'move', () => restoreScroll()); });
 addEventListener('keydown', e => {
@@ -38,4 +38,4 @@ setInterval(() => { const d = midnight(new Date()); if (+d !== +TODAY) { TODAY =
 for (const t of ['dragover', 'drop']) addEventListener(t, e => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); } });
 
 draw();
-own.start().then(() => { if (!readHash()) setHash(); draw(); });
+own.start().then(() => { if (!readHash() || (S.phone && S.tab === 'neu')) { if (S.tab === 'neu') S.tab = 'alle'; setHash(); } S.arrive?.(); draw(); });

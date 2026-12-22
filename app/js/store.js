@@ -83,7 +83,7 @@ let quiet = false;
 function keepScroll() { const m = document.getElementById('main'); if (m && S.at[S.tab]) S.at[S.tab].scroll = m.scrollTop; }
 function restoreScroll(top) { const m = document.getElementById('main'); if (m) m.scrollTop = top ?? here().scroll ?? 0; }
 
-const setHash = () => { quiet = true; location.hash = hashOf(); setTimeout(() => quiet = false, 60); };
+const setHash = () => { if (S.phone) { history.replaceState(null, '', hashOf()); return; } quiet = true; location.hash = hashOf(); setTimeout(() => quiet = false, 60); };
 
 function go(patch, tab = S.tab, after) {
   keepScroll();

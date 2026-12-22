@@ -113,6 +113,7 @@ function begin() {
   phone = new Phone({ vault: vault('iphone'), mem: shelf('abgleich'), fetch: get, data, numbers, adopt, tell: say, small, ...(TEST && { pause: 20 }) });
   update = new Update({ Z, fetch: get, tell: n => say('update', n) });
   app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
+  { const i = nativeImage.createFromPath(path.join(PAGE, 'img/icon.png')); if (!i.isEmpty()) app.dock?.setIcon(i); } // so an update can bring a new icon too
 
   protocol.handle('zentrale', q => {
     const u = new URL(q.url), rel = decodeURIComponent(u.pathname), [root, name] = u.host === 'bild' ? [data.pictures, rel] : [PAGE, rel === '/' ? '/index.html' : rel];

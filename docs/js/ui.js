@@ -64,7 +64,7 @@ function Rail({ children, cls = '' }) {
 
 const Shelf = ({ title, side, children }) => html`<section class="shelf"><header><h2>${title}</h2>${side}</header>${children}</section>`;
 
-const Seg = ({ label, value, options, onPick }) => html`<div class="seg-ctl" role="group" aria-label=${label}>${options.map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${value === v} onClick=${() => onPick(v)}>${t}</button>`)}</div>`;
+const Seg = ({ label, value, options, onPick }) => html`<div class="seg-ctl" role="group" aria-label=${label}><${Lens} at=${value} />${options.map(([v, t]) => html`<button type="button" key=${v} aria-pressed=${value === v} onClick=${() => onPick(v)}>${t}</button>`)}</div>`;
 
 /* ---------- tab strip ---------- */
 
@@ -161,9 +161,10 @@ function Guide() {
   const btn = ([id, t, ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
     <${Icon} n=${v === id && S.tab !== 'neu' ? ic + '-fill' : ic} s=${26} /><span>${t}</span></button>`;
   return html`<nav class="guide" aria-label="Bereiche">
-    ${list.slice(0, 2).map(btn)}
-    <button class="g g-plus" aria-label="Erstellen" onClick=${() => openSheet({ type: 'create' })}><i><${Icon} n="plus" s=${22} /></i></button>
-    ${list.slice(2).map(btn)}
+    <button class="g-logo" aria-label="Zentrale, alle Kanäle" title="Alle Kanäle" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
+    <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
+    ${list.map(btn)}
+    <button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="link" s=${24} /><span>Verbinden</span></button>
     ${S.mode === 'demo' && html`<${Mode} />`}
   </nav>`;
 }

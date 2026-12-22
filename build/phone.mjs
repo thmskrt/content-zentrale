@@ -18,6 +18,8 @@ swap('<link rel="stylesheet" href="css/app.css">', `<link rel="stylesheet" href=
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">`);
 swap('<script src="js/vendor/qrcode.js"></script>\n', ''); swap('<script src="js/sync.js"></script>', '<script src="js/sync.js"></script>\n<script src="js/bridge.js"></script>'); swap('<script src="js/iphone.js"></script>', '<script src="js/iphone.js"></script>\n<script src="js/start.js"></script>');
+swap('<script src="js/app.js"></script>', '<script src="js/shell.js"></script>\n<script src="js/app.js"></script>');
+for (const f of fs.readdirSync(at('app/img/z'))) put('img/z/' + f, fs.readFileSync(at('app/img/z', f)));
 put('index.html', page); put('css/app.css', fs.readFileSync(at('app/css/app.css'))); put('css/phone.css', fs.readFileSync(at('phone/phone.css'))); put('img/logo.svg', fs.readFileSync(at('app/img/logo.svg')));
 for (const m of page.matchAll(/<script src="(js\/[^"]+)"/g)) put(m[1], fs.readFileSync(fs.existsSync(at('app', m[1])) ? at('app', m[1]) : at('phone', path.basename(m[1])))); put('js/jsqr.js', fs.readFileSync(at('phone/jsqr.js')));
 for (const s of [180, 192, 512]) put(`img/icon-${s}.png`, fs.readFileSync(at(`phone/icon-${s}.png`)));

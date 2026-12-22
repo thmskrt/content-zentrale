@@ -28,7 +28,8 @@ class Phone {
     if (!A.REPO.test(r.full_name)) throw new Error('Mit diesem Speicher kann die Zentrale nichts anfangen.');
     const old = this.vault.get(), same = old.repo === r.full_name && old.key, before = this.mem.get();
     clearTimeout(this.timer); this.timer = null; await this.busy;
-    try { this.vault.set({ repo: r.full_name, token, key: same || A.newKey() }); if (!same) this.mem.set({}); this.listed = null; await this.sync().once(true); }
+    try { this.vault.set({ repo: r.full_name, token, key: same || A.newKey() }); if (!same) this.mem.set({}); this.listed = null; await this.sync().once(true);
+      if (!same) { const old = (await this.repo().names('bild').catch(() => [])).map(x => x.replace(/\.bin$/, '')); if (old.length) this.mem.set({ ...this.mem.get(), old }); } } // pictures under an earlier key, nobody can open them any more
     catch (e) { this.vault.set(old); this.mem.set(before); this.link = null; throw e; }
     this.trouble = null; this.run();
   }
@@ -59,17 +60,18 @@ class Phone {
   // Smaller copies of our pictures for the phone, and the phone's own pictures for us
   async pictures() {
     const key = this.vault.get().key, ids = A.picturesOf(this.data.all, Object.values(this.numbers()?.state.net || {}).flatMap(x => x.mine?.videos || [])), here = id => fs.existsSync(path.join(this.data.pictures, id));
-    if (!ids.length) return;
+    if (!ids.length) return; const old = new Set(this.mem.get().old);
     const there = async () => this.listed = new Set((await this.repo().names('bild')).map(x => x.replace(/\.bin$/, '')));
     if (!this.listed || ids.some(id => !here(id) && !this.listed.has(id))) await there();
     for (const id of ids.filter(id => !here(id) && this.listed.has(id)).slice(0, BATCH)) {
-      const g = await this.repo().get(`bild/${id}.bin`); if (!g || g === 'same') continue;
-      fs.writeFileSync(path.join(this.data.pictures, id), Buffer.from(await A.unlock(key, id, g.bytes))); this.tell('picture', id);
+      if (old.has(id)) continue; const g = await this.repo().get(`bild/${id}.bin`); if (!g || g === 'same') continue;
+      let b; try { b = await A.unlock(key, id, g.bytes); } catch { continue; } fs.writeFileSync(path.join(this.data.pictures, id), Buffer.from(b)); this.tell('picture', id);
     }
-    const out = ids.slice(0, 150).filter(id => here(id) && !this.listed.has(id));
+    const out = ids.slice(0, 150).filter(id => here(id) && (!this.listed.has(id) || old.has(id)));
     for (const id of out.slice(0, BATCH)) {
       const small = this.small(fs.readFileSync(path.join(this.data.pictures, id))); if (!small || !this.on) { this.listed.add(id); continue; }
-      if (await this.repo().put(`bild/${id}.bin`, await A.lock(key, id, small))) this.count(); this.listed.add(id); await new Promise(ok => setTimeout(ok, this.pause));
+      const was = old.has(id) ? (await this.repo().get(`bild/${id}.bin`))?.sha : undefined;
+      if (await this.repo().put(`bild/${id}.bin`, await A.lock(key, id, small), was)) this.count(); this.listed.add(id); if (old.delete(id)) this.mem.set({ ...this.mem.get(), old: [...old] }); await new Promise(ok => setTimeout(ok, this.pause));
     }
     if (out.length > BATCH) this.soon(3e4);
   }

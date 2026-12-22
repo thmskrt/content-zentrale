@@ -24,7 +24,7 @@ function PhoneStart() {
   const [anyway, setAnyway] = useState(installed()), [scan, setScan] = useState(false), [other, setOther] = useState(false), [asking, setAsking] = useState(false), [wrong, setWrong] = useState(''), file = useRef();
   const use = code => { setScan(false); setAsking(true); setWrong(''); zentrale.pair(code).then(() => own.start()).then(() => { S.tab = 'alle'; setHash(); draw(); }, e => setWrong(e.message)).finally(() => setAsking(false)); };
   const photo = async f => { if (!f) return; try { await loadScanner(); const b = await createImageBitmap(f), c = readFrame(b, b.width, b.height); if (c) use(c); else setWrong('Auf dem Foto ist kein Code zu erkennen. Geh etwas näher heran.'); } catch { setWrong('Das Foto ließ sich nicht lesen.'); } };
-  const top = html`<img class="gate-logo" src="img/logo.svg" alt="" />`;
+  const top = html`<${Zeichen} size=${168} big hold cls="gate-logo" />`;
   if (!anyway) return html`<main class="gate">${top}<h1>Leg die Zentrale auf deinen Home-Bildschirm.</h1>
     <ol><li>Tippe in Safari auf „Teilen“, das Quadrat mit dem Pfeil. Siehst du es nicht, steckt es hinter den drei Punkten.</li><li>Wähle „Zum Home-Bildschirm“ und dann „Hinzufügen“.</li><li>Öffne die Zentrale von dort. Koppeln kommt danach.</li></ol>
     <button class="quiet" onClick=${() => setAnyway(true)}>Im Browser weitermachen</button></main>`;

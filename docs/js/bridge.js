@@ -65,7 +65,7 @@ function pictureUrl(id) { if (urls.has(id)) return urls.get(id); if (!loading.ha
 let worker = null, fresh = false;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller, offer = w => { if (w && had) tell('update', { notes: [] }); };
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { if (!r) return; worker = r; offer(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); }); }, () => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { if (!r) return; worker = r; offer(r.waiting); const watch = () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); }); }; watch(); r.addEventListener('updatefound', watch); }, () => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (fresh) location.reload(); });
 }
 

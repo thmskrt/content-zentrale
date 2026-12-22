@@ -63,7 +63,7 @@ function Start() {
 function First({ main, any }) {
   const [t, setT] = useState('');
   const go2 = e => { e.preventDefault(); if (!t.trim()) return; const c = chan(S.tab), ch = c?.id || D().channels.find(x => x.own && (main === 'clip' || PLATFORMS[x.p].wide))?.id; const o = addItem({ title: t.trim(), kind: main, state: 'work', ch }); if (ch) { o.posts = [{ ch, at: freeSlot(ch) }]; save(o); } openVideo(o.id, stepsOf(o)[0].id); };
-  return html`<form class="stage next bare first" onSubmit=${go2}><div class="stage-in">
+  return html`<form class="stage next bare first" onSubmit=${go2}>${S.phone ? html`<${Room} />` : html`<${Zeichen} size=${Math.round(Math.min(430, Math.max(260, innerWidth * .27)))} big follow hold cls="first-z" />`}<div class="stage-in">
     <label class="first-q" for="first-in">${any ? 'Was kommt als Nächstes?' : 'Was wird dein erstes Video?'}</label>
     <input id="first-in" autocomplete="off" placeholder="Arbeitstitel" value=${t} onInput=${e => setT(e.currentTarget.value)} />
     <button class="pill light" disabled=${!t.trim()}><${Icon} n="play-fill" s=${18} />Anfangen</button>
@@ -218,7 +218,7 @@ function Second({ c }) {
     if (clips.length < 2 || own.length < 2) return null;
     const v = (i, id) => +i.posts.find(p => p.ch === id)?.views || 0, max = Object.fromEntries(own.map(o => [o.id, Math.max(...clips.map(i => v(i, o.id)))]));
     const list = [...clips].sort((a, b) => by ? v(b, by) - v(a, by) : viewsOf(b) - viewsOf(a)).slice(0, 20);
-    return html`<section class="block"><header class="block-head"><h2>Derselbe Clip auf ${{ 2: 'zwei', 3: 'drei', 4: 'vier' }[own.length] || own.length} Kanälen</h2><p>Je dunkler das Feld, desto näher am besten Clip dieses Kanals.</p></header>
+    return html`<section class="block"><header class="block-head"><h2>Derselbe Clip auf ${{ 2: 'zwei', 3: 'drei', 4: 'vier' }[own.length] || own.length} Kanälen</h2><p>Je kräftiger das Feld, desto näher am besten Clip dieses Kanals.</p></header>
       <div class="matrix" style=${`--n:${own.length}`}><span />${own.map(o => html`<button class="mh" aria-pressed=${by === o.id} title="Danach ordnen" onClick=${() => act(() => h.by = by === o.id ? null : o.id, 'move')}><${Mark} p=${o.p} s=${16} />${PLATFORMS[o.p].clip}</button>`)}
       ${list.map(i => html`<button key=${i.id} class="ml" data-card=${i.id} onClick=${e => openVideo(i.id)}><span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span><span>${i.title}</span></button>
         ${own.map(o => { const x = v(i, o.id), f = (x / (max[o.id] || 1)) ** .75; return html`<span class=${'mc' + (f > .42 ? ' hi' : '')} style=${`--f:${Math.round(f * 100)}%`}>${x ? short(x) : '–'}</span>`; })}`)}</div></section>`;
