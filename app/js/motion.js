@@ -77,17 +77,19 @@ const Motion = (() => {
 const Turn = (() => {
   const N = 120, PER = 10, BIG = 600, SMALL = 144, files = {}, heard = new Set();
   // Bitmaps stay unpacked. An <img> may be unpacked anew in the middle of a turn, and that shows
-  const fetched = async src => { const r = await fetch(src); if (!r.ok) throw r; return createImageBitmap(await r.blob()); };
+  const fetched = async (src, k) => { const r = await fetch(src); if (!r.ok) throw r; return createImageBitmap(await r.blob(), k < 1 ? { resizeWidth: 5 * BIG * k, resizeHeight: 2 * BIG * k, resizeQuality: 'high' } : {}); };
   const drawn = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
-  const load = name => files[name] ||= (() => { const src = `img/z/${name}.webp`, f = { ok: false }; f.done = fetched(src).catch(() => drawn(src)).then(i => { if (files[name] !== f) { i.close?.(); return; } f.i = i; f.ok = true; for (const h of [...heard]) h(); }, () => { if (files[name] === f) setTimeout(() => delete files[name], 3e3); }); return f; })();
-  const FRONT = ['g0', 'g11']; let filling = false;
+  // Only the front is ever looked at closely, everything else rushes past and takes a third of the memory
+  const FRONT = ['g0', 'g11'];
+  const load = name => files[name] ||= (() => { const src = `img/z/${name}.webp`, f = { ok: false }; f.done = fetched(src, name === 'k' || FRONT.includes(name) ? 1 : .6).catch(() => drawn(src)).then(i => { if (files[name] !== f) { i.close?.(); return; } f.i = i; f.ok = true; for (const h of [...heard]) h(); }, () => { if (files[name] === f) setTimeout(() => delete files[name], 3e3); }); return f; })();
+  let filling = false;
   // One sheet after the other, so that nothing stutters meanwhile
   const all = async () => { if (filling) return; filling = true; for (const n of [0, 11, 1, 10, 2, 9, 3, 8, 4, 7, 5, 6]) { if (document.hidden) break; if (files['g' + n]?.ok) continue; await load('g' + n).done; await new Promise(ok => setTimeout(ok, 60)); } filling = false; };
   // In the background only the front view is kept
   document.addEventListener('visibilitychange', () => { if (document.hidden) for (const n in files) if (n !== 'k' && !FRONT.includes(n) && files[n].ok) { files[n].i.close?.(); delete files[n]; } });
   const one = (g, k, big, W, a) => {
     k = (k % N + N) % N; g.globalAlpha = a;
-    if (big) { const f = load('g' + Math.floor(k / PER)); if (f.ok) { const n = k % PER; g.drawImage(f.i, n % 5 * BIG, Math.floor(n / 5) * BIG, BIG, BIG, 0, 0, W, W); return true; } }
+    if (big) { const f = load('g' + Math.floor(k / PER)); if (f.ok) { const n = k % PER; const s = f.i.width / 5; g.drawImage(f.i, n % 5 * s, Math.floor(n / 5) * s, s, s, 0, 0, W, W); return true; } }
     const f = load('k'); if (f.ok) g.drawImage(f.i, k % 12 * SMALL, Math.floor(k / 12) * SMALL, SMALL, SMALL, 0, 0, W, W); return f.ok && !big;
   };
   return {
@@ -111,10 +113,10 @@ const Turn = (() => {
 function Zeichen({ size, big, follow, hold, cls = '', onSpin }) {
   const ref = useRef(), me = useRef();
   useLayoutEffect(() => {
-    const c = ref.current, dpr = Math.min(3, devicePixelRatio || 1); c.width = c.height = Math.round(size * dpr);
-    const st = me.current = { lean: 0, spin: 0 }, paint = () => { Turn.draw(c, st.spin + st.lean, big); c.style.transform = st.tilt ? `perspective(${size * 4}px) rotateX(${st.tilt.toFixed(2)}deg)` : ''; };
-    const spin = Motion.spring(0, { response: 1.1, damping: .72, rest: .1, on: x => { st.spin = x; paint(); onSpin?.(x); } });
-    const lean = Motion.spring(0, { response: .7, damping: .8, rest: .05, on: x => { st.lean = x; paint(); } }), tilt = Motion.spring(0, { response: .7, damping: .8, rest: .05, on: x => { st.tilt = x; paint(); } });
+    const c = ref.current, dpr = Math.min(3, devicePixelRatio || 1); c.width = c.height = Math.min(600, Math.round(size * dpr));
+    const st = me.current = { lean: 0, spin: 0 }, paint = () => { st.at = st.spin + st.lean; Turn.draw(c, st.at, big); }, turned = () => { if (Math.abs(st.spin + st.lean - st.at) > .12) paint(); };
+    const spin = Motion.spring(0, { response: 1.1, damping: .72, rest: .1, on: x => { st.spin = x; turned(); onSpin?.(x); } });
+    const lean = Motion.spring(0, { response: .7, damping: .8, rest: .05, on: x => { st.lean = x; turned(); } }), tilt = Motion.spring(0, { response: .7, damping: .8, rest: .05, on: x => { c.style.transform = x ? `perspective(${size * 4}px) rotateX(${x.toFixed(2)}deg)` : ''; } });
     Object.assign(st, { s: spin, paint }); c.zeichen = st; const off = [Turn.hear(paint)]; Turn.ahead(); paint();
     if (follow) {
       const see = e => { if (e.pointerType === 'touch') return; const r = c.getBoundingClientRect(); lean.to(Math.max(-1, Math.min(1, (e.clientX - r.x - r.width / 2) / (innerWidth * .6))) * 26); tilt.to(Math.max(-1, Math.min(1, -(e.clientY - r.y - r.height / 2) / (innerHeight * .8))) * 12); };

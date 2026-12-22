@@ -1,11 +1,11 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const { Data, writeSafely } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(begin);
 
 let win, data, google, tube, dir, update, phone;
@@ -23,10 +23,11 @@ const vault = name => ({
   },
 });
 // The latest numbers, so that the app shows them at once and without a connection
+const pens = [];
 const shelf = name => ({
   box: null, file() { return path.join(dir, name + '.json'); },
   get() { if (!this.box) { try { this.box = JSON.parse(fs.readFileSync(this.file(), 'utf8')); } catch { this.box = {}; } } return this.box; },
-  set(o) { writeSafely(this.file(), JSON.stringify(o)); this.box = o; },
+  set(o) { this.box = o; if (!this.pen) pens.push(this.pen = new Pen(this.file(), () => JSON.stringify(this.box))); this.pen.write().catch(e => console.error(e)); },
 });
 const cache = shelf('youtube');
 
@@ -96,14 +97,28 @@ async function retention(vid) {
 /* ---------- the iPhone ---------- */
 
 // What the phone shows as figures. Nothing in it opens a door to a service.
+let counted = [];
 function numbers() {
-  const { busy, ...s } = state(); if (busy || Object.values(s.net).some(n => n.busy)) return null;
-  const { curves = {} } = cache.get();
-  return JSON.parse(JSON.stringify({ state: { ...s, busy: false }, curves: Object.fromEntries(Object.entries(curves).map(([k, c]) => [k, c.l])) }));
+  if (busy || Object.values(nets).some(n => n.busy)) return null;
+  const from = [cache.get(), trouble, google.hasClient, google.signedIn, ...Object.values(nets).flatMap(n => [n.box.get(), n.trouble, n.api.ready])];
+  if (counted.at && from.every((x, k) => x === counted[k])) return counted.at; // nothing new since the last time
+  const { busy: _, ...s } = state(), { curves = {} } = cache.get(); counted = from;
+  return counted.at = JSON.parse(JSON.stringify({ state: { ...s, busy: false }, curves: Object.fromEntries(Object.entries(curves).map(([k, c]) => [k, c.l])) }));
 }
 function adopt(patches) {
-  const before = watching(); data.saveMany(patches.map(([kind, id, , now]) => [kind, id, now])); say('adopt', patches);
+  const before = watching(); data.saveMany(patches.map(([kind, id, , now]) => [kind, id, now])).catch(e => console.error(e)); say('adopt', patches);
   if (watching() !== before) setTimeout(sync);
+}
+// Small copies of pictures, made once and kept. A card does not need the full size, a face even less
+const KNOWN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+let making = Promise.resolve(); const made = new Map();
+function tiny(name, file, w) {
+  const key = w + '-' + path.basename(name), at = path.join(data.pictures, 'klein'), to = path.join(at, key); if (made.has(key)) return made.get(key);
+  const p = fs.promises.access(to).then(() => to, () => making = making.catch(() => {}).then(() => new Promise(ok => setTimeout(ok, 4))).then(async () => {
+    const b = await fs.promises.readFile(file), i = nativeImage.createFromBuffer(b), { width, height } = i.getSize(), f = w / Math.min(width, height); if (!width || f >= .8) return file;
+    await fs.promises.mkdir(at, { recursive: true }); const n = to + '.neu'; await fs.promises.writeFile(n, i.resize({ width: Math.round(width * f), quality: 'best' }).toJPEG(84)); await fs.promises.rename(n, to); return to;
+  }));
+  made.set(key, p); p.catch(() => made.delete(key)); return p;
 }
 // A picture for a small screen
 function small(bytes) { const i = nativeImage.createFromBuffer(bytes), { width, height } = i.getSize(); if (!width) return null; const f = Math.min(1, 720 / Math.min(width, height)); return f < 1 ? i.resize({ width: Math.round(width * f), quality: 'best' }).toJPEG(78) : bytes; }
@@ -126,6 +141,8 @@ function begin() {
     const u = new URL(q.url), rel = decodeURIComponent(u.pathname), [root, name] = u.host === 'bild' ? [data.pictures, rel] : [PAGE, rel === '/' ? '/index.html' : rel];
     const file = path.join(root, name);
     if (!['app', 'bild'].includes(u.host) || !file.startsWith(root + path.sep)) return new Response('', { status: 404 });
+    if (u.host === 'app' && KNOWN[path.extname(file)]) return fs.promises.readFile(file).then(b => new Response(b, { headers: { 'content-type': KNOWN[path.extname(file)] } }), () => new Response('', { status: 404 }));
+    const w = +u.searchParams.get('w'); if (u.host === 'bild' && [96, 480].includes(w)) return tiny(name, file, w).then(f => net.fetch(pathToFileURL(f).toString(), {})).catch(() => new Response('', { status: 404 }));
     return net.fetch(pathToFileURL(file).toString()).catch(() => new Response('', { status: 404 }));
   });
   session.defaultSession.setPermissionRequestHandler((_, __, ok) => ok(false));
@@ -136,8 +153,8 @@ function begin() {
   });
   answer('restart', () => { app.relaunch(); app.quit(); });
   answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), full: win.isFullScreen() }));
-  answer('save', (kind, id, entry) => { const before = kind === 'channels' && watching(); data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); phone.soon(); });
-  answer('saveMany', list => { data.saveMany(list); phone.soon(); });
+  answer('save', async (kind, id, entry) => { const before = kind === 'channels' && watching(), done = data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); phone.soon(); await done; });
+  answer('saveMany', list => { phone.soon(); return data.saveMany(list); });
   answer('phone', async (what, x) => { if (what === 'connect') await phone.connect(x); else if (what === 'off') phone.disconnect(); else if (what === 'code') return phone.code(); else if (what === 'look') return phone.look(); else if (what === 'run') await phone.run(); return phone.state(); });
   answer('picture', bytes => { if (bytes.byteLength > 3e7) throw new Error('Das Bild ist zu groß.'); return data.addPicture(bytes); });
   answer('sync', p => { if (nets[p]) nets[p].sync(); else sync(); });
@@ -200,6 +217,7 @@ app.on('window-all-closed', () => { if (!MAC) app.quit(); }); // on the Mac it g
 
 // What was typed last still goes to the phone, but quitting never takes long
 let leaving = false;
+app.on('quit', () => { for (const p of [data?.pen, ...pens]) try { p?.end(); } catch (e) { console.error(e); } });
 app.on('will-quit', e => { if (leaving || !phone?.on || !(phone.waiting || phone.busy)) return; e.preventDefault(); leaving = true; Promise.race([phone.run(), new Promise(ok => setTimeout(ok, 4000))]).finally(() => app.quit()); });
 
 function menu() {

@@ -1,8 +1,8 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "gen": 1,
-  "sha256": "cc949d33159d393eabdb4ce94db3f03cb7e9c2a99617dbb62b1c4aaa4f7ae508",
+  "sha256": "e2c453f51fbb69cbfab1f0c0fc2bcbb02a8df84a689f931593de7fd930bc6890",
   "notes": [
-    "Neues Logo aus einem Guss Metall. Tabs komplett neu: mit Profilbild, fließendem Chrom und zum Ziehen."
+    "Die Zentrale reagiert deutlich schneller, vor allem beim Wechsel der Tabs."
   ]
 }

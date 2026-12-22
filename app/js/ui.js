@@ -5,16 +5,32 @@ const { html, render, useState, useEffect, useLayoutEffect, useRef } = htmPreact
 const Icon = ({ n, s = 24 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 256 256" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
 const Mark = ({ p, s = 18 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" aria-hidden="true"><path d=${MARKS[p]} /></svg>`;
 // A channel's face: its own picture, else that of its brand, else its first letter. The platform sits in a notch at the edge
-const faceOf = c => coverUrl(c.cover || (c.own && D().channels.find(x => x.own && x.brand && x.brand === c.brand && x.cover)?.cover)) || (c.own && brandOf(c)?.logo) || null;
+const faceOf = c => coverUrl(c.cover || (c.own && D().channels.find(x => x.own && x.brand && x.brand === c.brand && x.cover)?.cover), false, 96) || (c.own && brandOf(c)?.logo) || null;
 const Face = ({ c, s = 30 }) => { const src = faceOf(c); return html`<span class="face" style=${`--s:${s}px`}><span class="face-pic">${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span><${Mark} p=${c.p} s=${Math.round(s * .47)} /></span>`; };
 const Logo = ({ src, s = 26 }) => html`<img class="logo" src=${src} width=${s} height=${s} alt="" />`;
 
 // Picture of a video. Without one, the title is the picture.
 function Pic({ i, big, pos }) {
-  const src = coverUrl(i.cover, big);
+  const src = coverUrl(i.cover, big), light = !big && !S.phone && i.cover?.startsWith('asset:');
   return src
-    ? html`<img src=${src} alt="" loading=${big ? 'eager' : 'lazy'} decoding="async" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; }} style=${pos ? `object-position:${pos}` : ''} />`
+    ? html`<img loading=${big ? 'eager' : 'lazy'} sizes=${light ? 'auto' : null} srcset=${light ? `${coverUrl(i.cover, false, 480)} ${i.kind === 'clip' ? 480 : 853}w, ${src} 1280w` : null} src=${src} alt="" decoding="async" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; }} style=${pos ? `object-position:${pos}` : ''} />`
     : html`<span class="nopic"><b>${i.title}</b></span>`;
+}
+
+// The blurred ground behind an upright clip: made small once and stretched. A real blur would be worked out anew with every movement.
+function Blur({ src }) {
+  const ref = useRef();
+  useEffect(() => {
+    const c = ref.current, i = new Image(); let off = false; if (!src) return; i.src = src;
+    i.decode().then(() => {
+      if (off) return; const W = 128, H = 72, g = c.getContext('2d'), k = Math.max(W / i.naturalWidth, H / i.naturalHeight), w = i.naturalWidth * k, h = i.naturalHeight * k;
+      const paper = (w, h) => { const x = document.createElement('canvas'); x.width = w; x.height = h; const g = x.getContext('2d'); g.imageSmoothingQuality = 'high'; return [x, g]; };
+      let [a, b] = paper(W, H); b.drawImage(i, (W - w) / 2, (H - h) * .42, w, h);
+      for (const f of [2, 4, 8, 16, 8, 4, 2]) { const [x, y] = paper(W / f, H / f); y.drawImage(a, 0, 0, x.width, x.height); a = x; }
+      c.width = W; c.height = H; g.imageSmoothingQuality = 'high'; g.drawImage(a, 0, 0, W, H); g.fillStyle = 'rgb(0 0 0 / .64)'; g.fillRect(0, 0, W, H);
+    }, () => {}); return () => { off = true; };
+  }, [src]);
+  return html`<canvas class="blur" width="1" height="1" ref=${ref} aria-hidden="true" />`;
 }
 
 // The progress bar: one chapter per production step, as wide as its share of the work
@@ -50,6 +66,19 @@ function Card({ i, tall }) {
     </button>
     <${Meta} i=${i} />
   </article>`;
+}
+
+// Long lists grow while one moves along them. What lies far away is neither built nor loaded.
+// How far a list has grown is kept with the tab, so the way back leads to the same place.
+function useSome(name, list, step = 24) {
+  if (S.phone) step /= 2;
+  const h = here(), n = Math.max(step, h.many?.[name] || 0), more = list.length > n, end = useRef(), [, set] = useState(0);
+  useEffect(() => {
+    const e = end.current; if (!e) return;
+    const row = e.closest('.rail-in, .grid.three'), root = row && /auto|scroll/.test(getComputedStyle(row).overflowX) ? row : e.closest('.pane, #main');
+    const o = new IntersectionObserver(l => { if (l.at(-1).isIntersecting) { (h.many ||= {})[name] = n + step; set(n + step); } }, { root, rootMargin: '1000px' }); o.observe(e); return () => o.disconnect();
+  }, [n, more, h]);
+  return [more ? list.slice(0, n) : list, more && html`<i key="end" class="end" ref=${end} />`];
 }
 
 // A row that scrolls sideways, with arrows where there is a mouse

@@ -77,7 +77,7 @@ const Pager = (() => {
       if (!a.mode) {
         if (a.top && dy > 0 && dy > Math.abs(dx) && !busy && e.cancelable) e.preventDefault();
         if (Math.hypot(dx, dy) < 7) return;
-        if (Math.abs(dx) > Math.abs(dy) * 1.1) { a.mode = a.keep || scrollsX(a.el, dx, el) ? 'none' : 'x'; a.slip = Math.sign(dx) * 7; if (a.mode === 'x' && document.activeElement?.matches('input, textarea')) document.activeElement.blur(); }
+        if (Math.abs(dx) > Math.abs(dy) * 1.1) { a.mode = a.keep || scrollsX(a.el, dx, el) ? 'none' : 'x'; if (a.mode === 'x') Late.now(); a.slip = Math.sign(dx) * 7; if (a.mode === 'x' && document.activeElement?.matches('input, textarea')) document.activeElement.blur(); }
         else a.mode = a.top && dy > 0 && !busy ? 'pull' : 'none';
       }
       if (a.mode === 'x') { if (e.cancelable) e.preventDefault(); let p = a.p - (dx - (a.slip || 0)) / w; const n = list.length - 1; if (p < 0) p = -Motion.rubber(-p, 1, .5); if (p > n) p = n + Motion.rubber(p - n, 1, .5); pos.set(p, -a.tr.v / w); }
@@ -106,11 +106,19 @@ const Pager = (() => {
   return { attach, pane, go, settle, pos, pull, turn, get list() { return list; }, get w() { return w; }, get busy() { return busy; }, set(v) { pos.set(Math.max(0, list.indexOf(v))); } };
 })();
 
+const Late = (() => {
+  const l = new Map(); let t = 0; const one = () => { t = 0; const f = l.entries().next().value; if (!f) return; l.delete(f[0]); f[1](); plan(40); }, plan = ms => { if (!t && l.size) t = setTimeout(one, ms); };
+  return { has: k => l.has(k), set(k, f, ms = 220) { l.set(k, f); plan(ms); }, rest(ms) { if (t) { clearTimeout(t); t = 0; plan(ms); } }, delete: k => l.delete(k), now() { clearTimeout(t); t = 0; const all = [...l.values()]; l.clear(); for (const f of all) f(); } };
+})();
 function Pane({ v }) {
-  const ref = useRef(), h = here();
-  useLayoutEffect(() => { ref.current.scrollTop = h.tops?.[v] || 0; Logo3.show(); }, []);
+  // Only the section in view is worked out at once, its neighbours a moment later, at the latest when a finger comes
+  const ref = useRef(), h = here(), k = useRef({}).current, [, wake] = useState(0);
+  const covered = h.v === 'video' && k.view; // while a video lies on top, the page behind waits for a pause
+  if ((section() === v && !covered) || k.go) { k.go = false; k.view = html`<${VIEW[v]} />`; Late.delete(k); } else { if (!Late.has(k)) Late.set(k, () => { k.go = true; wake(n => n + 1); }); if (covered) Late.rest(700); }
+  useLayoutEffect(() => { if (k.view && !k.placed) { k.placed = true; ref.current.scrollTop = h.tops?.[v] || 0; Logo3.show(); } });
+  useEffect(() => () => { Late.delete(k); }, []);
   const on = () => { if (!ref.current) return; (h.tops ||= {})[v] = ref.current.scrollTop; if (v === 'start') Logo3.show(); };
-  return html`<section class="pane" data-v=${v} aria-label=${SECTIONS.find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in"><${VIEW[v]} /></div></section>`;
+  return html`<section class="pane" data-v=${v} aria-label=${SECTIONS.find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in">${k.view}</div></section>`;
 }
 function Pages({ list }) {
   const ref = useRef(); useLayoutEffect(() => Pager.attach(ref.current, list), []);
@@ -150,7 +158,7 @@ const Logo3 = (() => {
   }
   return {
     show, spin, get pose() { return pose; },
-    ready(f, s) { fly = f; slot = s; fly.width = fly.height = Math.round(SIZE * dpr); slot.width = slot.height = Math.round(38 * dpr); Turn.ahead(); show(); return Turn.hear(show); },
+    ready(f, s) { fly = f; slot = s; fly.width = fly.height = Math.min(600, Math.round(SIZE * dpr)); slot.width = slot.height = Math.round(38 * dpr); Turn.ahead(); show(); return Turn.hear(show); },
     kick(v = 900) { spin.to(Math.round(spin.x / 360) * 360 + (Math.abs(v) > 700 ? Math.sign(v) * 360 : 0), { velocity: v }); },
     // Runs as long as something is loading and comes to rest facing forward
     motor() { let on = true, last = performance.now(), v = Math.max(120, spin.v); const run = t => { if (!on) return; const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; v += (620 - v) * Math.min(1, dt * 4); spin.set(spin.x + v * dt, v); requestAnimationFrame(run); }; requestAnimationFrame(run); return () => { on = false; spin.to(Math.ceil(spin.x / 360 + .35) * 360, { velocity: v, response: 1, damping: .82 }); }; },
@@ -201,7 +209,7 @@ const Bar = (() => {
   function touch(node) {
     el = node; const at = x => { const r = el.getBoundingClientRect(); return clamp((x - r.x - 4) / ((r.width - 8) / Pager.list.length) - .5, -.1, Pager.list.length - .9); };
     el.addEventListener('touchstart', e => { a = { x: e.touches[0].clientX, tr: Motion.track() }; a.tr.add(a.x, e.timeStamp); press.to(1); }, { passive: true });
-    el.addEventListener('touchmove', e => { if (!a) return; const x = e.touches[0].clientX; a.tr.add(x, e.timeStamp); if (!a.on && Math.abs(x - a.x) < 8) return; a.on = true; if (e.cancelable) e.preventDefault(); Pager.pos.to(at(x), { response: .2, damping: 1 }); }, { passive: false });
+    el.addEventListener('touchmove', e => { if (!a) return; const x = e.touches[0].clientX; a.tr.add(x, e.timeStamp); if (!a.on && Math.abs(x - a.x) < 8) return; if (!a.on) Late.now(); a.on = true; if (e.cancelable) e.preventDefault(); Pager.pos.to(at(x), { response: .2, damping: 1 }); }, { passive: false });
     const end = e => { press.to(0, { response: .4, damping: .6 }); if (a?.on) { if (e.cancelable) e.preventDefault(); const c = (el.clientWidth - 8) / Pager.list.length; Pager.settle(clamp(Math.round(at(e.changedTouches[0].clientX) + Motion.project(a.tr.v, .99) / c), 0, Pager.list.length - 1), Pager.pos.v); } a = null; };
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end); show(Pager.pos.x); mark();
   }
@@ -224,7 +232,7 @@ const Zoom = (() => {
   const poseOf = el => { if (!el) return null; const d = $('#deck'), was = d.style.transform; d.style.transform = ''; const r = el.getBoundingClientRect(); d.style.transform = was; if (!seen(r)) return null; const s = r.width / innerWidth; return { x: r.x, y: r.y, s, h: r.height / s, r: (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) / s }; };
   const below = () => ({ x: 0, y: high(), s: 1, h: high(), r: CORNER }), full = () => ({ x: 0, y: 0, s: 1, h: high(), r: 0 });
   // The small picture lies over the page and dissolves as the page unfolds
-  const veil = (node, el) => { if (!el) return null; const c = document.createElement('div'); c.className = 'zoom-pic'; if (el.matches('.stage')) { const k = el.cloneNode(true); k.style.cssText = `margin:0;height:${el.offsetHeight}px;max-height:none`; k.inert = true; c.append(k); c.fast = 4.5; } else for (const k of el.children) c.append(k.cloneNode(true)); node.append(c); return c; };
+  const veil = (node, el) => { if (!el) return null; const c = document.createElement('div'); c.className = 'zoom-pic'; if (el.matches('.stage')) { const k = el.cloneNode(true); k.style.cssText = `margin:0;height:${el.offsetHeight}px;max-height:none`; k.inert = true; c.append(k); c.fast = 4.5; } else for (const k of el.children) c.append(k.cloneNode(true)); const from = el.querySelectorAll('canvas'); c.querySelectorAll('canvas').forEach((x, n) => { if (from[n].width) x.getContext('2d').drawImage(from[n], 0, 0); }); node.append(c); return c; };
   function mover(node, start, pic) {
     const H = high(), low = start.h * start.s, g = Motion.group(start, { response: .46, damping: .87, on: v => {
       node.style.transform = `translate3d(${v.x.toFixed(2)}px,${v.y.toFixed(2)}px,0) scale(${v.s.toFixed(4)})`; const cut = Math.max(0, H - v.h); node.style.clipPath = cut < .5 && v.r < .5 ? '' : `inset(0 0 ${cut.toFixed(1)}px 0 round ${Math.max(0, v.r).toFixed(1)}px)`;

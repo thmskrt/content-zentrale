@@ -98,12 +98,14 @@ function MapChart({ pts, x, y, corners, tall, label }) {
   const mid = f => { const v = pts.map(f).sort((a, b) => a - b), n = v.length >> 1; return v.length % 2 ? v[n] : (v[n - 1] + v[n]) / 2; };
   const [x0, x1] = span(p => p.x), [y0, y1] = span(p => p.y), X = v => L + (v - x0) / (x1 - x0) * W, Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
   const mx = X(mid(p => p.x)), my = Y(mid(p => p.y));
-  const at = pts.map(p => ({ p, ox: X(p.x), oy: Y(p.y), x: X(p.x), y: Y(p.y) }));
-  for (let r = 0; r < 80; r++) for (const a of at) for (const b of at) {
-    if (a === b) continue; const dx = b.x - a.x, dy = b.y - a.y, qx = pw + 8 - Math.abs(dx), qy = ph + 8 - Math.abs(dy); if (qx <= 0 || qy <= 0) continue;
+  // Pictures push each other aside. Worked out once per width and set of numbers, not with every movement of the pointer
+  const kept = useRef({}).current, key = w + pts.map(p => p.i.id + p.x + ' ' + p.y).join(), known = !w || kept.key === key, at = !w ? [] : known ? kept.at : pts.map(p => ({ x: X(p.x), y: Y(p.y) })); let moved = !known;
+  for (let r = 0; r < 120 && moved; r++) { moved = false; const row = [...at].sort((a, b) => a.x - b.x); for (let n = 0; n < row.length; n++) for (let k = n + 1; k < row.length; k++) {
+    const a = row[n], b = row[k], dx = b.x - a.x; if (dx > pw + 8) break; const dy = b.y - a.y, qx = pw + 8 - Math.abs(dx), qy = ph + 8 - Math.abs(dy); if (qx <= 0 || qy <= 0) continue; moved = true;
     if (qx < qy) { const m = qx / 2 * (dx < 0 ? -1 : 1); a.x -= m; b.x += m; } else { const m = qy / 2 * (dy < 0 ? -1 : 1); a.y -= m; b.y += m; }
-  }
-  at.forEach(a => { a.x = Math.min(w - pw / 2 - 2, Math.max(pw / 2 + 2, a.x)); a.y = Math.min(H - B - ph / 2 - 4, Math.max(T + ph / 2, a.y)); });
+  } }
+  if (!known) at.forEach(a => { a.x = Math.min(w - pw / 2 - 2, Math.max(pw / 2 + 2, a.x)); a.y = Math.min(H - B - ph / 2 - 4, Math.max(T + ph / 2, a.y)); });
+  if (w) { kept.key = key; kept.at = at; } at.forEach((a, k) => { a.p = pts[k]; });
   const cur = at.find(a => a.p.i.id === on);
   return html`<div class="plot map" ref=${ref} style=${`height:${H}px`}>${w > 0 && html`
     <svg width=${w} height=${H} role="img" aria-label=${label}>

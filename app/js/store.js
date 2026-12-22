@@ -24,8 +24,10 @@ const here = () => (S.at[S.tab] ||= { v: 'start' });
 const homeOf = i => i.home || D().channels.find(c => c.own && (i.kind === 'clip' || PLATFORMS[c.p].wide))?.id;
 const scoped = (tab = S.tab) => tab === 'alle' ? D().items : D().items.filter(i => i.posts.length ? i.posts.some(p => p.ch === tab) : homeOf(i) === tab);
 const postsIn = (i, tab = S.tab) => (tab === 'alle' ? i.posts : i.posts.filter(p => p.ch === tab));
-const nextPost = (i, tab = S.tab) => [...postsIn(i, tab)].filter(p => p.at).sort((a, b) => a.at < b.at ? -1 : 1)[0];
-const viewsOf = (i, tab = S.tab) => postsIn(i, tab).reduce((a, p) => a + (+p.views || 0), 0);
+const nextPost = (i, tab = S.tab) => { let n; for (const p of i.posts) if (p.at && (tab === 'alle' || p.ch === tab) && (!n || p.at < n.at)) n = p; return n; };
+const viewsOf = (i, tab = S.tab) => { let n = 0; for (const p of i.posts) if (tab === 'alle' || p.ch === tab) n += +p.views || 0; return n; };
+// Sorts by a value that is worked out once per entry, not anew at every comparison
+const sorted = (list, of, down) => list.map(i => [of(i), i]).sort(([a], [b]) => a === b ? 0 : a < b === !down ? -1 : 1).map(x => x[1]);
 
 /* ---------- production ---------- */
 
@@ -61,7 +63,8 @@ function ago(d) {
   if (n < 60) return `vor ${Math.floor(n / 7)} Wochen`; if (n < 730) return `vor ${Math.floor(n / 30.4)} Monaten`; return `vor ${Math.floor(n / 365)} Jahren`;
 }
 const uid = () => 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const coverUrl = (c, big) => !c ? null : c.startsWith('asset:') ? (S.phone ? zentrale.pictureUrl(c.slice(6)) : 'zentrale://bild/' + c.slice(6)) : c.startsWith('https:') || c.startsWith('blob:') || c.startsWith('data:') ? c : `img/${c}${big ? '' : '-s'}.jpg`;
+// size: 96 or 480 pixels on the shorter side is enough for faces and cards, without it comes the picture itself
+const coverUrl = (c, big, size) => !c ? null : c.startsWith('asset:') ? (S.phone ? zentrale.pictureUrl(c.slice(6)) : `zentrale://bild/${c.slice(6)}${size ? '?w=' + size : ''}`) : c.startsWith('https:') || c.startsWith('blob:') || c.startsWith('data:') ? c : `img/${c}${big ? '' : '-s'}.jpg`;
 
 /* ---------- drawing and moving around ---------- */
 
@@ -72,7 +75,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function act(change, kind, after) {
   const run = () => { change(); draw(); after?.(); };
   // From tab to tab nothing is frozen: the next click counts even while things still move
-  if (kind === 'tab') { const l = ['alle', ...openTabs().map(c => c.id), 'neu'], from = l.indexOf(S.tab), turn = turnPage(); run(); turn?.(Math.sign(l.indexOf(S.tab) - from) || 1); return null; }
+  if (kind === 'tab' || kind === 'section') {
+    const l = kind === 'tab' ? ['alle', ...openTabs().map(c => c.id), 'neu'] : SECTIONS.map(s => s[0]), at = () => { const h = here(); return l.indexOf(kind === 'tab' ? S.tab : h.v === 'video' ? h.back || 'start' : h.v); };
+    const from = at(), turn = turnPage(); run(); turn?.(Math.sign(at() - from) || 1, kind === 'section'); return null;
+  }
   if (kind === 'move' && document.startViewTransition && !calm.matches && document.visibilityState === 'visible') {
     const t = document.startViewTransition(run);
     t.ready.catch(() => {}); t.finished.catch(() => {}); return t;
@@ -93,10 +99,10 @@ function go(patch, tab = S.tab, after) {
     S.tab = tab; S.sheet = null;
     const h = here(), was = h.v + (h.id || ''); Object.assign(h, patch);
     if (patch.v && patch.v !== 'video') delete h.id;
-    if (patch.v && h.v + (h.id || '') !== was) h.scroll = 0;
+    if (patch.v && h.v + (h.id || '') !== was) { h.scroll = 0; if (patch.v !== 'video') delete h.many; }
     if (chan(tab)) chan(tab).seen = true;
     setHash();
-  }, tab !== S.tab && !S.phone ? 'tab' : 'move', () => { restoreScroll(); after?.(); });
+  }, S.phone ? 'move' : tab !== S.tab ? 'tab' : patch.v && patch.v !== 'video' ? 'section' : 'move', () => { restoreScroll(); after?.(); });
 }
 // The clicked picture grows into the stage
 function openVideo(id, step, el) {

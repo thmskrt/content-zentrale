@@ -67,7 +67,7 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 .over-bar { --past: 0; position: absolute; inset: 0 0 auto; z-index: 4; display: flex; align-items: center; gap: 12px; padding: calc(var(--top) + 8px) 78px 10px 14px; pointer-events: none; }
 .over-bar::before { content: ""; position: absolute; inset: 0 0 -30px; z-index: -1; opacity: var(--past); background: linear-gradient(#000 0, #000 calc(var(--top) - 6px), rgb(0 0 0 / .94) calc(var(--top) + 46px), rgb(0 0 0 / .6) 80%, transparent); }
 .over-bar .round { width: 48px; height: 48px; flex: none; pointer-events: auto; } .over-bar b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 16px; font-weight: 700; letter-spacing: -.015em; opacity: var(--past); transform: translateY(calc((1 - var(--past)) * 9px)); }
-.zoom-pic { position: absolute; inset: 0 0 auto; z-index: 5; overflow: hidden; pointer-events: none; background: #101010; } .zoom-pic > img { width: 100%; height: 100%; object-fit: cover; } .zoom-pic > img.blur { position: absolute; inset: 0; } .zoom-pic > .dur { display: none; }
+.zoom-pic { position: absolute; inset: 0 0 auto; z-index: 5; overflow: hidden; pointer-events: none; background: #101010; } .zoom-pic > img { width: 100%; height: 100%; object-fit: cover; } .zoom-pic > .blur { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; transform: scale(1.25); } .zoom-pic > .dur { display: none; }
 
 /* ---------- sheets ---------- */
 

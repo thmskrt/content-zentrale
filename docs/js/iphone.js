@@ -21,7 +21,7 @@ function adopt(patches) {
 }
 zentrale.on('adopt', adopt);
 zentrale.on('phone', x => { S.pair = x; draw(); });
-zentrale.on('picture', id => { for (const i of document.querySelectorAll(`img[src*="${CSS.escape(id)}"]`)) { const s = i.src; i.removeAttribute('src'); i.style.visibility = ''; i.src = s; } });
+zentrale.on('picture', id => { for (const i of document.querySelectorAll(`img[src*="${CSS.escape(id)}"]`)) { const s = i.src, l = i.srcset; i.removeAttribute('srcset'); i.removeAttribute('src'); i.style.visibility = ''; if (l) i.srcset = l; i.src = s; } });
 
 const syncedAt = at => `${dayDiff(at) === 0 ? 'heute' : when(at).toLowerCase()} um ${fTime(at)}`;
 const HUB = 'https://github.com/', WEB = 'https://thmskrt.github.io/content-zentrale/';

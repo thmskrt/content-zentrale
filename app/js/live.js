@@ -8,6 +8,8 @@ const daysOf = c => (c.p === 'yt' ? live.days : live.net[c.p]) || [];
 const plainId = (k, vid) => k + [...vid].map(x => x.charCodeAt(0).toString(36)).join('');
 const plain = t => (t || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+// The Mac also tells when it starts and stops fetching. Only an answer with something new in it is worked through.
+const taken = {}, fresh = (k, x) => { const t = x ? JSON.stringify(x) : null; if (taken[k] === t) return false; taken[k] = t; return !!x; };
 function takeYt(y) {
   S.yt = y;
   if (S.own.state === 'ok') {
@@ -15,18 +17,19 @@ function takeYt(y) {
     // On the iPhone the entries arrive joined, only the days are missing
     const days = m => m.days.map(r => ({ ...r, d: midnight(r.d + 'T00:00') }));
     if (S.phone) { live.days = y.mine ? days(y.mine) : []; for (const p of NETS) live.net[p] = y.net[p]?.mine ? days(y.net[p].mine) : []; }
-    else { if (y.mine) joinOwn(y.mine, keep); for (const p of NETS) if (y.net[p]?.mine) joinNet(p, y.net[p].mine, keep); }
-    for (const c of S.own.channels) if (!c.own && y.watched[c.id]) joinWatched(c, y.watched[c.id], keep);
+    else { if (fresh('yt', y.mine)) joinOwn(y.mine, keep); for (const p of NETS) if (fresh(p, y.net[p]?.mine)) joinNet(p, y.net[p].mine, keep); }
+    for (const c of S.own.channels) if (!c.own && fresh(c.id, y.watched[c.id])) joinWatched(c, y.watched[c.id], keep);
     if (out.length && !S.phone) own.many(out);
     seriesCache.clear();
   }
   draw();
 }
 
+const byVid = c => { const m = new Map(); for (const i of S.own.items) for (const p of i.posts) if (p.ch === c.id && p.vid && !m.has(p.vid)) m.set(p.vid, i); return m; };
 // The entry a published video belongs to: known already, same title, planned here for that day,
 // or a clip of the same length that came out elsewhere around the same time. Only a clear match counts.
-function entryFor(c, v, kind) {
-  const known = S.own.items.find(i => i.posts.some(p => p.ch === c.id && p.vid === v.vid)); if (known) return known;
+function entryFor(c, v, kind, by) {
+  const known = by.get(v.vid); if (known) return known;
   const free = S.own.items.filter(x => x.kind === kind && x.state !== 'idea' && !x.posts.some(p => p.ch === c.id && p.vid)), t = plain(v.title), T = new Date(v.at);
   const named = t && free.find(x => [x.title, ...(x.titles || [])].map(plain).some(o => o === t || (kind === 'clip' && Math.min(o.length, t.length) > 9 && (o.startsWith(t + ' ') || t.startsWith(o + ' ')))));
   if (named) return named;
@@ -42,8 +45,9 @@ function joinNet(p, m, keep) {
   if (!c) { const kin = S.own.channels.find(x => x.own && x.brand && !S.own.channels.some(y => y.own && y.brand === x.brand && y.p === p)); c = { id: 'k' + uid().slice(1), p, own: true, open: true, takt: 3, ...(kin && { brand: kin.brand }), n: S.own.channels.length + 1 }; S.own.channels.push(c); }
   Object.assign(c, { net: m.channel.id, name: m.channel.name, handle: m.channel.handle || c.handle, fans: m.channel.fans, ...(m.channel.face?.id && { cover: m.channel.face.id }) }); keep('channels', c, was);
   live.net[p] = m.days.map(r => ({ ...r, d: midnight(r.d + 'T00:00') }));
+  const by = byVid(c);
   for (const v of m.videos) {
-    const when0 = iso(new Date(v.at)), title = v.title || `Clip vom ${fDate(v.at)}`; let i = entryFor(c, v, 'clip'); const was = i && JSON.stringify(i);
+    const when0 = iso(new Date(v.at)), title = v.title || `Clip vom ${fDate(v.at)}`; let i = entryFor(c, v, 'clip', by); const was = i && JSON.stringify(i);
     if (!i) { i = { id: plainId(p, v.vid), kind: 'clip', title, titles: [title], cover: null, state: 'online', posts: [], tasks: tasksFor('clip', true), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: when0, home: c.id }; S.own.items.push(i); }
     let q = i.posts.find(x => x.ch === c.id); if (!q) i.posts.push(q = { ch: c.id });
     fill(q, v, [['views', v.views], ['likes', v.likes], ['stay', v.stay]]);
@@ -59,8 +63,9 @@ function joinOwn(m, keep) {
   Object.assign(c, { yt: m.channel.id, name: m.channel.name, handle: m.channel.handle || c.handle, fans: m.channel.fans, ...(m.channel.face?.id && { cover: m.channel.face.id }) }); keep('channels', c, was);
   live.days = m.days.map(r => ({ ...r, d: midnight(r.d + 'T00:00') }));
 
+  const by = byVid(c);
   for (const v of m.videos) {
-    const kind = v.clip ? 'clip' : 'long', when0 = iso(new Date(v.at)); let i = entryFor(c, v, kind);
+    const kind = v.clip ? 'clip' : 'long', when0 = iso(new Date(v.at)); let i = entryFor(c, v, kind, by);
     const was = i && JSON.stringify(i);
     if (!i) { i = { id: plainId('y', v.vid), kind, title: v.title, titles: [v.title], cover: null, state: 'online', posts: [], tasks: tasksFor(kind, true), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: when0, home: c.id }; S.own.items.push(i); }
     let p = i.posts.find(x => x.ch === c.id); if (!p) i.posts.push(p = { ch: c.id });

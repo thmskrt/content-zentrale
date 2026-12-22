@@ -14,7 +14,7 @@ class Phone {
   repo(l = this.vault.get()) { if (this.link?.token !== l.token || this.link?.repo !== l.repo) this.link = new A.Repo({ fetch: this.fetch, repo: l.repo, token: l.token }); return this.link; }
   sync() {
     const m = this.mem;
-    return new A.Sync({ repo: this.repo(), key: this.vault.get().key, read: () => this.data.all, apply: this.adopt, mem: { get: () => m.get().entries || {}, set: x => m.set({ ...m.get(), entries: x }) } });
+    return new A.Sync({ memo: this.memo ||= {}, repo: this.repo(), key: this.vault.get().key, read: () => this.data.all, apply: this.adopt, mem: { get: () => m.get().entries || {}, set: x => m.set({ ...m.get(), entries: x }) } });
   }
 
   async connect(token) {
@@ -51,10 +51,10 @@ class Phone {
   count() { const m = this.mem.get(); this.mem.set({ ...m, writes: (m.writes || 0) + 1 }); }
 
   async pushNumbers() {
-    const n = this.numbers(), m = this.mem.get(); if (!n || A.same(n, m.numbers)) return;
+    const n = this.numbers(), m = this.mem.get(); if (!n || (n === this.pushed && m.numbersSha) || A.same(n, m.numbers)) return;
     const name = 'zahlen.bin', bytes = await A.seal(this.vault.get().key, name, n); let sha = await this.repo().put(name, bytes, m.numbersSha);
     if (!sha) { const now = await this.repo().get(name); sha = await this.repo().put(name, bytes, now?.sha); }
-    if (sha && this.on) { this.mem.set({ ...this.mem.get(), numbers: A.copy(n), numbersSha: sha }); this.count(); }
+    if (sha && this.on) { this.pushed = n; this.mem.set({ ...this.mem.get(), numbers: A.copy(n), numbersSha: sha }); this.count(); }
   }
 
   // Smaller copies of our pictures for the phone, and the phone's own pictures for us

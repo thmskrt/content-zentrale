@@ -132,7 +132,8 @@ class Repo {
 const FILE = 'stand.bin', TRIES = 6;
 class Sync {
   // mem: get() and set() for what is remembered between two runs. read(): this device's entries now. apply(patches): changes them at once.
-  constructor({ repo, key, mem, read, apply }) { Object.assign(this, { repo, key, mem, read, apply, now: null, again: false }); }
+  // memo: only for a read() that answers a new object after every change. Holds both sides as they were when last found equal.
+  constructor({ repo, key, mem, read, apply, memo }) { Object.assign(this, { repo, key, mem, read, apply, memo, now: null, again: false }); }
   run() { if (this.now) { this.again = true; return this.now; } return this.now = this.loop().finally(() => { this.now = null; }); }
   async loop() { let r; do { this.again = false; r = await this.once(); } while (this.again); return r; }
   // force: what lies there cannot be read with this key and is replaced
@@ -147,10 +148,11 @@ class Sync {
         if (theirs && theirs !== base) { if (era && theirs.era !== era) base = null; era = theirs.era; } // started anew by the other device: again nothing counts as deleted
         if (m.sent && theirs && theirs.era === m.era && sameAll(m.sent, theirs)) base = m.sent; // our own last write, whose answer got lost
       }
+      if (this.memo && theirs && theirs === base && this.memo.base === base && this.memo.mine === this.read() && !m.sent) return { patches: 0 };
       const mine = this.read(), { all, patches } = joinAll(base, mine, theirs); // from here to apply nothing may wait
       if (patches.length) this.apply(patches);
       const old = sha !== m.sha && m.sha ? [...(m.old || []), m.sha].slice(-30) : m.old || [];
-      if (theirs && sameAll(all, theirs)) { if (sha !== m.sha || etag !== m.etag || m.sent) this.mem.set({ base: copy(theirs), era, sha, etag, old }); return { patches: patches.length }; }
+      if (theirs && sameAll(all, theirs)) { if (sha !== m.sha || etag !== m.etag || m.sent) this.mem.set({ base: copy(theirs), era, sha, etag, old }); if (this.memo) { this.memo.base = this.mem.get().base; this.memo.mine = patches.length ? null : mine; } return { patches: patches.length }; }
       era ||= newKey().slice(0, 12); const next = { ...copy(all), era }; this.mem.set({ era, base: theirs && copy(theirs), sha, etag, old, sent: next });
       const done = await this.repo.put(FILE, await seal(this.key, FILE, next), sha);
       if (done) { this.mem.set({ base: next, era, sha: done, etag: null, old: sha ? [...old, sha].slice(-30) : old }); return { patches: patches.length, wrote: true }; }

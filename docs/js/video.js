@@ -5,7 +5,7 @@ function Video() {
   if (!i) { queueMicrotask(() => { delete h.id; h.v = 'start'; draw(); }); return null; }
   const online = i.state === 'online', steps = stepsOf(i);
   const step = steps.some(s => s.id === h.step) ? h.step : (stepNow(i) || steps.at(-1)).id; h.step = step;
-  const others = D().items.filter(x => x !== i && x.state === (online ? 'online' : 'work') && (S.tab === 'alle' || scoped().includes(x)) && (!online || x.kind === i.kind)).sort(online ? byNew : byDate).slice(0, 8);
+  const near = scoped().filter(x => x !== i && x.state === (online ? 'online' : 'work') && (!online || x.kind === i.kind)), others = (online ? byNew : byDate)(near).slice(0, 8);
   const drop = () => { closeVideo(); removeItem(i); };
   return html`<div class="page video">
     <div class="stage-wrap" onDragOver=${e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }} onDrop=${e => { if (e.dataTransfer.files[0]) { e.preventDefault(); takePicture(i, e.dataTransfer.files[0]); } }}>
@@ -164,7 +164,7 @@ function Watch({ i }) {
   const move = e => { const b = ref.current.getBoundingClientRect(); setK(Math.min(curve.length - 1, Math.max(0, Math.round((e.clientX - b.left) / w * (curve.length - 1))))); };
   const first = [...postsIn(i)].sort((a, b) => a.at < b.at ? -1 : 1)[0];
   return html`<section class=${`stage work online${clip ? ' clip' : ''}${i.cover ? '' : ' bare'}`} data-id=${i.id}>
-    ${i.cover && html`<div class="stage-pic">${clip && html`<img class="blur" src=${coverUrl(i.cover)} alt="" />`}<${Pic} i=${i} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
+    ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(i.cover, false, 480)} />`}<${Pic} i=${i} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
     <div class="stage-in"><p class="stage-when">${first ? `Seit ${fDate(first.at)} online` : 'Online'}</p><h1>${i.title}</h1></div>
     <div class="ret" ref=${ref}>${curve && w > 0 && html`<svg width=${w} height=${H} role="img" tabindex="0" aria-label="Anteil der Zuschauer, die noch dabei sind" onPointerMove=${move} onPointerDown=${move} onPointerLeave=${() => setK(null)} onBlur=${() => setK(null)} onKeyDown=${e => { const d = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (d) { e.preventDefault(); setK(n => Math.min(curve.length - 1, Math.max(0, (n ?? 0) + d))); } }}>
         <path class="ret-a" d=${curveOf(pts) + `L${w} ${H}L0 ${H}Z`} /><path class="ret-l" d=${curveOf(pts)} />${k != null && html`<line x1=${X(k)} x2=${X(k)} y1="0" y2=${H} /><circle cx=${X(k)} cy=${Y(curve[k])} r="6" />`}</svg>
@@ -179,7 +179,7 @@ function Figure({ id, name, v, fmt, sub, onSet, auto }) {
 }
 // Other caption, same clip: two entries become one, so that its numbers stand side by side
 function SameClip({ i }) {
-  const T = new Date(nextPost(i, 'alle')?.at), has = new Set(i.posts.map(p => p.ch)), list = D().items.filter(x => x !== i && x.kind === 'clip' && x.state === 'online' && !x.posts.some(p => has.has(p.ch)) && Math.abs(new Date(nextPost(x, 'alle')?.at) - T) < 30 * DAY).sort(byNew);
+  const T = new Date(nextPost(i, 'alle')?.at), has = new Set(i.posts.map(p => p.ch)), list = byNew(D().items.filter(x => x !== i && x.kind === 'clip' && x.state === 'online' && !x.posts.some(p => has.has(p.ch)) && Math.abs(new Date(nextPost(x, 'alle')?.at) - T) < 30 * DAY));
   if (!list.length) return null;
   const join = x => {
     const was = structuredClone(i), items = D().items, k = items.indexOf(x);

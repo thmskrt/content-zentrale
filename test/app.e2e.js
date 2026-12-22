@@ -1,4 +1,4 @@
-// Drives the real app with stand-ins for the services. Run: xvfb-run node test/app.e2e.js <electron binary> <folder for pictures> <youtube|clips|update>
+// Drives the real app with stand-ins for the services. Run: xvfb-run node test/app.e2e.js <electron binary> <folder for pictures> <youtube|clips|update|viel>
 // The parts do not depend on each other and can run at the same time.
 const { _electron } = require('playwright'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), fake = require('./fake.js');
 const [bin, shots, part] = process.argv.slice(2);
@@ -6,6 +6,10 @@ const [bin, shots, part] = process.argv.slice(2);
   const f = fake(), api = await f.listen(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zentrale-')), errs = [];
   const ok = (n, v) => console.log((v ? 'ok   ' : 'FAIL ') + n);
   const start = async () => { const app = await _electron.launch({ executablePath: bin, args: ['--no-sandbox', path.join(__dirname, '..')], env: { ...process.env, ZENTRALE_TEST: JSON.stringify({ dir, api }) } }); const p = await app.firstWindow(); p.setDefaultTimeout(5000); p.on('pageerror', e => errs.push(e.message + (e.stack || '').split('\n')[1])); p.on('console', m => m.type() === 'error' && errs.push('console ' + m.text())); await p.waitForTimeout(900); return [app, p]; };
+  if (part === 'viel') { // a full year of videos
+    const day = k => new Date(Date.now() - k * 864e5).toLocaleString('sv-SE').replace(' ', 'T').slice(0, 16), id = '00000000-0000-4000-8000-000000000000.jpg'; fs.mkdirSync(path.join(dir, 'Bilder')); fs.copyFileSync(path.join(__dirname, '../app/img/boulder.jpg'), path.join(dir, 'Bilder', id));
+    fs.writeFileSync(path.join(dir, 'zentrale.json'), JSON.stringify({ channels: ['yt', 'tt'].map((p, n) => ({ id: 'k' + p, p, name: 'Eigener', own: true, open: true, takt: 3, n })), radar: [], log: [], items: Array.from({ length: 300 }, (_, k) => ({ id: 'v' + k, kind: k % 2 ? 'clip' : 'long', title: 'Nummer ' + k, titles: [], cover: 'asset:' + id, state: 'online', posts: [{ ch: k % 2 ? 'ktt' : 'kyt', at: day(k + 1), views: 1000 + k }], tasks: {}, moments: [], made: day(k + 1) })) }));
+  }
   let [app, p] = await start(); const T = s => p.locator(s), w = ms => p.waitForTimeout(ms), shot = n => p.screenshot({ path: `${shots}/${n}.png` }), menu = label => app.evaluate(({ Menu }, l) => { const find = m => { for (const i of m.items) { if (i.label === l) return i; const s = i.submenu && find(i.submenu); if (s) return s; } }; find(Menu.getApplicationMenu()).click(); }, label);
   const read = () => JSON.parse(fs.readFileSync(path.join(dir, 'zentrale.json'), 'utf8'));
   if (part === 'update') {
@@ -19,6 +23,13 @@ const [bin, shots, part] = process.argv.slice(2);
     await look(); ok('then the app falls back by itself', await p.evaluate(() => S.own.state === 'ok' && S.own.items.length === 1) && (await version()).endsWith('alt')); ok('and leaves the broken one alone', await p.locator('.newer').count() === 0);
     publish('9.2.0', () => fs.writeFileSync(js, clean + '\nwindow.PROBE = "heil";')); await look(); await look(); ok('the repaired version comes through', (await version()).endsWith('heil'));
     publish('9.3.0', () => fs.writeFileSync(path.join(work, 'main/main.js'), 'throw new Error("kaputt")')); await look(); await app.close(); const x = await _electron.launch({ executablePath: bin, args: ['--no-sandbox', src], env: { ...process.env, ZENTRALE_TEST: JSON.stringify({ dir, api }) } }).catch(() => null); await new Promise(r => setTimeout(r, 1500)); await x?.close().catch(() => {}); [app, p] = await start(); ok('a version that cannot start is dropped', (await p.evaluate(() => S.own.state)) === 'ok');
+  } else if (part === 'viel') {
+    const cards = () => p.locator('.grid .card').count(), end = () => p.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; }); await w(600);
+    ok('a long list starts short', await cards() < 60 && await p.evaluate(() => scoped().length === 300)); await p.locator('.grid .card').first().scrollIntoViewIfNeeded(); await w(900); ok('cards take a small copy of the picture', await p.evaluate(() => { const i = document.querySelector('.grid .card img'); return i.naturalWidth > 0 && i.currentSrc.endsWith('?w=480'); }) && fs.readdirSync(path.join(dir, 'Bilder', 'klein')).length > 0);
+    for (let k = 0; k < 14 && await cards() < 150; k++) { await end(); await w(120); } ok('and grows to its last video', await cards() === 150 && await p.locator('.end').count() <= 1 && await p.locator('.grid [data-card=v298]').count() === 1);
+    await end(); await w(200); const y = await p.evaluate(() => document.getElementById('main').scrollTop); await p.locator('.grid [data-card=v290] .card-hit').click(); await w(900); ok('a video from far down opens', await p.evaluate(() => here().id === 'v290')); await p.keyboard.press('Escape'); await w(900); ok('and leads back to the same place', Math.abs(await p.evaluate(() => document.getElementById('main').scrollTop) - y) < 4);
+    await p.evaluate(() => { for (const id of ['kyt', 'ktt', 'alle', 'ktt']) go({}, id); }); await w(60); await p.locator('.guide .g').nth(2).click(); await w(20); await p.locator('.guide .g').nth(0).click(); await w(900); ok('quick changes: the last one counts, nothing stays behind', await p.evaluate(() => S.tab === 'ktt' && here().v === 'start' && document.querySelectorAll('.page').length === 1 && !document.querySelector('.page-old')));
+    await p.evaluate(() => { for (let k = 0; k < 200; k++) { const i = S.own.items[k]; i.note = 'schnell ' + k; save(i); } }); await app.close(); ok('two hundred changes just before closing are all kept', read().items.filter(i => i.note?.startsWith('schnell')).length === 200); [app, p] = await start();
   } else if (part !== 'clips') {
   ok('opens in the own area, empty', (await T('.first-q').innerText()).includes('erstes Video')); ok('nothing written on start', !fs.existsSync(path.join(dir, 'zentrale.json'))); await shot('1-start');
   await T('#first-in').fill('Why you never hear your own villain story'); await p.keyboard.press('Enter'); await w(500);

@@ -19,15 +19,17 @@ const TabRow = (() => {
   }
   // There is always room for the widest tab to be the current one, so the others keep their size when it changes
   const need = (l, level) => { const quiet = l.map(el => want(el, level, false).w); return quiet.reduce((s, w) => s + w + GAP, 0) + Math.max(...l.map((el, k) => want(el, level, true).w - quiet[k])); };
+  // Drawing happens with every key, measuring only when a tab really looks different
+  const looks = l => l.map(el => el.dataset.id + el.className + el.textContent).join('|'); let known = '';
   function fit(jump) {
-    if (!box) return; const l = all(), room = box.clientWidth, spare = box.querySelectorAll('.tab-gap').length * (LINE + GAP); const now = room + ' ' + l.length; if (tight.at !== now) tight = { at: now, level: 0 }; let level = tight.level; // what had to go comes back only with more room or fewer tabs, not with every click
+    if (!box) return; const l = all(); if (!jump && known === looks(l)) return; const room = box.clientWidth, spare = box.querySelectorAll('.tab-gap').length * (LINE + GAP); const now = room + ' ' + l.length; if (tight.at !== now) tight = { at: now, level: 0 }; let level = tight.level; // what had to go comes back only with more room or fewer tabs, not with every click
     while (level < 3 && need(l, level) + spare > room) level++; tight.level = level; const plan = l.map(el => want(el, level));
     let x = 0; for (const el of box.children) {
       if (el.classList.contains('tab-gap')) { x += LINE + GAP; continue; } const k = l.indexOf(el); if (k < 0) continue;
       const p = plan[k], m = me(el), first = !el.met; el.met = true; m.l = x; m.goal = p.w; x += p.w + GAP; el.classList.toggle('bare', p.bare); el.classList.toggle('short', p.short); el.style.setProperty('--text', p.text.toFixed(1) + 'px');
       if (jump || !born) m.w.set(p.w); else { if (first) m.w.set(0); if (m.w.goal !== p.w) m.w.to(p.w); }
     }
-    box.classList.toggle('over', x - GAP > room + 1); const on = current(), was = place(jump || !born); born = true;
+    known = looks(l); box.classList.toggle('over', x - GAP > room + 1); const on = current(), was = place(jump || !born); born = true;
     if (on && was && box.classList.contains('over')) { const m = me(on); box.scrollTo({ left: m.l - (room - m.goal) / 2, behavior: Motion.still.matches ? 'auto' : 'smooth' }); }
   }
   function place(jump) {
@@ -85,16 +87,28 @@ const TabRow = (() => {
   };
 })();
 
-// The page moves in the direction of the tab, the old one gives way
+// The page moves in the direction of the tab, the old one gives way. Both movements are handed over to the browser whole:
+// they run beside the page's own work, nothing is drawn anew for them. Of the old page only what was in view is kept.
+const GLIDE = (() => { const w = 2 * Math.PI / .46, z = .84, d = w * Math.sqrt(1 - z * z), l = []; for (let k = 0; k <= 24; k++) { const t = k / 24 * .62; l.push(k === 24 ? 1 : +(1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t))).toFixed(4)); } return `linear(${l.join()})`; })();
 function turnPage() {
   const main = document.getElementById('main'), page = main?.firstElementChild; if (!page || Motion.still.matches || document.hidden) return null;
-  const at = main.getBoundingClientRect(), old = document.createElement('div'), copy = page.cloneNode(true); old.className = 'page-old'; old.inert = true; old.style.cssText = `left:${at.x}px;top:${at.y}px;width:${main.clientWidth}px;height:${at.height}px`;
-  const from = page.querySelectorAll('canvas'); copy.querySelectorAll('canvas').forEach((c, k) => { const f = from[k]; if (f.width) c.getContext('2d').drawImage(f, 0, 0); });
-  const pad = getComputedStyle(main); copy.style.cssText += `;transform:translateY(${-main.scrollTop}px)`; old.style.padding = pad.padding; for (const x of [copy, ...copy.querySelectorAll('*')]) { x.removeAttribute?.('id'); if (x.style) x.style.viewTransitionName = 'none'; } old.append(copy); document.querySelector('.page-old')?.remove();
-  return dir => {
-    document.body.append(old); const now = main.firstElementChild; if (!now) { old.remove(); return; }
-    const s = Motion.spring(0, { response: .46, damping: .84, rest: .001, on: t => { const q = Math.min(1, Math.max(0, t)); old.style.opacity = Math.max(0, 1 - q * 4).toFixed(3); old.style.transform = `translate3d(${(-dir * 46 * t).toFixed(2)}px,0,0)`; now.style.opacity = t === 1 ? '' : Math.min(1, Math.max(0, q - .1) * 2.2).toFixed(3); now.style.transform = t === 1 ? '' : `translate3d(${(dir * 64 * (1 - t)).toFixed(2)}px,0,0)`; } });
-    s.set(0); s.to(1, { done: () => old.remove() });
+  document.querySelector('.page-old')?.remove();
+  const at = main.getBoundingClientRect(), seen = e => { const r = e.getBoundingClientRect(); return r.bottom > at.top && r.top < at.bottom && r.right > at.left && r.left < at.right; };
+  // What lay outside keeps its place and nothing else
+  const take = (e, deep) => {
+    if (e.localName === 'img') { const c = e.cloneNode(false); if (e.currentSrc) { c.removeAttribute('srcset'); c.src = e.currentSrc; } return c; }
+    if (e.localName === 'canvas') { const c = e.cloneNode(false); if (e.width) c.getContext('2d').drawImage(e, 0, 0); return c; }
+    const c = e.cloneNode(false); for (const x of e.childNodes) { if (x.nodeType !== 1) { c.append(x.cloneNode()); continue; } if (!deep || seen(x)) { c.append(take(x, Math.max(0, deep - 1))); continue; } const s = x.cloneNode(false); s.style.cssText += `;width:${x.offsetWidth}px;height:${x.offsetHeight}px;visibility:hidden`; c.append(s); } return c;
+  };
+  const old = document.createElement('div'), copy = take(page, 4); old.className = 'page-old'; old.inert = true;
+  old.style.cssText = `left:${at.x}px;top:${at.y}px;width:${main.clientWidth}px;height:${at.height}px;padding:${getComputedStyle(main).padding}`; copy.style.marginTop = -main.scrollTop + 'px';
+  for (const x of copy.querySelectorAll('[id], [style*=view-transition], img')) { x.removeAttribute('id'); x.style.viewTransitionName = 'none'; if (x.localName === 'img') { x.removeAttribute('srcset'); x.loading = 'eager'; x.decoding = 'sync'; } }
+  old.append(copy);
+  // Tabs lie side by side and sections below each other, so that is how their pages come in
+  return (dir, down) => {
+    const now = main.firstElementChild, by = n => down ? `translate3d(0,${n * .55}px,0)` : `translate3d(${n}px,0,0)`; if (!now) return; document.body.append(old); const off = () => old.remove();
+    old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: by(-dir * 18) }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished.then(off, off);
+    now.animate([{ transform: by(dir * 64) }, { transform: 'none' }], { duration: 620, easing: GLIDE }); now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: 20, easing: 'ease-out', fill: 'backwards' });
   };
 }
 

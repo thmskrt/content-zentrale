@@ -10,17 +10,29 @@ async function setup(opt) {
   return { f, g, tube: new YouTube(g), box: () => box };
 }
 
-test('entries survive a restart and keep their order', () => {
-  const d = tmp(), a = new Data(d); a.save('items', 'x', { title: '1' }); a.save('items', 'y', { title: '2' }); a.save('items', 'x', { title: '3' });
-  assert.deepEqual(new Data(d).all.items.map(i => i.title), ['3', '2']); a.save('items', 'x', null); assert.equal(new Data(d).all.items.length, 1);
+test('entries survive a restart and keep their order', async () => {
+  const d = tmp(), a = new Data(d); await a.save('items', 'x', { title: '1' }); await a.save('items', 'y', { title: '2' }); await a.save('items', 'x', { title: '3' });
+  assert.deepEqual(new Data(d).all.items.map(i => i.title), ['3', '2']); await a.save('items', 'x', null); assert.equal(new Data(d).all.items.length, 1);
 });
-test('a damaged file falls back to the newest readable backup and is kept', () => {
-  const d = tmp(), a = new Data(d); a.save('items', 'x', { title: 'da' }); a.backup();
+test('many quick changes go out together and none is lost', async () => {
+  const d = tmp(), a = new Data(d); let n = 0; const put = a.pen.put; a.pen.put = function () { n++; return put.call(this); };
+  const all = Array.from({ length: 60 }, (_, k) => a.save('items', 'i' + k, { title: String(k) })); assert.equal(a.all.items.length, 60); await Promise.all(all);
+  assert.equal(new Data(d).all.items.length, 60); assert.ok(n < 4, n + ' writes'); assert.deepEqual(fs.readdirSync(d).filter(f => /neu|ende/.test(f)), []);
+});
+test('what is on its way when the app closes still reaches the disk', async () => {
+  const d = tmp(), a = new Data(d); const one = a.save('items', 'x', { title: '1' }), two = a.save('items', 'x', { title: '2' }); await new Promise(ok => setImmediate(ok)); a.pen.end(); assert.equal(new Data(d).all.items[0].title, '2');
+  await Promise.allSettled([one, two]); assert.equal(new Data(d).all.items[0].title, '2'); a.pen.end(); assert.deepEqual(fs.readdirSync(d).filter(f => /ende/.test(f)), []);
+});
+test('a disk that refuses is told, the next change tries again', async () => {
+  const d = tmp(), a = new Data(d), file = a.pen.file; a.pen.file = path.join(d, 'fehlt', 'x.json'); await assert.rejects(a.save('items', 'x', { title: '1' })); a.pen.file = file; await a.save('items', 'y', { title: '2' }); assert.equal(new Data(d).all.items.length, 2);
+});
+test('a damaged file falls back to the newest readable backup and is kept', async () => {
+  const d = tmp(), a = new Data(d); await a.save('items', 'x', { title: 'da' }); a.backup();
   fs.writeFileSync(path.join(d, 'Sicherungen', '2999-01-01.json'), '{'); fs.writeFileSync(path.join(d, 'zentrale.json'), '{"items":');
   const b = new Data(d); assert.equal(b.all.items[0].title, 'da'); assert.ok(b.restored); assert.ok(fs.readdirSync(d).some(f => f.startsWith('beschädigt-')));
 });
-test('a lost file comes back from the backup, fourteen are kept', () => {
-  const d = tmp(), a = new Data(d); a.save('items', 'x', { title: 'da' });
+test('a lost file comes back from the backup, fourteen are kept', async () => {
+  const d = tmp(), a = new Data(d); await a.save('items', 'x', { title: 'da' });
   for (let k = 1; k < 20; k++) fs.copyFileSync(a.file, path.join(d, 'Sicherungen', `2020-01-${String(k).padStart(2, '0')}.json`));
   a.backup(); assert.equal(a.saved().length, 14); fs.unlinkSync(a.file); assert.equal(new Data(d).all.items[0].title, 'da');
 });
