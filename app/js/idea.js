@@ -51,7 +51,7 @@ function Words({ i, k, label, placeholder }) {
 const EARNS = { yes: 'Ja', limited: 'Eingeschränkt', no: 'Nein' }, HOW = 'Eine Einschätzung der Engine, keine Vorhersage. Neugier zählt 45 Prozent, Klarheit 30, Zielgruppe 25.';
 const takeTitle = (i, x) => engine('idea', 'take', i.id, x.id).then(undo(i, 'Titel übernommen'), say);
 const TitleRate = ({ i, x }) => html`<${Rate} key=${x.id} i=${i} step="idee" id=${x.id} what=${`Titel „${x.title}“`} />`;
-const tooLong = x => x.title.length > 60 && html`<p class="idea-long">${x.title.length} Zeichen, auf dem iPhone wird er abgeschnitten.</p>`;
+const tooLong = x => x.title.length > 60 && html`<p class="idea-long">${x.title.length} Zeichen, auf dem Handy wird das Ende oft abgeschnitten.</p>`;
 
 // Why this one, and the values the score is made of
 const Merits = ({ x }) => html`<p class="idea-say">${x.say}</p>${tooLong(x)}
