@@ -74,9 +74,9 @@ function GoOn({ list: [i, ...rest] }) {
 
 // The big picture on top of the work page, with the way into every step
 function Stage({ i, children, cls = '' }) {
-  const { at, chs } = placesOf(i), h = here(), clip = i.kind === 'clip';
+  const { at, chs } = placesOf(i), h = here(), clip = i.kind === 'clip', pic = i.base && !S.phone ? { ...i, id: i.id + '/', cover: i.base, drawn: isDrawn(i) && i.base } : i; // the title stands large on it, so the one without the writing of the thumbnail (pack.js)
   return html`<section class=${`stage work${clip ? ' clip' : ''}${i.cover ? '' : ' bare'} ${cls}`} data-id=${i.id}>
-    ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(i.cover, false, 480)} />`}<${Pic} key=${i.cover} i=${i} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
+    ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(pic.cover, false, 480)} />`}<${Pic} key=${pic.cover} i=${pic} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
     ${children || html`<div class="stage-in">
       <div class="stage-when">${i.state === 'idea' && html`<span>Idee</span>`}${S.tab === 'alle' && html`<${Glyphs} posts=${chs.map(ch => ({ ch }))} />`}<${Termin} at=${at} ch=${chs[0]} kind=${i.kind} label="Wann es erscheint" onPick=${v => { setDate(i, chs, v); draw(); }} /></div>
       <h1>${i.title}</h1>

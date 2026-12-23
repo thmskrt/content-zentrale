@@ -9,7 +9,7 @@ const Thumb = (() => {
   const FONTS = { 'Playfair Display': [800, -.026, .006], 'Cormorant Garamond': [600, -.03, .026], 'Bodoni Moda': [700, -.026, .012], 'Instrument Serif': [400, -.024, .026], Anton: [400, -.004, 0], 'Archivo Black': [400, -.045, 0] };
   // What has to stay free, in percent of the picture. Wide: YouTube puts the length into the corner at the bottom right. Upright: search above, title below, buttons on the right
   const WIDE = { l: 5, r: 5, t: 8, b: 8, half: .56, over: [83, 84] }, TALL = { l: 7, r: 7, t: 11, b: 21, half: 1, over: [84, 44] };
-  const LOOSE = /^(a|an|the|of|to|in|on|at|my|your|his|her|no|not|if|as|by|or|and|for|der|die|das|den|dem|ein|eine|und|im|am|zu|von|mit|ist|kein|keine)$/i; // does not end a line
+  const LOOSE = /^(a|an|the|of|to|in|on|at|my|your|his|her|no|not|if|as|by|or|and|for|der|die|das|den|dem|ein|eine|und|im|am|um|zu|von|vor|mit|für|auf|aus|bei|ist|kein|keine)$/i; // does not end a line
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), small = Object.assign(document.createElement('canvas'), { width: 48, height: 27 }), eye = small.getContext('2d', { willReadFrequently: true });
   const caps = new Map(), face = (g, font, em) => { const [w, track] = FONTS[font] || FONTS['Archivo Black']; g.font = `${w} ${em}px "${FONTS[font] ? font : 'Archivo Black'}", sans-serif`; g.letterSpacing = `${(track * em).toFixed(2)}px`; g.fontKerning = 'normal'; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; };
   const capOf = (g, font) => { if (!caps.has(font)) { face(g, font, 400); caps.set(font, g.measureText('H').actualBoundingBoxAscent / 400); } return caps.get(font); };
@@ -47,12 +47,13 @@ const Thumb = (() => {
   /* ---------- light ---------- */
 
   const rgb = c => { const h = /^#([0-9a-f]{6})$/i.exec(c)?.[1] || 'ffffff'; return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); }, lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }, bright = ([r, g, b]) => .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b);
-  // How much the ground under the writing has to give way until everybody can read it, 0 to 1. Looks at the brightest parts (or the darkest, for dark writing) and at how restless it is
+  // How much the ground under the writing has to give way until everybody can read it, 0 to 1. Looks at the brightest parts (or the darkest, for dark writing) and at how restless it is.
+  // spots: single places that come close to the colour of the writing, a lamp for example. Darkening everything for them would be too much, there a shadow that hugs the letters helps
   function need(c, b, ink) {
     const W = small.width, H = small.height, pad = b.h * .08; eye.drawImage(c, Math.max(0, b.x - pad), Math.max(0, b.y - pad), b.w + 2 * pad, b.h + 2 * pad, 0, 0, W, H); const d = eye.getImageData(0, 0, W, H).data, l = [];
-    for (let k = 0; k < d.length; k += 4) l.push(bright([d[k], d[k + 1], d[k + 2]])); l.sort((a, b) => a - b); const light = bright(ink) > .35, busy = clamp((l[Math.floor(l.length * .9)] - l[Math.floor(l.length * .1)]) * .5, 0, .2);
-    if (light) { const at = l[Math.floor(l.length * .95)], goal = (bright(ink) + .05) / 7 - .05; return at <= goal ? busy / 2 : clamp(1 - (Math.max(goal, .004) / at) ** (1 / 2.2) + busy, 0, .9); }
-    const at = l[Math.floor(l.length * .08)], goal = (bright(ink) + .05) * 7 - .05; return at >= goal ? busy / 2 : clamp((Math.min(goal, .9) ** (1 / 2.2) - at ** (1 / 2.2)) / (1 - at ** (1 / 2.2)) + busy, 0, .9);
+    for (let k = 0; k < d.length; k += 4) l.push(bright([d[k], d[k + 1], d[k + 2]])); l.sort((a, b) => a - b); const light = bright(ink) > .35, spots = light ? clamp(l[Math.floor(l.length * .99)] * 1.6, 0, 1) : 0, busy = clamp((l[Math.floor(l.length * .9)] - l[Math.floor(l.length * .1)]) * .5, 0, .2);
+    if (light) { const at = l[Math.floor(l.length * .95)], goal = (bright(ink) + .05) / 7 - .05; return { spots, dark: at <= goal ? busy / 2 : clamp(1 - (Math.max(goal, .004) / at) ** (1 / 2.2) + busy, 0, .9) }; }
+    const at = l[Math.floor(l.length * .08)], goal = (bright(ink) + .05) * 7 - .05; return { spots, dark: at >= goal ? busy / 2 : clamp((Math.min(goal, .9) ** (1 / 2.2) - at ** (1 / 2.2)) / (1 - at ** (1 / 2.2)) + busy, 0, .9) };
   }
   // The dark behind the writing is no box: it runs out softly, and into the edge of the picture where the writing stands near it
   function shade(g, W, H, b, ink, a) {
@@ -67,31 +68,36 @@ const Thumb = (() => {
   function draw(g, W, H, bmp, spec, bare) {
     const { crop: c = {}, light: l = {}, text: t, picture } = spec || {}; g.save(); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     if (bmp) {
-      const z = clamp(c.zoom || 100, 100, 300) / 100, k = Math.min(bmp.width / W, bmp.height / H) / z, w = W * k, h = H * k, px = c.flip ? 100 - (c.x ?? 50) : c.x ?? 50, x = clamp(px / 100 * bmp.width - w / 2, 0, bmp.width - w), y = clamp((c.y ?? 50) / 100 * bmp.height - h / 2, 0, bmp.height - h);
+      const { x, y, w, h } = cut(bmp, W, H, c);
       g.save(); g.imageSmoothingQuality = 'high'; if (c.flip) { g.translate(W, 0); g.scale(-1, 1); }
       const f = [picture?.grey && 'grayscale(1)', (l.bright ?? 100) !== 100 && `brightness(${l.bright / 100})`, (l.contrast ?? 100) !== 100 && `contrast(${l.contrast / 100})`].filter(Boolean).join(' '); if (f) g.filter = f; g.drawImage(bmp, x, y, w, h, 0, 0, W, H); g.restore();
     }
     if (l.vignette > 0) { const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .32, W / 2, H / 2, Math.hypot(W, H) * .54), a = clamp(l.vignette, 0, 100) / 100; v.addColorStop(0, 'rgb(0 0 0 / 0)'); v.addColorStop(.55, `rgb(0 0 0 / ${(a * .3).toFixed(3)})`); v.addColorStop(1, `rgb(0 0 0 / ${(a * .92).toFixed(3)})`); g.fillStyle = v; g.fillRect(0, 0, W, H); }
     const at = bare ? null : layout(g, W, H, t);
     if (at) {
-      const ink = rgb(t.color); shade(g, W, H, at.box, ink, Math.max(need(g.canvas, at.box, ink), clamp(l.shade || 0, 0, 100) / 100 * .92)); face(g, t.font, at.em); g.fillStyle = t.color;
-      if (bright(ink) > .35) { g.shadowColor = 'rgb(0 0 0 / .45)'; g.shadowBlur = at.cap * .22; g.shadowOffsetY = at.cap * .03; }
+      const ink = rgb(t.color), { dark, spots } = need(g.canvas, at.box, ink); shade(g, W, H, at.box, ink, Math.max(dark, clamp(l.shade || 0, 0, 100) / 100 * .92)); face(g, t.font, at.em); g.fillStyle = t.color;
+      if (bright(ink) > .35) { g.shadowColor = `rgb(0 0 0 / ${(.45 + spots * .35).toFixed(2)})`; g.shadowBlur = at.cap * .22; g.shadowOffsetY = at.cap * .03; if (spots > .5) for (const n of at.lines) g.fillText(n.s, n.x, n.y); }
       const fat = (FONTS[t.font]?.[2] || 0) * at.em * (at.size > 24 ? .6 : 1); if (fat) { g.strokeStyle = t.color; g.lineWidth = fat; g.lineJoin = 'round'; for (const n of at.lines) g.strokeText(n.s, n.x, n.y); g.shadowColor = 'transparent'; }
       for (const n of at.lines) g.fillText(n.s, n.x, n.y);
     }
     g.restore(); return at;
   }
 
-  /* ---------- the caret, for typing right on the picture ---------- */
+  /* ---------- moving it by hand ---------- */
 
-  // Where the caret stands before the letter k of the words: { x, y, h }. And back: which letter lies at a point
-  function caret(g, at, t, k) { const n = at.lines.findLast(l => l.from <= k) || at.lines[0]; g.save(); face(g, t.font, at.em); const x = n.x + g.measureText(t.words.slice(n.from, Math.max(n.from, k))).width; g.restore(); return { x, y: n.y - at.cap * 1.12, h: at.cap * 1.24, line: at.lines.indexOf(n) }; }
-  function letter(g, at, t, x, y) { const n = at.lines.reduce((a, l) => Math.abs(l.y - at.cap / 2 - y) < Math.abs(a.y - at.cap / 2 - y) ? l : a); let k = n.from, d = Infinity; g.save(); face(g, t.font, at.em); for (let q = n.from; q <= n.to; q++) { const e = Math.abs(n.x + g.measureText(t.words.slice(n.from, q)).width - x); if (e < d) { d = e; k = q; } } g.restore(); return k; }
-  // Which side the writing holds on to when its box stands there, and how far from it: so it stays put when the words change
-  function hold(W, H, b) { const cx = (b.x + b.w / 2) / W, cy = (b.y + b.h / 2) / H, r = v => Math.round(v * 1000) / 10, align = cx < .4 ? 'left' : cx > .6 ? 'right' : 'center', valign = cy < .38 ? 'top' : cy > .62 ? 'bottom' : 'middle'; return { align, valign, x: r(align === 'left' ? b.x / W : align === 'right' ? 1 - (b.x + b.w) / W : cx), y: r(valign === 'top' ? b.y / H : valign === 'bottom' ? 1 - (b.y + b.h) / H : cy) }; }
+  // Which side the writing holds on to when its box stands there, and how far from it: so it stays put when the words change. Close to the usual place it snaps to it (null)
+  function hold(W, H, b) {
+    const S = W >= H ? WIDE : TALL, cx = (b.x + b.w / 2) / W, cy = (b.y + b.h / 2) / H, r = (v, d) => Math.abs(v * 100 - d) < 1.2 ? null : Math.round(v * 1000) / 10, align = cx < .4 ? 'left' : cx > .6 ? 'right' : 'center', valign = cy < .38 ? 'top' : cy > .62 ? 'bottom' : 'middle';
+    return { align, valign, x: align === 'left' ? r(b.x / W, S.l) : align === 'right' ? r(1 - (b.x + b.w) / W, S.r) : r(cx, 50), y: valign === 'top' ? r(b.y / H, S.t) : valign === 'bottom' ? r(1 - (b.y + b.h) / H, S.b) : r(cy, 50) };
+  }
+  // Which part of the painting is seen, in its own pixels
+  function cut(bmp, W, H, c = {}) {
+    const z = clamp(c.zoom || 100, 100, 300) / 100, k = Math.min(bmp.width / W, bmp.height / H) / z, w = W * k, h = H * k, px = c.flip ? 100 - (c.x ?? 50) : c.x ?? 50;
+    return { x: clamp(px / 100 * bmp.width - w / 2, 0, bmp.width - w), y: clamp((c.y ?? 50) / 100 * bmp.height - h / 2, 0, bmp.height - h), w, h };
+  }
 
   const ready = () => Promise.all([...document.fonts].map(f => f.load().catch(() => {})));
-  return { FONTS: Object.keys(FONTS), draw, layout, caret, letter, hold, ready };
+  return { FONTS: Object.keys(FONTS), draw, layout, hold, cut, ready };
 })();
 // The finished file. YouTube takes up to two megabytes
 if (typeof Studio !== 'undefined') Studio.can.thumb = async ({ url, spec, w, h, bare }, kit) => {

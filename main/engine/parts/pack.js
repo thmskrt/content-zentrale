@@ -110,7 +110,7 @@ const repeats = (words, title) => { const w = tokens(words), t = tokens(title); 
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; }, STAMP = /^(?:\d+:)?\d?\d:\d\d(?=\s)/;
 
 module.exports = host => {
-  const { obj, list, str, int, one } = host.shape, { Secs, newId, fault } = host, soon = new Map(), turns = new Map(), rec = id => host.work.get(id), busy = (kind, id) => host.jobs.running(kind, id);
+  const { obj, list, str, int, one } = host.shape, { Secs, newId, fault } = host, soon = new Map(), turns = new Map(), begun = new Set(), rec = id => host.work.get(id), busy = (kind, id) => host.jobs.running(kind, id);
   const CHANGE = obj({ part: one(['words', 'font', 'size', 'place', 'color', 'zoom', 'focus', 'flip', 'bright', 'contrast', 'vignette', 'shade', 'repaint', 'rework', 'grey']), value: str('The new value of this part, as text') });
   const DIRECTION = obj({ idea: str('One short German sentence for the person: what can be seen and why somebody clicks'), name: str('Two to four German words that name this direction'), prompt: str('The picture for the image model, in English'), words: str('The words in the picture, empty for none'), font: one(FONTS), size: int('Height of the capitals in percent of the shorter side'), place: one(PLACES), color: str('Colour of the words, like #ffffff'), vignette: int('How dark the edges get, 0 to 100, usually 20 to 45') });
 
@@ -120,6 +120,8 @@ module.exports = host => {
   const has = (c, name) => !!name && (c.cover === name || !!c.was?.includes(name)), version = i => rec(i.id).covers.find(c => c.cover === i.cover) || rec(i.id).covers.find(c => has(c, i.cover)) || null;
   // Nobody has chosen a picture yet, so the engine may put one there
   const open = i => mine(i) && (!i.cover || i.drawn === i.cover) && !host.allowed(i, 'idee');
+  // The title a picture has to go with. As long as only a topic stands there, it is the one the engine recommends (parts/idea.js), so the picture fits already when it is taken
+  const topical = i => !!i.topic && i.title === i.topic && !i.ok?.idee && !(i.titles?.length > 1 && i.titles.includes(i.title)) && !i.tasks?.verpackung?.some(t => t.t === 'Titel gewählt' && t.done), aim = i => { const r = topical(i) && rec(i.id).titles?.[0]; return r && r.topic === i.topic && r.list?.[0]?.title || i.title; };
 
   /* ---------- versions ---------- */
 
@@ -135,7 +137,7 @@ module.exports = host => {
         try {
           const bytes = c.own ? (await render(i, c.base, plain(look(i)))).bytes : await host.readPicture(c.cover), file = await host.folder.write(i, 'Thumbnail', Secs.fileName(i, null, `THUMBNAIL ${c.nr}`, 'jpg'), bytes);
           host.work.change(id, w => { const x = w.covers.find(x => x.id === k); if (x && x.cover === c.cover) x.file = file; });
-        } catch (e) { if (!['stopped', 'later'].includes(e.kind)) console.error(e); }
+        } catch (e) { if (e.code === 'ENOENT') { later('files', id, host.calm * 4, () => files(id)); return; } if (!['stopped', 'later'].includes(e.kind)) console.error(e); } // the folder was just taking another name
       }
     }, p = (turns.get(id) || Promise.resolve()).then(run, run); turns.set(id, p); return p;
   }
@@ -152,8 +154,8 @@ module.exports = host => {
   // n directions as recipes. refused: a prompt the image model did not want to paint
   async function directions(i, n, ctx, refused) {
     const ask = refused ? `The image model refused to paint this: ${refused}\nFind one direction with the same tension that shows nobody hurt, undressed or in danger.` : n > 1 ? `Design ${n} thumbnails for this video that really are different directions: another subject, another moment, another composition each, and the words on other places. Not three variations of one idea, and none of the versions there are.` : 'Design one thumbnail for this video. Think of several directions, then give the strongest.';
-    const { value } = await host.think(i, { what: 'thumbnail', for: 'verpackung', system: CRAFT, messages: [{ role: 'user', content: [...await style(i), text([host.facts(i, { script: true }), house(i), before(i), ask].filter(Boolean).join('\n\n'))] }], schema: obj({ directions: list(DIRECTION, `Exactly ${n}`) }), ctx });
-    const l = look(i), out = value.directions.filter(d => prompt(d.prompt)).slice(0, n).map(d => { const s = plain(l), w = lines(d.words, 48); return { ...s, name: lines(d.name, 60), idea: lines(d.idea, 240), picture: { prompt: prompt(d.prompt), seed: seed(), grey: !!l.bw }, light: { ...s.light, vignette: num(d.vignette, 0, 80, 30) }, text: { ...s.text, words: tokens(w).size > 6 || repeats(w, i.title) ? '' : w, font: d.font, size: num(d.size, 12, 40, 20), ...spot(d.place), color: color(d.color, l.ink) } }; });
+    const { value } = await host.think(i, { what: 'thumbnail', for: 'verpackung', system: CRAFT, messages: [{ role: 'user', content: [...await style(i), text([host.facts({ ...i, title: aim(i) }, { script: true }), house(i), before(i), ask].filter(Boolean).join('\n\n'))] }], schema: obj({ directions: list(DIRECTION, `Exactly ${n}`) }), ctx });
+    const l = look(i), out = value.directions.filter(d => prompt(d.prompt)).slice(0, n).map(d => { const s = plain(l), w = lines(d.words, 48); return { ...s, name: lines(d.name, 60), idea: lines(d.idea, 240), picture: { prompt: prompt(d.prompt), seed: seed(), grey: !!l.bw }, light: { ...s.light, vignette: num(d.vignette, 0, 80, 30) }, text: { ...s.text, words: tokens(w).size > 6 || repeats(w, aim(i)) ? '' : w, font: d.font, size: num(d.size, 12, 40, 20), ...spot(d.place), color: color(d.color, l.ink) } }; });
     if (!out.length) throw fault('later', 'Claude hat kein Bild entworfen.'); return out;
   }
   // The picture without writing, a little larger than needed: it costs the same and leaves room for getting closer. Answers 'asset:…'
@@ -165,7 +167,7 @@ module.exports = host => {
   // Claude looks at what came out and corrects what is wrong. Only a help: when it fails, the picture is good enough as it is
   async function check(i, x, bytes, ctx) {
     try {
-      const { value } = await host.think(i, { what: 'thumbnail check', for: 'verpackung', effort: 'low', system: [CRAFT, CHANGES, CHECK], messages: [{ role: 'user', content: [text([host.facts(i), house(i), `The recipe:\n${said(x.spec)}`].join('\n\n')), image(host.fit(bytes, 768)), text('Is anything wrong with it?')] }], schema: obj({ changes: list(CHANGE) }), ctx });
+      const { value } = await host.think(i, { what: 'thumbnail check', for: 'verpackung', effort: 'low', system: [CRAFT, CHANGES, CHECK], messages: [{ role: 'user', content: [text([host.facts({ ...i, title: x.title || i.title }), house(i), `The recipe:\n${said(x.spec)}`].join('\n\n')), image(host.fit(bytes, 768)), text('Is anything wrong with it?')] }], schema: obj({ changes: list(CHANGE) }), ctx });
       return change(x.spec, value.changes, { not: ['words', 'font', 'rework', ...(x.not || [])] });
     } catch (e) { if (e.kind === 'stopped') throw e; return { spec: x.spec, paint: null, touched: [] }; }
   }
@@ -185,7 +187,8 @@ module.exports = host => {
     const { n = 1, auto } = job.input || {}, id = job.item, sketches = () => rec(id).making?.[job.id]; let i = host.item(id); if (!i) return null;
     const note = fn => host.work.change(id, w => { fn((w.making ||= {})[job.id] ||= [], w.making); });
     if (!sketches()) {
-      if (auto && !open(i)) return null; ctx.say(n > 1 ? 'Entwirft drei Richtungen' : 'Entwirft das Bild'); const title = i.title, l = await directions(i, n, ctx); ctx.check();
+      if (auto && !open(i)) return null; if (!host.images.on) throw fault('login', 'Cloudflare ist noch nicht verbunden, von dort kommen die Bilder.', { service: 'bilder' }); // before Claude is paid for a design nobody can paint
+      ctx.say(n > 1 ? 'Entwirft drei Richtungen' : 'Entwirft das Bild'); const title = aim(i), l = await directions(i, n, ctx); ctx.check();
       note((s, all) => { for (const k in all) if (!host.jobs.find(k)) delete all[k]; s.push(...l.map(spec => ({ id: newId(), spec, title }))); });
     }
     const all = sketches().map(x => structuredClone(x)), errs = []; let made = 0; const tell = () => ctx.say(n > 1 ? `Malt ${Math.min(made + 1, n)} von ${n}` : 'Malt das Bild', (made + .3 + n - all.length) / (n + .3)); tell();
@@ -194,7 +197,7 @@ module.exports = host => {
       for (;;) try {
         const d = await finish(i, x, ctx, keep); ctx.check(); i = host.item(id); if (!i) return;
         const c = add(id, { id: x.id, cover: d.cover, base: d.base, spec: d.spec, title: x.title, ...(auto && { auto: true }) }); note(s => { const k = s.findIndex(y => y.id === x.id); if (k >= 0) s.splice(k, 1); });
-        if (open(i) && (!i.base || (auto && far(version(i)?.title, i.title)))) put(id, c); made++; tell(); return;
+        if (open(i) && (!i.base || i.paint || (n === 1 && (!auto || far(version(i)?.title, aim(i)))))) put(id, c); made++; tell(); return;
       } catch (e) {
         if (e.kind !== 'refused' || x.mild || !x.spec.picture) { errs.push(e); return; }
         try { const [spec] = await directions(i, 1, ctx, x.spec.picture.prompt); Object.assign(x, { spec, mild: true }); delete x.base; keep(x); } catch (e) { errs.push(e); return; }
@@ -210,19 +213,21 @@ module.exports = host => {
   function first(id, tries = 0) {
     later('first', id, host.calm, () => {
       const i = host.item(id); if (!i || !open(i) || !ready() || !untouched(id)) return;
-      if (tries < 30 && host.jobs.list.some(j => j.item === id && j.step === 'idee' && (j.state === 'running' || (j.state === 'waiting' && !j.error)))) first(id, tries + 1); else begin(id, 1, true);
+      if (tries < 100 && host.jobs.list.some(j => j.item === id && j.step === 'idee' && (j.state === 'running' || (j.state === 'waiting' && !j.error)))) first(id, tries + 1); else begin(id, 1, true);
     });
   }
-  // The title says something else now, and the picture in use is still the one the engine made by itself: a new one, the old one stays
+  // The title says something else now, and the picture in use is still the one the engine made by itself: a new one, the old one stays.
+  // While somebody types, every letter moves it. When there is one for this title already, that one comes back
   function renew(id) {
-    later('renew', id, host.calm * 4, () => { const i = host.item(id), c = i && i.base && open(i) && version(i); if (c?.spec?.picture && ready() && far(c.title, i.title) && !busy('cover', id) && rec(id).covers.filter(c => c.auto).length < AUTOS) begin(id, 1, true); });
+    later('renew', id, host.calm * 4, () => { const i = host.item(id), c = i && i.base && open(i) && version(i); if (!c?.spec?.picture || !far(c.title, aim(i)) || busy('cover', id)) return;
+      const auto = rec(id).covers.filter(c => c.auto), there = auto.findLast(c => !far(c.title, aim(i))); if (there) put(id, there); else if (ready() && auto.length < AUTOS) begin(id, 1, true); });
   }
 
   /* ---------- the text below the video ---------- */
 
   // Where every section begins. From its scene, else its recording, else from the number of its words, then all times are only rough
   function times(i, w = rec(i.id)) {
-    let at = 0, rough = false; const l = Secs.secsOf(i).map(s => { const take = Secs.takeOf(w, s), scene = Secs.sceneOf(w, s), dur = scene?.dur > 0 && (!take || scene.take === take.id) ? scene.dur : take?.dur > 0 ? take.dur : 0; if (!dur || Secs.oldTake(w, s)) rough = true; const x = { id: s.id, chap: s.chap, at }; at += dur || Math.max(1, Secs.words(s.text) / WPM * 60); return x; }); return { l, dur: at, rough };
+    let at = 0, rough = false; const l = Secs.secsOf(i).map(s => { const take = Secs.takeOf(w, s), scene = Secs.sceneOf(w, s), dur = scene?.dur > 0 && (!take || scene.take === take.id) ? scene.dur : take?.dur > 0 ? take.dur + (take.gap || 0) : 0; if (!dur || Secs.oldTake(w, s)) rough = true; const x = { id: s.id, chap: s.chap, at }; at += dur || Math.max(1, Secs.words(s.text) / WPM * 60); return x; }); return { l, dur: at, rough };
   }
   // Rules of YouTube: the first at 0:00, at least three, each at least ten seconds long. Otherwise none
   function chapters(i, names) {
@@ -261,7 +266,7 @@ module.exports = host => {
     covers: i => mine(i) && (!i.cover || !!i.paint) && ready() && (soon.has('first' + i.id) || busy('cover', i.id) || rec(i.id).covers.length > 0),
     asks: {
       // Somebody looks at the step: what has no picture of its own yet gets one, a picture of the person's becomes a version
-      open: id => { const i = host.item(id); if (!i || !host.claude.on) return; own(i); for (const c of rec(id).covers) if (c.due) settle(id, c.id).catch(e => console.error(e)); if (rec(id).covers.some(c => !c.file)) files(id); if (open(i) && ready() && untouched(id) && !soon.has('first' + id)) begin(id, 1, true); },
+      open: id => { const i = host.item(id); if (!i || !host.claude.on) return; own(i); for (const c of rec(id).covers) if (c.due) settle(id, c.id).catch(e => console.error(e)); if (rec(id).covers.some(c => !c.file)) files(id); if (open(i) && ready() && untouched(id) && !soon.has('first' + id) && !begun.has(id)) { begun.add(id); begin(id, 1, true); } }, // once, whoever stops it does not want it
       make: (id, n) => { if (host.item(id)) begin(id, n === 3 ? 3 : 1); },
       choose: (id, cid) => choose(id, find(id, cid)),
       // Changed by hand: { crop, light, text }. The first change makes a version of its own, the next ones within half an hour belong to it. Answers its id
@@ -304,11 +309,12 @@ module.exports = host => {
       if (!mine(now)) return; if (!was) { if (!now.cover && ready() && host.clock() - new Date(now.made) < 2 * DAY) first(now.id); return; }
       if (was.cover !== now.cover) { if (host.claude.on) own(now); if (now.base && version(now)?.base !== now.base) host.change(now.id, i => { delete i.base; }); } // the picture was replaced, so what lay under the old one is no longer true
       if (was.title !== now.title && now.base && now.drawn === now.cover) renew(now.id);
+      if (now.paint && !was.paint && now.base && now.drawn === now.cover && ready() && !busy('cover', now.id)) begin(now.id, 1); // asked for on the iPhone
       if (now.base && now.drawn && !host.allowed(was, 'idee') && host.allowed(now, 'idee')) host.change(now.id, i => { delete i.drawn; }); // approved is as good as chosen
       if (was.state === 'idea' && now.state === 'work' && rec(now.id).covers.length) files(now.id);
     },
     // What was made shortly before the app was closed still waits for its first picture
-    start() { for (const i of host.data.all.items) if (!i.cover && ready() && mine(i) && host.clock() - new Date(i.made) < 2 * DAY && untouched(i.id)) first(i.id); },
+    start() { for (const i of host.data.all.items) if (i.base && open(i)) renew(i.id); else if (!i.cover && ready() && mine(i) && host.clock() - new Date(i.made) < 2 * DAY && untouched(i.id)) first(i.id); },
   };
 
   // Sets a version that was changed by hand anew. When it was changed again meanwhile, the later one counts
