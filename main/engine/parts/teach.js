@@ -72,7 +72,7 @@ module.exports = host => {
   // What is steady comes first, what binds most comes last. 'stil' is for reading and learning: what is agreed, without craft and notes
   function brief(ch, what) {
     const x = of(ch), c = host.channel(ch), all = !PARTS.includes(what), short = what === 'stil', fits = l => all || !l?.length || l.includes(what), [, lang] = LANGS[langOf(x)], out = [];
-    out.push(`The channel${c?.name ? ` is called "${c.name}"${PLACE[c.p] ? ` and lives on ${PLACE[c.p]}` : ''}` : ' has no name yet'}. Its videos are in ${lang}: everything the audience reads or hears is written in ${lang} from the start, never translated in the head.`);
+    out.push(`The channel${c?.name ? ` is called "${c.name}"${PLACE[c.p] ? ` and lives on ${PLACE[c.p]}` : ''}` : ' has no name yet'}. The videos of this channel are in ${lang}: everything the audience reads or hears is written in ${lang} from the start, never translated in the head.`);
     if (!short) out.push(`<craft>\nGeneral knowledge about telling and showing, true for any channel. It is the ground to stand on and not the style of this one: wherever the person has decided otherwise below, the person is right.\n${PARTS.filter(p => all || p === what).map(p => CRAFT[p]).join('\n')}\n</craft>`);
     const words = Object.entries(WORDS).filter(([k, [name, l]]) => name && fits(l) && x.words[k]?.trim()).map(([k, [name]]) => `${name}: ${x.words[k].trim()}`);
     if (['verpackung', 'schnitt'].includes(what) || all) { const l = part.look(ch); words.push(`Typefaces and colours: main typeface ${l.font}, second typeface ${l.second}, ground ${l.paper}, writing ${l.ink}, accent ${l.accent}, pictures ${l.bw ? 'in black and white' : 'in colour'}.`); }

@@ -5,13 +5,13 @@
 S.style = {};
 const askedStyle = new Set();
 const styleOf = c => { if (c && !S.style[c.id] && canEngine() && !askedStyle.has(c.id)) { askedStyle.add(c.id); engine('teach', 'get', c.id).then(x => { S.style[c.id] = x; draw(); }, () => askedStyle.delete(c.id)); } return S.style[c?.id] || {}; };
-// news: a rule has been proposed, wherever the person is right now
-zentrale.on('style', x => { S.style[x.id] = x; const o = x.news && x.offers.find(o => o.id === x.news); if (o) toast(`Soll das eine Regel werden? „${o.text.length > 70 ? o.text.slice(0, 68).trim() + '…' : o.text}“ wartet unter „Engine“.`); draw(); });
+// news: a rule has been proposed. It is said wherever the person is right now, unless they are looking at it
+zentrale.on('style', x => { S.style[x.id] = x; const o = x.news && x.offers.find(o => o.id === x.news); if (o && !(S.tab === x.id && here().v === 'engine' && document.getElementById('main')?.scrollTop < 300)) toast(`Neuer Vorschlag unter „Engine“: ${o.text.length > 48 ? o.text.slice(0, 46).trim() + '…' : o.text}`); draw(); });
 
 Object.assign(ICONS, { 'globe-simple': 'M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm83.13,96H179.56a144.3,144.3,0,0,0-21.35-66.36A84.22,84.22,0,0,1,211.13,116ZM128,207c-9.36-10.81-24.46-33.13-27.45-67h54.94a119.74,119.74,0,0,1-17.11,52.77A108.61,108.61,0,0,1,128,207Zm-27.45-91a119.74,119.74,0,0,1,17.11-52.77A108.61,108.61,0,0,1,128,49c9.36,10.81,24.46,33.13,27.45,67ZM97.79,49.64A144.3,144.3,0,0,0,76.44,116H44.87A84.22,84.22,0,0,1,97.79,49.64ZM44.87,140H76.44a144.3,144.3,0,0,0,21.35,66.36A84.22,84.22,0,0,1,44.87,140Zm113.34,66.36A144.3,144.3,0,0,0,179.56,140h31.57A84.22,84.22,0,0,1,158.21,206.36Z' });
 
 const EnginePage = (() => {
-const AREA = { titel: 'Titel', verpackung: 'Thumbnail', skript: 'Skript', stimme: 'Stimme', schnitt: 'Szenen' }, areas = l => l?.length ? l.map(p => AREA[p]).join(', ') : 'Überall';
+const AREA = { titel: 'Titel', verpackung: 'Thumbnail', skript: 'Skript', stimme: 'Stimme', schnitt: 'Szenen' }, areas = l => !l?.length ? 'Überall' : l.length === 4 ? `Überall außer ${AREA[Object.keys(AREA).find(p => !l.includes(p))]}` : l.map(p => AREA[p]).join(', ');
 // The questions stand in the empty fields. They ask, they do not suggest an answer
 const WORDS = {
   vibe: ['Vibe', 'Welches Gefühl bleibt, wenn das Video vorbei ist?'], who: ['Zielgruppe', 'Wer sieht zu? Denk an einen einzigen Menschen.'], tone: ['Ton', 'Wie redest du mit diesem Menschen, und wie auf keinen Fall?'], tell: ['Erzählweise', 'Womit beginnt ein Video, was hält es zusammen, wie hört es auf?'],
@@ -29,7 +29,7 @@ function send(id) {
 const type = (id, k, f, v) => { bench(id)[k][f] = v; clearTimeout(sending[id]); sending[id] = setTimeout(() => send(id), 500); draw(); };
 addEventListener('pagehide', () => { for (const id in benches) send(id); });
 
-const Part = ({ id, title, side, children }) => html`<section class=${`t-part t-${id}`} aria-labelledby=${'t-h-' + id}><header><h2 id=${'t-h-' + id}>${title}</h2>${side}</header><div class="t-body">${children}</div></section>`;
+const Part = ({ id, title, side, children }) => html`<section class=${`t-part of-${id}`} aria-labelledby=${'t-h-' + id}><header><h2 id=${'t-h-' + id}>${title}</h2>${side}</header><div class="t-body">${children}</div></section>`;
 function Word({ c, k }) {
   const [label, hint] = WORDS[k], b = bench(c.id);
   return html`<div class="t-word" onBlurCapture=${() => send(c.id)}><label for=${'t-' + k}>${label}</label><${Grow} id=${'t-' + k} rows=${1} value=${b.words[k] ?? styleOf(c).words?.[k]} placeholder=${hint} onInput=${v => type(c.id, 'words', k, v)} /></div>`;
@@ -104,7 +104,7 @@ function Give({ c, empty }) {
   };
   const paste = e => { const t = e.clipboardData.getData('text/plain'); if (e.clipboardData.files.length || !(t.length > 400 || t.trim().split('\n').length > 3)) return; e.preventDefault(); e.stopPropagation(); bringPaste(c, t); };
   return html`<form class=${'t-give' + (full ? ' full' : '')} onSubmit=${give}>
-    <div class="t-in"><label class="sr" for="t-give">Link oder Text</label><${Grow} id="t-give" rows=${1} value=${b.text} placeholder=${b.bag.length ? 'Noch etwas dazu' : 'Link oder Text einfügen, Dateien einfach auf die Seite ziehen'} onInput=${v => { b.text = v; draw(); }} />
+    <div class="t-in" onPaste=${paste}><label class="sr" for="t-give">Link oder Text</label><${Grow} id="t-give" rows=${1} value=${b.text} placeholder=${b.bag.length ? 'Noch etwas dazu' : 'Link oder Text einfügen, Dateien einfach auf die Seite ziehen'} onInput=${v => { b.text = v; draw(); }} />
       <button type="button" class="round" aria-label="Dateien wählen" title="Dateien wählen" onClick=${() => pick.current.click()}><${Icon} n="upload-simple" s=${20} /></button><input ref=${pick} type="file" multiple class="sr" tabindex="-1" aria-hidden="true" accept="image/*,.pdf,.txt,.md,.markdown,.srt,.vtt,.fountain,.html" onChange=${e => { bringFiles(c, [...e.currentTarget.files]); e.currentTarget.value = ''; }} /></div>
     ${b.bag.length > 0 && html`<ul class="t-bag">${b.bag.map(x => html`<li key=${x.id}>${x.pic ? html`<img src=${x.pic} alt=${x.name} title=${x.name} />` : html`<span><${Icon} n=${{ pdf: 'file-pdf', text: 'file-text' }[x.kind] || 'globe-simple'} s=${18} /><b>${x.name}</b>${x.text && html`<em>${wordsOf(x.text)}</em>`}</span>`}<button type="button" aria-label=${`„${x.name}“ weglassen`} title="Weglassen" onClick=${() => unbag(c, x)}><${Icon} n="x" s=${12} /></button></li>`)}</ul>`}
     ${full && html`<footer><${Seg} label="Soll es so werden?" value=${b.like ? 'ja' : 'nein'} options=${[['ja', 'So ja'], ['nein', 'So nicht']]} onPick=${v => { b.like = v === 'ja'; draw(); }} />
@@ -139,7 +139,7 @@ function Piece({ c, p, j, open }) {
 const SOME = 8;
 function Pieces({ c, l }) {
   const b = bench(c.id), jobs = S.jobs.filter(j => j.kind === 'stil' && j.about?.startsWith(c.id + '/')), of = p => jobs.find(j => j.about === `${c.id}/${p.id}`), waits = jobs.filter(j => j.state === 'needs'), e = waits[0]?.error, list = [...l].reverse(), some = b.all || list.length <= SOME + 2 ? list : list.slice(0, SOME);
-  return html`${e && html`<div class="job stuck" role="status"><${Icon} n="warning-circle" s=${22} /><p><b>${waits.length > 1 ? `${waits.length} Stücke werden später gelesen` : 'Wird später gelesen'}</b><span>${e.text}</span></p>${e.service && html`<button class="pill small" onClick=${() => openSheet({ type: 'connect', p: e.service })}>${e.kind === 'login' ? 'Verbinden' : 'Ansehen'}</button>`}</div>`}
+  return html`${e && html`<div class="job stuck" role="status"><${Icon} n="warning-circle" s=${22} /><p><b>${waits.length > 1 ? `${waits.length} Beispiele werden später gelesen` : 'Wird später gelesen'}</b><span>${e.text}</span></p>${e.service && html`<button class="pill small" onClick=${() => openSheet({ type: 'connect', p: e.service })}>${e.kind === 'login' ? 'Verbinden' : 'Ansehen'}</button>`}</div>`}
     ${l.length > 0 && html`<ul class="t-pieces">${some.map(p => html`<${Piece} key=${p.id} c=${c} p=${p} j=${of(p)} open=${b.open === p.id} />`)}</ul>`}${some.length < list.length && html`<button class="quiet t-all" onClick=${() => { b.all = true; draw(); }}>Alle ${list.length} zeigen</button>`}`;
 }
 
@@ -170,7 +170,7 @@ function Probe({ c, s }) {
   const fresh = (p, q) => p && q ? p.rules.filter(t => !q.rules.includes(t)) : [], gone = (p, q) => p && q ? q.rules.filter(t => !p.rules.includes(t)) : [];
   const go = e => { e.preventDefault(); if (!topic.trim() || busy) return; b.asked = topic.trim(); send(c.id); please('teach', 'probe', c.id, topic); };
   const plus = now && fresh(now, was), less = now && gone(now, was);
-  return html`<form class="t-add" onSubmit=${go}><label class="sr" for="t-topic">Thema für einen Absatz</label><input id="t-topic" autocomplete="off" maxlength="300" placeholder="Worum soll es gehen?" value=${topic} onInput=${e => { b.topic = e.currentTarget.value; draw(); }} />${on && html`<button class="pill" disabled=${!topic.trim() || busy}>${busy ? 'Schreibt' : last && topic.trim() === last.topic ? 'Neu schreiben' : 'Schreiben'}</button>`}</form>
+  return html`${on && html`<form class="t-add" onSubmit=${go}><label class="sr" for="t-topic">Thema für einen Absatz</label><input id="t-topic" autocomplete="off" maxlength="300" placeholder="Worum soll es gehen?" value=${topic} onInput=${e => { b.topic = e.currentTarget.value; draw(); }} /><button class="pill" disabled=${!topic.trim() || busy}>${busy ? 'Schreibt' : last && topic.trim() === last.topic ? 'Neu schreiben' : 'Schreiben'}</button></form>`}
     ${!on ? html`<div class="vox-off"><p>Verbinde Claude, dann liest du hier sofort, wie ein Absatz nach deinen Regeln klingt.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'claude' })}>Verbinden</button></div>`
       : j && isStuck(j) ? html`<div class="jobs"><${JobLine} j=${j} /></div>` : !last && !busy ? html`<p class="hint">Die Engine schreibt den Anfang eines Skripts, so wie sie deinen Stil jetzt versteht. Ändere danach etwas und vergleiche.</p>`
       : s.stale && !busy && html`<p class="t-soft t-stale">Seitdem hast du etwas geändert. Lass den Absatz neu schreiben, dann stehen beide Fassungen nebeneinander.</p>`}
@@ -185,7 +185,7 @@ const COLOURS = [['paper', 'Grund'], ['ink', 'Schrift'], ['accent', 'Akzent']];
 function Look({ c, s }) {
   const b = bench(c.id), l = { ...s.look, ...b.look }, put = (k, v) => type(c.id, 'look', k, v), i = scoped(c.id).filter(i => i.title?.trim()).at(-1), title = i?.title || c.name;
   const faces = (k, label) => html`<div class="t-faces" role="radiogroup" aria-label=${label}><h3>${label}</h3><div>${s.fonts.map(f => html`<button key=${f} type="button" role="radio" aria-checked=${l[k] === f} style=${`font-family:"${f}"`} onClick=${() => { put(k, f); send(c.id); }}>${f}</button>`)}</div></div>`;
-  return html`<figure class="t-look" style=${`background:${l.paper};color:${l.ink}`} aria-label=${`Vorschau: ${l.font} und ${l.second}`}><b style=${`font-family:"${l.font}"`}>${title}</b><span style=${`font-family:"${l.second}";color:${l.accent}`}>${i ? i.topic && i.topic !== title ? i.topic : c.name : 'Zweite Zeile'}</span></figure>
+  return html`<figure class=${'t-look' + (PLATFORMS[c.p].wide ? '' : ' tall')} style=${`background:${l.paper};color:${l.ink}`} aria-label=${`Vorschau: ${l.font} und ${l.second}`}><b style=${`font-family:"${l.font}"`}>${title}</b><span style=${`font-family:"${l.second}";color:${l.accent}`}>${i ? i.topic && i.topic !== title ? i.topic : c.name : 'Zweite Zeile'}</span></figure>
     ${faces('font', 'Hauptschrift')}${faces('second', 'Zweitschrift')}
     <div class="t-colours">${COLOURS.map(([k, name]) => html`<label key=${k}><input type="color" value=${l[k]} onInput=${e => put(k, e.currentTarget.value)} onChange=${() => send(c.id)} /><span>${name}</span></label>`)}
       <${Seg} label="Bilder" value=${l.bw ? 'sw' : 'farbe'} options=${[['sw', 'Schwarzweiß'], ['farbe', 'Farbe']]} onPick=${v => { put('bw', v === 'sw'); send(c.id); }} /></div>`;
@@ -215,7 +215,7 @@ return function EnginePage() {
   const c = chan(S.tab), ok = canEngine() && c?.own, over = useBring(ok ? c : null), s = ok ? styleOf(c) : {}; useEffect(() => () => { if (c) send(c.id); }, [c?.id]);
   if (!ok) return html`<${Start} />`; if (!s.words) return html`<div class="page engine-page" />`; const b = bench(c.id);
   return html`<div class="page engine-page">
-    <header class="page-head tall"><h1>Engine</h1><p>Bring ihr bei, wie dein Kanal sein soll. Alles auf dieser Seite gilt ab der nächsten Frage. Wie man eine Geschichte erzählt, weiß sie schon, und wo ihr verschiedener Meinung seid, hast du recht.</p></header>
+    <header class="page-head tall"><h1>Engine</h1><p>Bring ihr bei, wie dein Kanal sein soll. Alles auf dieser Seite gilt ab ihrem nächsten Vorschlag. Wie man eine Geschichte erzählt, weiß sie schon, und wo ihr verschiedener Meinung seid, hast du recht.</p></header>
     ${s.offers.length > 0 && html`<${Offers} c=${c} l=${s.offers} />`}
     <${Part} id="style" title="Stil">${['vibe', 'who', 'tone', 'tell', 'never'].map(k => html`<${Word} key=${k} c=${c} k=${k} />`)}
       <div class="t-word t-lang"><label for="t-lang">Sprache der Videos</label><span><select id="t-lang" value=${s.lang} onChange=${e => please('teach', 'lang', c.id, e.currentTarget.value)}>${s.langs.map(([k, name]) => html`<option key=${k} value=${k} selected=${k === s.lang}>${name}</option>`)}</select><${Icon} n="caret-down" s=${14} /></span></div></${Part}>

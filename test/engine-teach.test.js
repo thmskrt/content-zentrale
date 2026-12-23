@@ -7,15 +7,15 @@ const begin = async (t, o = {}) => { const x = await setup(t, o); x.a = x.e.part
 test('a new rule stands in the next question for titles, script and thumbnail, and only where it belongs', async t => {
   const { e, a, f, sys, data } = await begin(t), ask = async part => { await e.think(data.all.items[0], { what: 'x', for: part, messages: 'Los' }); return sys(f.asked.at(-1)); };
   const before = await ask('titel'); assert(before.includes('has not taught you anything about this channel yet')); assert.equal(before, await ask('titel'), 'the same question has the same text, so it comes out of the cache');
-  assert(a.rule('yt', { text: 'Immer aus der Sicht des Gegners erzählen' }).id); a.rule('yt', { text: 'Der Titel ist eine Aussage' }); a.rule('yt', { text: 'Keine Ausrufezeichen' }); a.words('yt', { never: '- Clickbait\nMusik mit Gesang', tone: 'Trocken, nah', tell: 'Vom Ende her', thumb: 'Viel Schwarz' });
+  assert(a.rule('yt', { text: 'Immer mit einem Gegenstand beginnen' }).id); a.rule('yt', { text: 'Der Titel ist eine Aussage' }); a.rule('yt', { text: 'Keine Ausrufezeichen' }); a.words('yt', { never: '- Clickbait\nMusik mit Gesang', tone: 'Trocken, nah', tell: 'Vom Ende her', thumb: 'Viel Schwarz' });
   for (const p of ['titel', 'skript', 'verpackung']) {
     const s = await ask(p), rules = /<rules>[\s\S]*<\/rules>/.exec(s)[0], never = /<never>[\s\S]*<\/never>/.exec(s)[0];
-    assert(rules.includes('- Immer aus der Sicht des Gegners erzählen')); assert(never.includes('- Clickbait') && never.includes('- Musik mit Gesang') && never.includes('- Keine Ausrufezeichen')); assert(!rules.includes('Ausrufezeichen'));
+    assert(rules.includes('- Immer mit einem Gegenstand beginnen')); assert(never.includes('- Clickbait') && never.includes('- Musik mit Gesang') && never.includes('- Keine Ausrufezeichen')); assert(!rules.includes('Ausrufezeichen'));
     assert.equal(rules.includes('Der Titel ist eine Aussage'), p === 'titel'); assert(s.includes(CRAFT[p])); assert(s.indexOf('</craft>') < s.indexOf('<style>') && s.indexOf('<style>') < s.indexOf('<rules>') && s.indexOf('<rules>') < s.indexOf('<never>')); assert(!s.includes('has not taught you'));
     assert.equal(s.includes('Tone: Trocken, nah'), p !== 'verpackung'); assert.equal(s.includes('Way of telling: Vom Ende her'), p === 'skript'); assert.equal(s.includes('Thumbnails: Viel Schwarz'), p === 'verpackung'); assert.equal(s.includes('main typeface Playfair Display'), p === 'verpackung');
   }
   assert(!(await ask('schnitt')).includes(CRAFT.skript)); const all = e.teach.brief('yt'); for (const k in CRAFT) assert(all.includes(CRAFT[k]));
-  a.lang('yt', 'de'); assert((await ask('titel')).includes('Its videos are in German')); a.lang('yt', 'klingon'); assert.equal(e.teach.state('yt').lang, 'de');
+  a.lang('yt', 'de'); assert((await ask('titel')).includes('videos of this channel are in German')); a.lang('yt', 'klingon'); assert.equal(e.teach.state('yt').lang, 'de');
 });
 
 test('rules: none twice, changing, taking away and back, bans apart from limits', async t => {
@@ -85,15 +85,19 @@ test('without Claude a piece is kept and read as soon as there is one, a restart
   o.e.box; const x = o.boxes.stil; x.yt.feed[0].read = null; o.e.parts.teach.start(); assert(await until(() => o.f.asked.length === 2), 'what was never read is read at the next start');
 });
 
+test('a pile of pieces is read one after the other and does not hold up the person', async t => {
+  const { e, a, st, f } = await begin(t, { mode: { claudeWait: 40 } }); for (let k = 0; k < 8; k++) await a.feed('yt', { text: `Text ${k}` }); a.probe('yt', 'Thema'); assert(await until(() => st().probes.length)); assert(st().feed.filter(p => p.read).length < 4); assert.equal(e.jobs.list.filter(j => j.kind === 'stil' && j.state === 'running').length, 1); assert(await until(() => st().feed.every(p => p.read))); assert.equal(f.asked.length, 9);
+});
+
 test('what was thrown away is gone for good after a month', async t => {
   const { e, a, st, read, dir } = await begin(t), { id } = await a.feed('yt', { text: 'Weg damit.' }); await read(id); a.unfeed('yt', id); const file = path.join(dir, 'Stilproben', 'yt', id + '.txt'); e.parts.teach.start(); await wait(20); assert(fs.existsSync(file));
   e.clock = () => Date.now() + 31 * 864e5; e.parts.teach.start(); assert(await until(() => !fs.existsSync(file))); assert.equal(st().feed.length, 0);
 });
 
-const STYLE = `# Mein Kanal\n\n## Vibe\nWie ein leeres Hotel um drei Uhr nachts.\n\n### Musik\nFast keine.\n\n## Ton\nRuhig, nah.\n\n## Nie\n- Emojis\n\n## Regeln\n- Titel, Thumbnail: Keine Fragen\n- Skript: Jeder Absatz endet auf einem Gegenstand\n- Alles: Zahlen ausschreiben\n- Achtung: das hier ist keine Zuordnung\n\n## Sprache\nDeutsch\n\n## Look\nHauptschrift: anton\nGrundfarbe: #101010\nAkzent: rot\nSchwarzweiß: nein\n\n## Rechtliches\nEgal.`;
+const STYLE = `# Mein Kanal\n\n## Vibe\nWie ein ruhiger Abend am Fenster.\n\n### Musik\nFast keine.\n\n## Ton\nRuhig, nah.\n\n## Nie\n- Emojis\n\n## Regeln\n- Titel, Thumbnail: Keine Fragen\n- Skript: Jeder Absatz endet auf einem Gegenstand\n- Alles: Zahlen ausschreiben\n- Achtung: das hier ist keine Zuordnung\n\n## Sprache\nDeutsch\n\n## Look\nHauptschrift: anton\nGrundfarbe: #101010\nAkzent: rot\nSchwarzweiß: nein\n\n## Rechtliches\nEgal.`;
 test('a written-down style fills only what is empty, after a look at it, and can be taken back', async t => {
   const { a, st } = await begin(t); a.words('yt', { tone: 'Mein eigener Ton' }); a.rule('yt', { text: 'Zahlen ausschreiben' }); const s = a.file('yt', STYLE);
-  assert.deepEqual(Object.keys(s.words), ['vibe', 'never']); assert.equal(s.words.vibe, 'Wie ein leeres Hotel um drei Uhr nachts.\n\nMusik\nFast keine.'); assert.deepEqual(s.kept, ['tone']); assert.deepEqual(s.rules, [{ text: 'Keine Fragen', for: ['titel', 'verpackung'] }, { text: 'Jeder Absatz endet auf einem Gegenstand', for: ['skript'] }, { text: 'Achtung: das hier ist keine Zuordnung', for: [] }]); assert.deepEqual([s.lang, s.look, s.other], ['de', { font: 'Anton', paper: '#101010', bw: false }, ['Rechtliches']]);
+  assert.deepEqual(Object.keys(s.words), ['vibe', 'never']); assert.equal(s.words.vibe, 'Wie ein ruhiger Abend am Fenster.\n\nMusik\nFast keine.'); assert.deepEqual(s.kept, ['tone']); assert.deepEqual(s.rules, [{ text: 'Keine Fragen', for: ['titel', 'verpackung'] }, { text: 'Jeder Absatz endet auf einem Gegenstand', for: ['skript'] }, { text: 'Achtung: das hier ist keine Zuordnung', for: [] }]); assert.deepEqual([s.lang, s.look, s.other], ['de', { font: 'Anton', paper: '#101010', bw: false }, ['Rechtliches']]);
   assert.equal(st().words.vibe, undefined, 'looking changes nothing'); const was = a.fill('yt', STYLE), x = st(); assert.deepEqual([x.words.tone, x.words.never, x.lang, x.look.font, x.look.accent, x.rules.length], ['Mein eigener Ton', '- Emojis', 'de', 'Anton', '#ffffff', 4]);
   a.unfill('yt', was); assert.deepEqual([st().words, st().lang, st().look.font, st().rules.length], [{ tone: 'Mein eigener Ton' }, 'en', 'Playfair Display', 1]); assert.equal(a.file('yt', '# Vibe\nNur eine Überschrift'), null); assert.equal(a.file('yt', 'Ein ganz normaler Text.\n\nMit zwei Absätzen.'), null);
 });
