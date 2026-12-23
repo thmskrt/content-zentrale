@@ -32,6 +32,7 @@ In your answer say in one or two sentences what you would do and what you want t
 module.exports = host => {
   const { fault } = host, { obj, list, str, num, bool, one, or } = host.shape, stash = path.join(host.dir, 'Werkstatt', 'stimme');
   const busy = new Map(), asked = new Map(), held = new Map(), late = new Map(), heard = new Map(), samples = new Map();
+  const tail = t => t.length > AROUND ? t.slice(-AROUND).replace(/^\S*\s/, '') : t; // the end of what was said before, from a whole word on
   const all = i => Secs.numbered(Secs.secsOf(i)), spoken = i => all(i).filter(s => bare(s.text)), voiceOf = i => host.teach.voice(host.channelOf(i)?.id);
   const there = (i, t) => !!t && host.folder.has(i, t.file), good = (i, w, s) => { const t = Secs.takeOf(w, s); return there(i, t) && !Secs.oldTake(w, s); }, his = (i, w, s) => { const t = Secs.takeOf(w, s); return !!t?.own && there(i, t); };
   const todo = id => host.work.get(id).voice?.todo || [], jobOf = id => host.jobs.list.find(j => j.kind === 'voice' && j.item === id && j.state !== 'ready'), seed = () => crypto.randomInt(2 ** 31);
@@ -60,7 +61,7 @@ module.exports = host => {
     return asked.get(key);
   }
   async function buy({ text, before, after, ...q }) {
-    const parts = Spoken.pieces(text, LONG), got = []; for (const [k, p] of parts.entries()) got.push(await once({ ...q, text: p, before: k ? bare(parts[k - 1]).slice(-AROUND) : before, after: k < parts.length - 1 ? bare(parts[k + 1]).slice(0, AROUND) : after }));
+    const parts = Spoken.pieces(text, LONG), got = []; for (const [k, p] of parts.entries()) got.push(await once({ ...q, text: p, before: k ? tail(bare(parts[k - 1])) : before, after: k < parts.length - 1 ? bare(parts[k + 1]).slice(0, AROUND) : after }));
     const files = got.map(g => g.file); if (got.length === 1) return { ...got[0], files };
     let at = 0; const words = [], bytes = []; for (const g of got) { const f = framesOf(g.bytes), dur = lengthOf(Buffer.concat(f.list)); words.push(...g.words.map(([w, a, z]) => [w, a + at, z + at])); bytes.push(...f.list); at += dur; }
     return { bytes: Buffer.concat(bytes), words, dur: at, files };
@@ -69,14 +70,14 @@ module.exports = host => {
   async function record(id, s, x) {
     const i = host.item(id), voice = voiceOf(i); if (!voice) throw fault('gone', NONE);
     const l = spoken(i), k = l.findIndex(y => y.id === s.id), text = y => bare(y.text), r = Spoken.recipe(host.work.get(id), s, x), settings = Spoken.settings(voice, r.tune);
-    const got = await buy({ voice: voice.id, text: r.text, before: l.slice(0, k).map(text).join(' ').slice(-AROUND).replace(k ? /^\S*\s/ : '', '') || undefined, after: l.slice(k + 1).map(text).join(' ').slice(0, AROUND) || undefined, settings, seed: x.seed });
+    const got = await buy({ voice: voice.id, text: r.text, before: tail(l.slice(0, k).map(text).join(' ')) || undefined, after: l.slice(k + 1).map(text).join(' ').slice(0, AROUND) || undefined, settings, seed: x.seed });
     if (!host.item(id)) return; const words = Spoken.align(s.text, got.words);
     await keep(id, s, { bytes: got.bytes, ext: 'mp3', seed: x.seed, dur: got.dur, words: words || Spoken.guess(s.text, got.dur), ...(!words && { guess: true }), how: { text: r.text, tune: r.tune, settings, seed: x.seed, ...(r.gap != null && { gap: r.gap }), voice: { id: voice.id, name: voice.name } } });
-    for (const f of got.files) fs.promises.unlink(f).catch(() => {});
+    host.work.pens.get(id)?.write().then(() => { for (const f of got.files) fs.promises.unlink(f).catch(() => {}); }, () => {}); // not before the record lies on the disk as well
   }
   // A new recording under the name the section has now. The one before moves aside. What arrives although nobody waits for it any more only joins the earlier ones
   async function keep(id, s, { bytes, ext, seed, ...t }) {
-    const i = host.item(id), now = all(i).find(y => y.id === s.id), wanted = now && (t.own || todo(id).some(x => x.seed === seed) || !good(i, host.work.get(id), now));
+    const i = host.item(id), now = all(i).find(y => y.id === s.id), wanted = now && (t.own || todo(id).some(x => x.seed === seed) || (!good(i, host.work.get(id), now) && !his(i, host.work.get(id), now)));
     let name = Secs.fileName(i, (now || s).nr, 'SKRIPT', ext); if (!wanted) for (let k = 1, base = name; host.folder.has(i, `Vocal/${BEFORE}/${name}`); k++) name = base.replace(/(\.\w+)$/, ` ${k}$1`);
     const file = await host.folder.write(i, wanted ? 'Vocal' : `Vocal/${BEFORE}`, name, bytes), take = { id: host.newId(), at: host.clock(), file, text: s.text, gap: 0, ...t };
     host.work.change(id, w => { (w.takes[s.id] ||= []).push(take); if (wanted) w.take[s.id] = take.id; if (w.voice?.todo) w.voice.todo = w.voice.todo.filter(x => x.seed !== seed); if (w.voice?.gap) delete w.voice.gap[s.id]; });
@@ -86,7 +87,7 @@ module.exports = host => {
   /* ---------- order ---------- */
 
   // After anything has changed: every recording in use has its pause, only those lie in the folder itself, and a complete set checks off the task
-  function settle(id) { const i = host.item(id); if (!i) return; gaps(i); sweep(i); const w = host.work.get(id), l = spoken(i); if (l.length && l.every(s => good(i, w, s))) { host.tick(id, 'stimme', 'Aufnahme'); if (!l.some(s => his(i, w, s))) host.tick(id, 'stimme', 'Aufnahme bereinigt'); } } // a made voice has nothing to clean
+  function settle(id) { const i = host.item(id); if (!i) return; gaps(i); sweep(i); const w = host.work.get(id), l = spoken(i); if (l.length && l.every(s => good(i, w, s))) { if (i.kind === 'clip' && !i.tasks?.stimme) host.change(id, i => { (i.tasks ||= {}).stimme = [{ t: 'Aufnahme', done: false }]; }); host.tick(id, 'stimme', 'Aufnahme'); if (!l.some(s => his(i, w, s))) host.tick(id, 'stimme', 'Aufnahme bereinigt'); } } // a made voice has nothing to clean
   function gaps(i) {
     const w = host.work.get(i.id), l = spoken(i), to = new Map(); l.forEach((s, k) => { const t = Secs.takeOf(w, s), g = t && (t.how?.gap ?? Spoken.gapAfter(s, l[k + 1], i.kind === 'clip')); if (t && t.gap !== g) to.set(t.id, g); });
     if (to.size) host.work.change(i.id, w => { for (const t of Object.values(w.takes).flat()) if (to.has(t.id)) t.gap = to.get(t.id); });
@@ -123,11 +124,11 @@ module.exports = host => {
         const { value } = await host.think(i, { what: 'voice:words', for: 'stimme', system: DIRECT, ctx, effort: 'low', schema: obj({ sections: list(obj({ id: str(), text: str('Every word of the section as it is, with the directions') })) }), messages: `In these sections your text does not have the words of the script any more. Write each again: your directions, punctuation and stress, but exactly the words of the script.\n\n${wrong.map(s => `[id ${s.id}]\nWords: ${flat(s.text)}\nYours: ${flat(of.get(s.id).text)}`).join('\n\n')}` });
         for (const s of wrong) { const t = value.sections.find(x => x.id === s.id)?.text; of.get(s.id).text = t && same(t, s.text) ? t : null; of.get(s.id).lost = !of.get(s.id).text; }
       }
-      const secs = [], lost = [];
+      const secs = [], lost = []; // a direction without its brackets would be spoken, so it gets them
       for (const s of l) {
         const x = of.get(s.id), a = v.all, mine = his(i, w, s), had = Spoken.recipe(w, s), t = Secs.takeOf(w, s), tune = { ...had.tune }; if (!x && !a) continue; if (x?.lost && !mine) lost.push(s.name);
         for (const c of [a, x]) { if (c?.speed != null) tune.speed = pace(c.speed); if (c?.mood) tune.mood = c.mood; }
-        const text = x?.text || (a?.lead != null ? relead(had.text, a.lead.trim()) : had.text), gap = x?.gap != null ? Math.round(Math.min(10, Math.max(0, x.gap)) * 100) / 100 : had.gap, was = Spoken.settings(voiceOf(i), had.tune), is = Spoken.settings(voiceOf(i), tune);
+        const text = x?.text || (a?.lead != null ? relead(had.text, bare(a.lead) ? `[${a.lead.replace(/[[\]]/g, ' ').replace(/\s+/g, ' ').trim()}]` : a.lead.trim()) : had.text), gap = x?.gap != null ? Math.round(Math.min(10, Math.max(0, x.gap)) * 100) / 100 : had.gap, was = Spoken.settings(voiceOf(i), had.tune), is = Spoken.settings(voiceOf(i), tune);
         const says = !mine && (flat(text) !== flat(had.text) || was.speed !== is.speed || was.stability !== is.stability || (x?.again && !!t)), rests = x?.gap != null && gap !== (t ? t.gap : had.gap); if (!says && !rests) continue;
         secs.push({ id: s.id, change: x?.change || '', ...(rests && { gap }), ...(says && { seed: seed(), text, of: s.text, tune, chars: size(text) }) });
       }
@@ -135,7 +136,7 @@ module.exports = host => {
       return { label: v.label.trim() || 'Andere Aufnahme', secs, chars: secs.reduce((n, x) => n + (x.chars || 0), 0), ...(lost.length && { lost }) };
     },
     apply(i, o) {
-      const secs = new Map(spoken(i).map(s => [s.id, s])), list = o.secs.filter(x => secs.has(x.id)); if (!list.length) throw fault('gone', 'Diese Abschnitte gibt es nicht mehr.'); if (list.some(x => x.seed) && !voiceOf(i)) throw fault('gone', NONE);
+      const secs = new Map(spoken(i).map(s => [s.id, s])), known = o.secs.filter(x => secs.has(x.id)), list = known.filter(x => !x.seed || !his(i, host.work.get(i.id), secs.get(x.id))); if (!list.length) throw fault('gone', known.length ? 'Das hast du inzwischen selbst gesprochen.' : 'Diese Abschnitte gibt es nicht mehr.'); if (list.some(x => x.seed) && !voiceOf(i)) throw fault('gone', NONE);
       for (const x of list) if (!x.seed) setGap(i.id, x.id, x.gap);
       const w = host.work.get(i.id), made = new Map(list.filter(x => x.seed).map(x => [x, (w.takes[x.id] || []).find(t => t.how?.seed === x.seed && flat(t.text) === flat(secs.get(x.id).text) && there(i, t))])); // taken once before and gone back since: that recording is still there
       for (const [x, t] of made) if (t) use(i.id, x.id, t.id); queue(i.id, [...made].filter(([, t]) => !t).map(([x]) => ({ sec: x.id, seed: x.seed, again: true, text: x.text, of: x.of, tune: x.tune, ...(x.gap != null && { gap: x.gap }) })));
@@ -184,7 +185,7 @@ module.exports = host => {
           // One that was let go of may still be on its way. It is waited for, then looked at again
           const had = busy.get(key), p = had || record(id, s, x).finally(() => busy.delete(key)); busy.set(key, p);
           try {
-            await new Promise((ok, no) => { p.then(ok, no); const stop = () => no(fault('stopped', 'Angehalten.')); if (ctx.signal.aborted) stop(); ctx.signal.addEventListener('abort', stop, { once: true }); held.set(id, left => { if (!left.some(y => y.seed === x.seed)) ok(); }); }); no = 0;
+            await new Promise((ok, no) => { p.then(ok, no); const stop = () => no(fault('stopped', 'Angehalten.')); if (ctx.signal.aborted) stop(); ctx.signal.addEventListener('abort', stop, { once: true }); held.set(id, left => { if (!left.some(y => y.seed === x.seed)) ok(); }); }); no = 0; const j = host.jobs.find(job.id); if (j) j.tries = 0; // it goes on, so the next hiccup counts from the beginning
           } catch (e) { if (had && !ctx.signal.aborted) continue; if (e.kind !== 'refused' || ++no > 1) throw e; host.work.change(id, w => { const y = w.voice.todo.find(y => y.seed === x.seed); if (y) y.bad = e.message; }); } // the others are not held up by one that is refused
           finally { held.delete(id); }
         }
