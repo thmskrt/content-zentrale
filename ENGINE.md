@@ -40,7 +40,7 @@ Its shape is described at the top of `work.js`. `host.work.get(id)`, `host.work.
 
 ```js
 module.exports = host => ({
-  jobs: { voice: { lane: 'stimme', run: async (job, ctx) => { … } } },   // kinds of work, lanes: ki 3, bild 1, stimme 2, ton 1, film 1 at a time
+  jobs: { voice: { lane: 'stimme', run: async (job, ctx) => { … } } },   // kinds of work, lanes: ki 3, lesen 1, bild 1, stimme 2, ton 1, film 1 at a time
   asks: { start: (id, …) => { … } },                                     // page: engine('voice', 'start', id, …)
   chat: { stimme: { system, schema, context, offer, apply, snapshot, restore } }, // see chat.js
   changed(was, now) { … },                                                // an entry has changed, whoever did it. was: null when it is new
@@ -55,7 +55,7 @@ module.exports = host => ({
 - `host.teach`: `brief(channelId, for)`, `look(channelId)` → `{ font, second, paper, ink, accent, bw }`, `voice(channelId)`, `setVoice`, `pictures(channelId, like)` → bytes, `propose(i, rule, from)`, `rated(i, rate)`.
 - `host.paint({ prompt, w, h, refs, seed, signal })` → bytes (jpeg or png). `host.savePicture(bytes)` → `'asset:…'`, `host.readPicture(cover)`, `host.pictureUrl(cover)`, `host.grey(bytes)`.
 - `host.eleven`: `speak`, `sound`, `music`, `voices`. `host.studio.run(what, x, { slot: 'bild'|'film', signal, say, write })`.
-- `host.need(i, gate)`, `host.allowed(i, gate)`, `host.tick(id, step, taskName)`, `host.channelOf(i)`, `host.seen()` → `{ radar, found, numbers }` (watched videos of the person, what the radar search has found with its potential, numbers of the own channels: see `radar.js`, `main/scout.js`, `main/youtube.js`).
+- `host.need(i, gate)`, `host.allowed(i, gate)`, `host.tick(id, step, taskName)`, `host.channelOf(i)`, `host.seen()` → `{ radar, found, numbers }` (watched videos of the person, what the radar search has found with its potential, numbers of the own channels: see `radar.js`, `main/scout.js`, `main/youtube.js`). `host.youtube(id)` → title, channel and description of a single YouTube video.
 - Something went wrong: `throw host.fault(kind, 'deutscher Satz')`. `login money limit quota ok` wait for the person, `later offline` try again by themselves, `refused gone broken` are final. The services throw these already.
 
 ### What the parts promise each other
@@ -63,8 +63,8 @@ module.exports = host => ({
 - `idea`: `pitch(i)` on the page starts the titles, also from the Create page. Sources go to `i.sources`.
 - `teach`: `host.teach` as above. On the page `styleOf(channel)` → `{ look, voice, … }`, `engine('teach', 'voice', channelId, { id, name, settings })`.
 - `voice`: `VoicePick({ c })` chooses the voice of a channel, stands on the Engine page and in the step while there is none. A take: `{ id, at, file, text, how, dur, words: [[word, from, to]], guess?, gap, own? }`, `text` is what the section said then, `gap` the silence behind it in seconds, `guess`: the times of the words are estimated. `Spoken` in `voice.js` plays them on the page. `Secs.takeOf(w, s)`, `Secs.oldTake(w, s)`.
-- `scenes`: a scene is `{ id, at, spec, take, dur, file? }`. `take`: id of the take it was made for. `dur` is a whole number of frames at 30 per second and covers the take and the pause behind it. `spec.sounds: [{ file, at, gain }]` in seconds from the beginning of the scene, `spec.voice: { at, gain }` where the voice begins. `file`: `Szenen/SEC. … SZENE.mp4`, H.264, 30 frames, 1920×1080 or 1080×1920, always written by `kit.film` with the same settings, with voice and sounds but without music. Transitions lie within the scenes. `host.parts.scenes.film(i, sectionId, ctx)` makes sure the file is there and up to date, and answers it. `w.sound.music: [{ file, from, to, gain }]`, `from` and `to` are ids of sections, without them the music runs through.
-- `film`: puts the files of the scenes together without painting them again, mixes the sound from the takes, the sounds and the music.
+- `scenes`: a scene is `{ id, at, spec, take, dur, file? }`. `take`: id of the take it was made for. `dur` is a whole number of frames at 30 per second and covers the take and the pause behind it. `spec.sounds: [{ file, at, gain }]` in seconds from the beginning of the scene, `spec.voice: { at, gain }` where the voice begins. `file`: `Szenen/SEC. … SZENE.mp4`, H.264, 30 frames, 1920×1080 or 1080×1920, always written by `kit.film` with the same settings, with voice and sounds but without music. Transitions lie within the scenes. `host.parts.scenes.film(i, sectionId, ctx)` makes sure the file is there and up to date, and answers it. The plan of the pictures, what is still to be made and the pictures themselves stand in `w.cut`, see the top of `scenes.js`. `print` says of what the file was made. `w.sound.music: [{ file, from, to, gain }]`, `from` and `to` are ids of sections, without them the music runs through.
+- `film`: puts the files of the scenes together without painting them again, mixes the sound from the takes, the sounds and the music. A film also has `loud` (LUFS) and `marks: [{ id, nr, at, chap?, says }]`, where every section begins in it.
 - `pack`: `Describe({ i })` is the text below the video, stands in the step "Upload".
 
 ## The studio (`app/studio.html`)

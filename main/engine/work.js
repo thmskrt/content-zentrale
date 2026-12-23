@@ -7,10 +7,10 @@
 //   past:   { [step]: [{ id, at, why, data }] },          earlier versions, newest first
 //   covers: [{ id, at, cover, base, spec }],              thumbnails, newest last. cover: with writing, base: without
 //   takes:  { [section]: [{ id, at, file, text, how, dur, gap, words: [[word, from, to]], guess?, own? }] }, take: { [section]: take in use },
-//   scenes: { [section]: [{ id, at, spec, take, dur, file? }] }, scene: { [section]: scene in use },
+//   scenes: { [section]: [{ id, at, by, why, spec, take, dur, file?, print? }] }, scene: { [section]: scene in use }, cut: see parts/scenes.js,
 //   sound:  { music?: [{ file, from?, to?, gain, ... }] },          from and to: ids of sections
 //   titles, idea: see parts/idea.js,        script: see parts/script.js,        voice: see parts/voice.js,
-//   films:  [{ id, at, file, srt, dur, size, of }] }
+//   films:  [{ id, at, file, srt, dur, size, loud, marks: [{ id, nr, at, chap?, says }], of }] }
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), { Pen } = require('../data.js');
 const PAST = 30, OLD = 30 * 864e5, SAFE = /^[A-Za-z0-9_-]+$/;
 const blank = id => ({ id, folder: null, chats: {}, rates: [], past: {}, covers: [], takes: {}, take: {}, scenes: {}, scene: {}, sound: {}, films: [] });

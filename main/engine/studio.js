@@ -16,7 +16,7 @@ class Studio {
   // what: a task that a script of studio.html knows (Studio.can). x: what it needs, plain data and addresses.
   // say(text, done): progress. write(position, bytes): where the task sends a big result piece by piece. Answers what the task answers
   async run(what, x, { slot = 'bild', signal, say = () => {}, write } = {}) {
-    const r = await this.room(slot).catch(e => { this.rooms.get(slot)?.win.close(); this.rooms.delete(slot); throw e; }), id = 'r' + ++this.n; if (signal?.aborted) throw fault('stopped', 'Angehalten.');
+    const r = await this.room(slot).catch(e => { this.rooms.get(slot)?.win?.close(); this.rooms.delete(slot); throw e; }), id = 'r' + ++this.n; if (signal?.aborted) throw fault('stopped', 'Angehalten.');
     const stop = () => { r.win.send('studio', { id, what: 'stop' }); this.jobs.get(id)?.no(fault('stopped', 'Angehalten.')); this.jobs.delete(id); };
     signal?.addEventListener('abort', stop, { once: true });
     try { return await new Promise((ok, no) => { this.jobs.set(id, { slot, ok, no, say, write }); r.win.send('studio', { id, what, x }); }); }
@@ -29,6 +29,6 @@ class Studio {
     if (type === 'say') j.say(...a); else if (type === 'write') return j.write(...a);
     else { this.jobs.delete(id); if (type === 'done') j.ok(a[0]); else j.no(fault(a[1] || 'broken', a[0])); }
   }
-  end() { for (const r of this.rooms.values()) r.win.close(); this.rooms.clear(); }
+  end() { for (const r of this.rooms.values()) r.win?.close(); this.rooms.clear(); }
 }
 module.exports = { Studio };

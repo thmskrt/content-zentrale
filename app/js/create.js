@@ -74,7 +74,7 @@ function GoOn({ list: [i, ...rest] }) {
 
 // The big picture on top of the work page, with the way into every step
 function Stage({ i, children, cls = '' }) {
-  const { at, chs } = placesOf(i), h = here(), clip = i.kind === 'clip', pic = i.base && !S.phone ? { ...i, id: i.id + '/', cover: i.base, drawn: isDrawn(i) && i.base } : i; // the title stands large on it, so the one without the writing of the thumbnail (pack.js)
+  const { at, chs } = placesOf(i), h = here(), clip = i.kind === 'clip', pic = i.base ? { ...i, id: i.id + '/', cover: i.base, drawn: isDrawn(i) && i.base } : i; // the title stands large on it, so the one without the writing of the thumbnail (pack.js)
   return html`<section class=${`stage work${clip ? ' clip' : ''}${i.cover ? '' : ' bare'} ${cls}`} data-id=${i.id}>
     ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(pic.cover, false, 480)} />`}<${Pic} key=${pic.cover} i=${pic} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
     ${children || html`<div class="stage-in">

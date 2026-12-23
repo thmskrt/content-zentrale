@@ -75,7 +75,7 @@ function plateOf(title, clip) {
   const p = { box: `0 0 ${W} ${H}`, art: (by || SCENES[n])[1](W, H, r, x) }; plates.set(key, p); return p;
 }
 function Plate({ i }) {
-  const p = plateOf(i.title || '', i.kind === 'clip'), now = !!i.id && S.images.now === i.id;
+  const p = plateOf(i.title || '', i.kind === 'clip'), now = !!i.id && (S.images.now === i.id || !!jobFor(i, 'cover') && isWorking(jobFor(i, 'cover')));
   return html`<span class=${'nopic' + (now ? ' painting' : '')}><svg viewBox=${p.box} preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: p.art }} />${now && html`<em>Wird gemalt</em>`}</span>`;
 }
 

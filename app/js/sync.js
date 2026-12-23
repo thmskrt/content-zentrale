@@ -177,7 +177,7 @@ const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/, PICTURE = /^asset:([0-9a-f-]{36
 const codeOf = l => ['cz1', l.repo, l.token, l.key].join('|');
 function readCode(s) { const [v, repo, token, key] = String(s).trim().split('|'); return v === 'cz1' && REPO.test(repo) && /^[A-Za-z0-9_]{20,}$/.test(token) && /^[A-Za-z0-9_-]{43}$/.test(key) ? { repo, token, key } : null; }
 // The pictures that entries point to, newest first
-const picturesOf = (all, more = []) => [...new Set([...(all.channels || []), ...[...(all.items || [])].sort((a, b) => (a.made || '') < (b.made || '') ? 1 : -1), ...more].flatMap(x => PICTURE.exec(x.cover || '')?.[1] || []))];
+const picturesOf = (all, more = []) => [...new Set([...(all.channels || []), ...[...(all.items || [])].sort((a, b) => (a.made || '') < (b.made || '') ? 1 : -1), ...more].flatMap(x => [x.cover, x.base].flatMap(c => PICTURE.exec(c || '')?.[1] || [])))];
 
 const Abgleich = { KINDS, same, merge, joinAll, sameAll, copy, newKey, lock, unlock, seal, open, Repo, Sync, codeOf, readCode, picturesOf, fault, REPO, FILE };
 if (typeof module === 'object') module.exports = Abgleich; else root.Abgleich = Abgleich;

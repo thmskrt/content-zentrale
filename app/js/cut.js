@@ -217,7 +217,7 @@ function CutStep({ i }) {
   const text = Secs.scriptOf(i); if (!wordsIn(text)) return html`${scenes}<p class="hint">${canEngine() ? 'Steht das Skript, entsteht hier zu jedem Abschnitt eine Szene. Aus einzelnen Sätzen kannst du Clips machen.' : 'Steht das Skript, kannst du hier Sätze anklicken und daraus Clips machen.'}</p>`;
   const list = [...marks].map(t => ({ t, at: lineAt(text, t) ?? 0, clip: D().items.find(x => x.kind === 'clip' && x.parent === i.id && x.quote === t) })).sort((a, b) => a.at - b.at);
   const make = m => {
-    const chs = D().channels.filter(c => c.own && c.open), o = addItem({ title: m.t, kind: 'clip', state: 'work', cover: isDrawn(i) ? null : i.cover, parent: i.id }); Object.assign(o, { quote: m.t, pos: i.pos || '66% 50%', posts: chs.map(c => ({ ch: c.id, at: null })) });
+    const chs = D().channels.filter(c => c.own && c.open), o = addItem({ title: m.t, kind: 'clip', state: 'work', cover: isDrawn(i) ? null : i.base || i.cover, parent: i.id }); Object.assign(o, { quote: m.t, pos: i.pos || '66% 50%', posts: chs.map(c => ({ ch: c.id, at: null })) });
     o.tasks.moment.forEach(t => t.done = true); save(o); draw(); toast('Clip angelegt', () => { D().items.splice(D().items.indexOf(o), 1); own.drop('items', o.id); });
   };
   return html`${scenes}<h3 class="sub">Stellen für Clips</h3>
