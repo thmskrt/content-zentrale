@@ -90,6 +90,7 @@ window.zentrale = {
   async picture(bytes) { const id = crypto.randomUUID() + '.jpg', b = bytes.slice(0); await write('bild', id, b); urls.set(id, URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))); outbox = [...outbox, id]; await write('box', 'outbox', outbox); return id; },
   pictureUrl, pair, sync: run, connect: mac, disconnect: mac, client: mac, signIn: mac, signOut: mac,
   retention: async vid => figures?.curves?.[vid] || null,
+  detail: async (vid, n) => figures?.details?.[vid || 'alle' + (+n || 0)] || null,
   copy: text => navigator.clipboard.writeText(text),
   async restart() { const r = await navigator.serviceWorker?.getRegistration(); if (r?.waiting) { fresh = true; r.waiting.postMessage('go'); } else location.reload(); },
   async open(url) { window.open(url, '_blank', 'noopener'); },

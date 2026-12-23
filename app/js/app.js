@@ -5,7 +5,7 @@ function App() {
   if (S.gate) return html`<${S.gate} />`;
   return html`<${Guide} />
     <main id="main" tabindex="-1" aria-labelledby=${'tab-' + S.tab}><${v} key=${S.mode + S.tab + here().v + (here().id || '')} /></main>
-    ${S.sheet?.type === 'create' && html`<${CreateSheet} />`}${S.sheet?.type === 'search' && html`<${SearchSheet} />`}${S.sheet?.type === 'connect' && html`<${ConnectSheet} />`}${S.sheet?.type === 'phone' && html`<${PhoneSheet} />`}${S.sheet?.type === 'link' && html`<${LinkSheet} />`}
+    ${S.sheet?.type === 'create' && html`<${CreateSheet} />`}${S.sheet?.type === 'search' && html`<${SearchSheet} />`}${S.sheet?.type === 'connect' && html`<${ConnectSheet} />`}${S.sheet?.type === 'phone' && html`<${PhoneSheet} />`}${S.sheet?.type === 'seen' && html`<${SeenSheet} />`}${S.sheet?.type === 'link' && html`<${LinkSheet} />`}
     <${Newer} /><${Toast} />`;
 }
 

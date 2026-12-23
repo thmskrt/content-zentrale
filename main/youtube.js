@@ -1,6 +1,7 @@
 // Turns YouTube's answers into the few shapes the page draws. No Electron in here, so it can be tested on its own.
 const DATA = 'https://www.googleapis.com/youtube/v3', STATS = 'https://youtubeanalytics.googleapis.com/v2/reports', BULK = 'https://youtubereporting.googleapis.com/v1';
 const REACH = 'channel_reach_basic_a1', DAY = 864e5;
+const { addDay, addViews } = require('./trail.js'), LAST = 50, ALL = 200; // uploads of a watched channel looked at every time, and once a day
 
 const q = o => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v != null))).toString();
 const day = d => new Date(d).toLocaleDateString('sv-SE');
@@ -31,7 +32,7 @@ class YouTube {
   async videos(ids) {
     const out = [];
     for (let k = 0; k < ids.length; k += 50) out.push(...(await this.data('videos', { part: 'snippet,contentDetails,statistics,status', id: ids.slice(k, k + 50).join(','), maxResults: 50 })).items);
-    return out.map(v => ({ vid: v.id, title: v.snippet.title, at: v.snippet.publishedAt, live: v.snippet.liveBroadcastContent !== 'none', open: v.status?.privacyStatus === 'public', dur: seconds(v.contentDetails?.duration), views: +v.statistics?.viewCount || 0, likes: v.statistics?.likeCount != null ? +v.statistics.likeCount : null, cover: picture(v.snippet.thumbnails) }));
+    return out.map(v => ({ vid: v.id, title: v.snippet.title, at: v.snippet.publishedAt, live: v.snippet.liveBroadcastContent !== 'none', open: v.status?.privacyStatus === 'public', dur: seconds(v.contentDetails?.duration), views: +v.statistics?.viewCount || 0, likes: v.statistics?.likeCount != null ? +v.statistics.likeCount : null, comments: v.statistics?.commentCount != null ? +v.statistics.commentCount : null, cover: picture(v.snippet.thumbnails) }));
   }
 
   // One's own channel: totals, one row per day, one row per video, thumbnail reach
@@ -54,6 +55,30 @@ class YouTube {
   async retention(vid, from) {
     const r = await this.stats({ startDate: day(from), endDate: day(Date.now()), dimensions: 'elapsedVideoTimeRatio', metrics: 'audienceWatchRatio', filters: `video==${vid}` });
     return r.sort((a, b) => a.elapsedVideoTimeRatio - b.elapsedVideoTimeRatio).map(x => x.audienceWatchRatio);
+  }
+
+  // Everything YouTube knows about one video, or about the whole channel (vid null) in the last days.
+  // Each part is asked for on its own: what a small video does not have yet stays empty and the rest still comes.
+  async detail(vid, from) {
+    const range = { startDate: day(from), endDate: day(Date.now()) }, only = vid ? `video==${vid}` : null, W = 'views,estimatedMinutesWatched';
+    const ask = o => this.stats({ ...range, filters: only, ...o }).catch(e => { if (e.status === 400) return []; throw e; });
+    const [sum, days, from1, words, lands, devices, people, subs] = await Promise.all([
+      ask({ metrics: W + ',averageViewDuration,averageViewPercentage,likes,comments,shares,subscribersGained,subscribersLost' }),
+      ask({ dimensions: 'day', metrics: W, sort: 'day' }),
+      ask({ dimensions: 'insightTrafficSourceType', metrics: W, sort: '-views' }),
+      ask({ dimensions: 'insightTrafficSourceDetail', metrics: W, sort: '-views', maxResults: 10, filters: [only, 'insightTrafficSourceType==YT_SEARCH'].filter(Boolean).join(';') }),
+      ask({ dimensions: 'country', metrics: W, sort: '-views' }),
+      ask({ dimensions: 'deviceType', metrics: W, sort: '-views' }),
+      ask({ dimensions: 'ageGroup,gender', metrics: 'viewerPercentage' }),
+      ask({ dimensions: 'subscribedStatus', metrics: W }),
+    ]);
+    const s = sum[0], list = (l, k) => l.filter(r => r.views > 0).map(r => [r[k], r.views]);
+    return {
+      at: Date.now(), sum: s ? { views: s.views, hours: s.estimatedMinutesWatched / 60, seconds: s.averageViewDuration, hold: s.averageViewPercentage, likes: s.likes, comments: s.comments, shares: s.shares, gained: s.subscribersGained, lost: s.subscribersLost } : null,
+      days: days.map(r => ({ d: r.day, views: r.views, hours: r.estimatedMinutesWatched / 60 })),
+      sources: list(from1, 'insightTrafficSourceType'), words: list(words, 'insightTrafficSourceDetail'), lands: list(lands, 'country').slice(0, 12), devices: list(devices, 'deviceType'),
+      people: people.map(r => [r.ageGroup, r.gender, r.viewerPercentage]), subs: list(subs, 'subscribedStatus'),
+    };
   }
 
   // How often thumbnails were seen and clicked. YouTube only hands this out as a daily file that has to be ordered once.
@@ -80,14 +105,18 @@ class YouTube {
     return keep;
   }
 
-  // A channel one only watches: what is usual there, and its latest videos
-  async watch(handle) {
+  // A channel one only watches: what is usual there, its latest videos, and how it grew since the first visit
+  async watch(handle, old, now = Date.now()) {
     const clean = handle.replace(/^@/, ''), by = /^UC[\w-]{22}$/.test(clean) ? { id: clean } : { forHandle: '@' + clean };
     const ch = (await this.data('channels', { part: 'snippet,statistics,contentDetails', ...by })).items?.[0]; if (!ch) return { missing: true };
-    const list = (await this.videos(await this.uploads(ch.contentDetails.relatedPlaylists.uploads, 50))).filter(v => v.open && !v.live);
+    const same = old?.id === ch.id ? old : null, deep = !same?.all || now - (same.deep || 0) > DAY;
+    const last = (await this.videos(await this.uploads(ch.contentDetails.relatedPlaylists.uploads, deep ? ALL : LAST))).filter(v => v.open && !v.live), list = last.slice(0, LAST);
     // Shorts and long videos draw very different numbers. Compare with the kind the channel mostly makes.
     const long = list.filter(v => v.dur > 180), pick = long.length >= 5 ? long : list, settled = pick.filter(v => Date.now() - new Date(v.at) > 7 * DAY);
-    return { id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || handle, face: picture(ch.snippet.thumbnails), bio: ch.snippet.description || '', count: +ch.statistics.videoCount || 0, fans: +ch.statistics.subscriberCount || 0, usual: median((settled.length >= 3 ? settled : pick).map(v => v.views)), videos: pick.slice(0, 30).map(({ vid, title, at, views, cover }) => ({ vid, title, at, views, cover })) };
+    const slim = ({ vid, title, at, views, likes, comments, dur, cover }) => ({ vid, title, at, views, likes, comments, dur, cover }), seen = new Set(last.map(v => v.vid)), oldest = last.at(-1)?.at;
+    const all = [...last.map(slim), ...(deep ? [] : same.all.filter(v => !seen.has(v.vid) && (!oldest || v.at < oldest)))]; // what is missing among the latest was taken down
+    const total = { fans: ch.statistics.hiddenSubscriberCount ? null : +ch.statistics.subscriberCount || 0, views: +ch.statistics.viewCount || 0, n: +ch.statistics.videoCount || 0 };
+    return { all, deep: deep ? now : same.deep, total, since: ch.snippet.publishedAt || null, days: addDay(same?.days, total, now), trail: addViews(same?.trail, all, now), at: now, id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || handle, face: picture(ch.snippet.thumbnails), bio: ch.snippet.description || '', count: +ch.statistics.videoCount || 0, fans: +ch.statistics.subscriberCount || 0, usual: median((settled.length >= 3 ? settled : pick).map(v => v.views)), videos: pick.slice(0, 30).map(({ vid, title, at, views, cover }) => ({ vid, title, at, views, cover })) };
   }
 }
 
@@ -114,7 +143,7 @@ function videosOf(list, byVideo, reach) {
   const by = new Map(byVideo.map(r => [r.video, r]));
   return list.filter(v => v.open && !v.live).map(v => {
     const a = by.get(v.vid), s = seen[v.vid];
-    return { ...v, clip: a?.creatorContentType ? /short/i.test(a.creatorContentType) : v.dur > 0 && v.dur <= 60, hold: a ? Math.min(100, a.averageViewPercentage) : null, fans: a ? a.subscribersGained : null, ctr: s?.[0] ? s[1] / s[0] * 100 : null };
+    return { ...v, clip: a?.creatorContentType ? /short/i.test(a.creatorContentType) : v.dur > 0 && v.dur <= 60, hold: a ? Math.min(100, a.averageViewPercentage) : null, fans: a ? a.subscribersGained : null, ctr: s?.[0] ? s[1] / s[0] * 100 : null, shown: s?.[0] || null };
   });
 }
 module.exports = { YouTube, daysOf, videosOf, csv, seconds, median, picture };

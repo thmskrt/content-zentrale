@@ -334,7 +334,7 @@ function Phone() {
   const list = sectionsOf(S.tab), h = here(), t = S.sheet?.type;
   return html`<div class="deck" id="deck"><${Pages} key=${S.mode + S.tab} list=${list} /><${Head} /><${Dock} key=${list.length} list=${list} /></div>
     <div class="over-room">${h.v === 'video' && h.id && html`<${Over} key=${h.id} id=${h.id} />`}</div>
-    ${t === 'create' && html`<${CreateSheet} />`}${t === 'search' && html`<${SearchSheet} />`}${t === 'neu' && html`<${ChannelSheet} />`}${t === 'connect' && html`<${ConnectSheet} />`}${t === 'link' && html`<${LinkSheet} />`}
+    ${t === 'create' && html`<${CreateSheet} />`}${t === 'search' && html`<${SearchSheet} />`}${t === 'neu' && html`<${ChannelSheet} />`}${t === 'connect' && html`<${ConnectSheet} />`}${t === 'seen' && html`<${SeenSheet} />`}${t === 'link' && html`<${LinkSheet} />`}
     <${Newer} /><${Toast} />`;
 }
 S.shell = Phone; S.arrive = () => Pager.set(section());

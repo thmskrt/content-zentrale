@@ -1,0 +1,39 @@
+// The new-tab page. As in a browser the places one goes to stand there already: his own channels first, then those he observes.
+// The field on top finds one of them or opens another one.
+
+const HOSTS = [['yt', /youtu\.?be/], ['tt', /tiktok\./], ['ig', /instagram\./], ['sc', /snapchat\./], ['tw', /twitch\./], ['x', /(^|\/|\.)(x|twitter)\.com/]];
+const showChannel = c => { if (S.phone || !c.open) openTab(c); else go({}, c.id); };
+
+function Door({ c, first }) {
+  const line = c.own ? isLive(c) ? `${short(c.fans)} ${PLATFORMS[c.p].fans}` : stateOf(c.p).signed && !stateOf(c.p).mine ? 'Wird geladen' : c.fans ? `${short(c.fans)} ${PLATFORMS[c.p].fans}` : S.mode === 'own' && WANTS[c.p] ? 'Noch nicht verbunden' : 'Von Hand gepflegt' : c.usual ? `üblich ${short(c.usual)} Aufrufe` : PLATFORMS[c.p].name;
+  const name = c.own ? tabName(c) : c.name;
+  return html`<button type="button" class=${'door' + (first ? ' first' : '')} data-door=${c.id} aria-label=${`${name} öffnen`} onClick=${() => showChannel(c)}><${Face} c=${c} s=${c.own ? 60 : 44} /><span><b>${name}</b><em>${line}${c.own && c.name && !name.startsWith(c.name) ? ' · ' + c.name : ''}</em></span></button>`;
+}
+
+function NewTab() {
+  const pre = S.preset || {}, [t, setT] = useState(''), [p, setP] = useState(pre.p || 'yt'), [said, setMine] = useState(pre.own);
+  useEffect(() => { delete S.preset; }, []);
+  const all = D().channels, q = t.trim().toLowerCase().replace(/^@/, ''), exactly = /[@/]/.test(t), found = c => !q || [c.name, c.handle, PLATFORMS[c.p].name].some(x => x?.toLowerCase().includes(q));
+  const mine0 = all.filter(c => c.own), own0 = sorted(mine0, c => isLive(c) ? 0 : 1).filter(found), seen = sorted(all.filter(c => !c.own), c => c.closed || 0, true).filter(found), hit = q && !exactly ? own0[0] || seen[0] : null;
+  // A platform that is connected already has its channel. A new name there is most likely somebody else's
+  const mine = said ?? !mine0.some(c => c.p === p && isLive(c)), missing = S.mode === 'own' && !S.phone && !q ? ['yt', ...NETS].filter(x => !stateOf(x).signed && !mine0.some(c => c.p === x)) : [];
+  const type = v => { setT(v); const f = HOSTS.find(([, re]) => re.test(v.toLowerCase())); if (f) setP(f[0]); };
+  const handle = (/@([\w.-]+)/.exec(t) || /\/([\w.-]+)\/?$/.exec(t.trim()) || [, t.trim().replace(/\s+/g, '')])[1];
+  const add = () => {
+    if (!handle) return; const old = all.find(c => c.p === p && c.handle?.toLowerCase() === '@' + handle.toLowerCase());
+    // a platform the brand is not on yet joins the brand, a second channel on the same platform stands for itself
+    const kin = mine && all.find(x => x.own && x.brand && !all.some(y => y.own && y.brand === x.brand && y.p === p));
+    const c = old || { id: 'k' + uid().slice(1), p, ...(kin && { brand: kin.brand }), name: /[@/]/.test(t) ? handle : t.trim(), handle: '@' + handle, own: mine, takt: PLATFORMS[p].wide ? 1 : 3, usual: 0, fans: 0 };
+    if (!old) all.push(c); openTab(c);
+  };
+  return html`<div class="page newtab"><form onSubmit=${e => { e.preventDefault(); hit ? showChannel(hit) : add(); }}>
+    <h1><label for="new-handle">Welcher Kanal?</label></h1>
+    <input id="new-handle" class="giant" autocomplete="off" autocapitalize="off" spellcheck=${false} placeholder="Suchen, @name oder Link" value=${t} onInput=${e => type(e.currentTarget.value)} /></form>
+  ${own0.length + missing.length > 0 && html`<section class="shelf"><header><h2>Deine Kanäle</h2></header><div class="doors big">${own0.map(c => html`<${Door} key=${c.id} c=${c} first=${c === hit} />`)}
+    ${missing.map(x => html`<button type="button" key=${x} class="door off" onClick=${() => openSheet({ type: 'connect', p: x })}><span class="door-m"><${Mark} p=${x} s=${26} /></span><span><b>${PLATFORMS[x].name}</b><em>Verbinden</em></span></button>`)}</div></section>`}
+  ${seen.length > 0 && html`<section class="shelf"><header><h2>Beobachtet</h2></header><div class="doors">${seen.map(c => html`<${Door} key=${c.id} c=${c} first=${c === hit} />`)}</div></section>`}
+  ${q && html`<section class="shelf other"><header><h2>${hit ? `Oder „${handle}“ neu öffnen` : `„${handle}“ öffnen`}</h2></header>
+    <div class="plats" role="group" aria-label="Plattform">${Object.entries(PLATFORMS).map(([id, x]) => html`<button type="button" key=${id} aria-pressed=${p === id} onClick=${() => setP(id)}><${Mark} p=${id} s=${28} /><span>${x.name}</span></button>`)}</div>
+    <footer><${Seg} label="Wem gehört der Kanal" value=${mine} options=${[[true, 'Mein Kanal'], [false, 'Nur beobachten']]} onPick=${setMine} /><button type="button" class=${'pill' + (hit ? ' ghost' : '')} disabled=${!handle} onClick=${add}>Öffnen</button></footer></section>`}
+  </div>`;
+}

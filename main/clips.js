@@ -1,6 +1,7 @@
 // TikTok and Instagram: totals of the account and of every clip. Both only tell the total so far,
 // so the daily curve is made here, from the difference between two visits.
 const crypto = require('node:crypto'), { askInBrowser, NeedsLogin } = require('./login.js');
+const { addDay, addViews } = require('./trail.js'), { median } = require('./youtube.js');
 const DAY = 864e5, day = d => new Date(d).toLocaleDateString('sv-SE');
 const firstLine = t => { const l = (t || '').split('\n').map(x => x.replace(/#[^\s#]+/g, '').trim()).find(Boolean) || ''; return l.length > 100 ? l.slice(0, 97).trimEnd() + ' …' : l; };
 
@@ -41,7 +42,7 @@ class TikTok {
       const d = await this.call('video/list/?fields=id,title,video_description,create_time,duration,cover_image_url,view_count,like_count,comment_count,share_count', { max_count: 20, ...(cursor && { cursor }) });
       videos.push(...(d.videos || [])); cursor = d.has_more ? d.cursor : null;
     } while (cursor && videos.length < 500);
-    return { channel: { id: user.open_id, name: user.display_name, handle: null, fans: user.follower_count ?? 0, count: user.video_count ?? null, face }, videos: videos.map(v => ({ vid: String(v.id), title: firstLine(v.title || v.video_description), at: new Date(v.create_time * 1000).toISOString(), dur: v.duration || null, views: v.view_count ?? null, likes: v.like_count ?? null, cover: v.cover_image_url || null })) };
+    return { channel: { id: user.open_id, name: user.display_name, handle: null, fans: user.follower_count ?? 0, count: user.video_count ?? null, face }, videos: videos.map(v => ({ vid: String(v.id), title: firstLine(v.title || v.video_description), at: new Date(v.create_time * 1000).toISOString(), dur: v.duration || null, views: v.view_count ?? null, likes: v.like_count ?? null, comments: v.comment_count ?? null, shares: v.share_count ?? null, cover: v.cover_image_url || null })) };
   }
 }
 
@@ -71,7 +72,7 @@ class Instagram {
     const q = new URLSearchParams(Object.entries({ ...o, access_token: box.token }).filter(([, v]) => v != null)), r = await this.fetch(`${DOORS[box.door]}${path}?${q}`), d = await r.json().catch(() => ({}));
     if (r.ok && !d.error) return d;
     if (d.error?.code === 190) throw new NeedsLogin();
-    throw Object.assign(new Error([4, 17, 32, 613].includes(d.error?.code) ? 'Instagram bremst gerade. In einer Stunde geht es weiter.' : `Instagram antwortet mit einem Fehler: ${d.error?.message || r.status}`), { kind: 'service', status: r.status });
+    throw Object.assign(new Error([4, 17, 32, 613].includes(d.error?.code) ? 'Instagram bremst gerade. In einer Stunde geht es weiter.' : `Instagram antwortet mit einem Fehler: ${d.error?.message || r.status}`), { kind: 'service', status: r.status, code: d.error?.code });
   }
   // The sixty-day key is renewed every week, so it never runs out while the app is used
   async renew() {
@@ -80,7 +81,7 @@ class Instagram {
   }
   async read(old) {
     await this.renew();
-    const { id } = this.vault.get(), me = await this.call('/' + id, { fields: 'id,username,name,followers_count' }), face = await this.call('/' + id, { fields: 'profile_picture_url' }).then(x => x.profile_picture_url, () => null), about = await this.call('/' + id, { fields: 'biography,media_count' }).catch(() => ({})), media = []; let next = `/${id}/media`, o = { fields: 'id,caption,media_type,media_product_type,timestamp,thumbnail_url,like_count', limit: 50 };
+    const { id } = this.vault.get(), me = await this.call('/' + id, { fields: 'id,username,name,followers_count' }), face = await this.call('/' + id, { fields: 'profile_picture_url' }).then(x => x.profile_picture_url, () => null), about = await this.call('/' + id, { fields: 'biography,media_count' }).catch(() => ({})), media = []; let next = `/${id}/media`, o = { fields: 'id,caption,media_type,media_product_type,timestamp,thumbnail_url,like_count,comments_count', limit: 50 };
     while (next && media.length < 300) {
       const d = await this.call(next, o); media.push(...(d.data || []));
       const after = d.paging?.next && d.paging.cursors?.after; if (!after) next = null; o = { ...o, after };
@@ -91,11 +92,27 @@ class Instagram {
       insights[m.id] = had && Date.now() - had.at < (age < 14 * DAY ? 0 : DAY) ? had : await this.insight(m.id, had); // young clips every time, old ones once a day
     }
     const u = Object.values(insights).some(x => x.skip > 1) ? 1 : 100;
-    return { insights, channel: { id, name: me.name || me.username, handle: '@' + me.username, fans: me.followers_count ?? 0, bio: about.media_count == null ? null : about.biography || '', count: about.media_count ?? null, face }, videos: list.map(m => { const x = insights[m.id]; return { vid: m.id, title: firstLine(m.caption), at: new Date(m.timestamp).toISOString(), dur: null, views: x.views ?? null, likes: m.like_count ?? null, stay: x.skip != null ? 100 - x.skip * u : null, cover: m.thumbnail_url || null }; }) };
+    return { insights, channel: { id, name: me.name || me.username, handle: '@' + me.username, fans: me.followers_count ?? 0, bio: about.media_count == null ? null : about.biography || '', count: about.media_count ?? null, face }, videos: list.map(m => { const x = insights[m.id]; return { vid: m.id, title: firstLine(m.caption), at: new Date(m.timestamp).toISOString(), dur: null, views: x.views ?? null, likes: m.like_count ?? null, comments: m.comments_count ?? null, shares: x.shares ?? null, saved: x.saved ?? null, reach: x.reach ?? null, watch: x.watch ?? null, stay: x.skip != null ? 100 - x.skip * u : null, cover: m.thumbnail_url || null }; }) };
+  }
+  // Another creator's or company's account by its name. Only keys for graph.facebook.com may ask that, and private people are not shown
+  get looks() { const b = this.vault.get(); return !!b.token && b.door === 'fb'; }
+  async watch(handle, old, now = Date.now()) {
+    const name = handle.replace(/^@/, ''); if (!/^[\w.]{1,30}$/.test(name)) return { missing: true };
+    const ask = async (user, post) => (await this.call('/' + this.vault.get().id, { fields: `business_discovery.username(${name}){${user}media.limit(50){${post}}}` })).business_discovery;
+    const post = 'id,caption,timestamp,media_type,like_count,comments_count'; let b;
+    try { b = await ask('id,username,name,biography,profile_picture_url,followers_count,media_count,', post + ',view_count,permalink,media_url,thumbnail_url').catch(e => { if (e.status === 400) return ask('id,username,name,followers_count,media_count,', post + ',view_count'); throw e; }); }
+    catch (e) { if ([100, 110].includes(e.code)) return { missing: true }; throw e; } // 110: no such name, or a private person
+    if (!b) return { missing: true };
+    const same = old?.id === b.id ? old : null, all = (b.media?.data || []).map(m => ({ vid: m.id, title: firstLine(m.caption), at: new Date(m.timestamp).toISOString(), views: m.view_count ?? null, likes: m.like_count ?? null, comments: m.comments_count ?? null, dur: null, link: m.permalink || null, clip: m.media_type === 'VIDEO', cover: m.thumbnail_url || (m.media_type !== 'VIDEO' && m.media_url) || null }));
+    const total = { fans: b.followers_count ?? null, n: b.media_count ?? null }, clips = all.filter(v => v.clip && v.views != null), settled = clips.filter(v => now - new Date(v.at) > 7 * DAY);
+    return { id: b.id, name: b.name || b.username, handle: '@' + b.username, face: b.profile_picture_url || null, bio: b.biography ?? null, count: total.n, fans: total.fans || 0, total, at: now, usual: median((settled.length >= 3 ? settled : clips).map(v => v.views)), all, days: addDay(same?.days, total, now), trail: addViews(same?.trail, all, now), videos: clips.slice(0, 30).map(({ vid, title, at, views, cover }) => ({ vid, title: title || 'Clip', at, views, cover })) };
   }
   async insight(id, had) {
     const get = async metric => Object.fromEntries((await this.call(`/${id}/insights`, { metric })).data.map(x => [x.name, x.values?.[0]?.value ?? x.total_value?.value]));
-    try { const v = await get('views,reels_skip_rate').catch(e => { if (e.status === 400) return get('views'); throw e; }); return { at: Date.now(), views: v.views, skip: v.reels_skip_rate ?? null }; }
+    // Not every clip knows every figure, and one unknown name spoils the whole question. So it is asked again with fewer
+    const MORE = 'shares,saved,reach', ASK = [`views,reels_skip_rate,${MORE},ig_reels_avg_watch_time`, `views,reels_skip_rate,${MORE}`, `views,${MORE}`, 'views,reels_skip_rate', 'views'], first = this.level || 0;
+    const less = k => get(ASK[k]).then(v => { if (this.last === k) this.level = k; this.last = k; return v; }, e => { if (e.status === 400 && k < ASK.length - 1) return less(k + 1); throw e; }); // two in a row settle where the next one starts
+    try { const v = await less(first); return { at: Date.now(), views: v.views, skip: v.reels_skip_rate ?? null, shares: v.shares ?? null, saved: v.saved ?? null, reach: v.reach ?? null, watch: v.ig_reels_avg_watch_time != null ? v.ig_reels_avg_watch_time / 1000 : null }; }
     catch (e) { if (e.kind === 'login' || e.status !== 400) throw e; return had || { at: Date.now(), views: null, skip: null }; }
   }
 }

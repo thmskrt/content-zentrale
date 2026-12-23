@@ -1,4 +1,4 @@
-// Plan, Analyse and the new-tab page. The front pages of the tabs live in home.js, create.js and radar.js.
+// Plan and Analyse. The front pages of the tabs live in home.js, create.js and radar.js, the closer figures in stats.js.
 
 const byDate = l => sorted(l, i => nextPost(i)?.at || '9');
 const byNew = l => sorted(l, i => nextPost(i)?.at || '', true);
@@ -104,7 +104,7 @@ const rateOf = rows => sumOf(rows, 'shown') ? sumOf(rows, 'clicks') / sumOf(rows
 function Analyse() {
   if (S.mode === 'own' && S.own.state !== 'ok') return html`<${Waiting} />`;
   const c = chan(S.tab), h = here();
-  if (S.mode === 'own') return html`<div class="page analyse">${c ? html`<${Mine} key=${c.id} c=${c} />` : html`<${Totals} />`}${(!c || c.p !== 'yt' || isLive(c) || D().log.some(l => l.ch === c.id)) && html`<${Second} c=${c} />`}</div>`;
+  if (S.mode === 'own') return html`<div class="page analyse">${c ? html`<${Mine} key=${c.id} c=${c} />` : html`<${Totals} />`}${(!c || c.p !== 'yt' || isLive(c) || D().log.some(l => l.ch === c.id)) && html`<${Second} c=${c} />`}${c && html`<${Every} key=${'e' + c.id} c=${c} /><${Viewers} key=${'v' + c.id} c=${c} />`}</div>`;
   return html`<div class="page analyse">${c ? html`<${Numbers} c=${c} />` : html`<${Totals} />`}<${Second} c=${c} /></div>`;
 }
 const RangePick = () => { const h = here(); return html`<${Seg} label="Zeitraum" value=${h.range ?? 28} options=${RANGES} onPick=${v => { h.range = v; draw(); }} />`; };
@@ -222,31 +222,4 @@ function OwnNumbers({ c }) {
     ${rows.length === 1 && !open && html`<p class="hint">Mit dem nächsten Eintrag beginnt hier die Kurve. Einmal pro Woche reicht.</p>`}
     ${rows.length > 1 && html`<${LineChart} key=${m[0]} rows=${rows} fmt=${exact} dots goal=${target && { v: target, label: rows.at(-1).v >= target ? `${num(target)} erreicht` : `Ziel ${num(target)}` }} label=${m[1]} />`}
   </${ChartFrame}></section>`;
-}
-
-/* ---------- new tab ---------- */
-
-const HOSTS = [['yt', /youtu\.?be/], ['tt', /tiktok\./], ['ig', /instagram\./], ['sc', /snapchat\./], ['tw', /twitch\./], ['x', /(^|\/|\.)(x|twitter)\.com/]];
-function NewTab() {
-  const pre = S.preset || {}, [t, setT] = useState(''), [p, setP] = useState(pre.p || 'yt'), [mine, setMine] = useState(pre.own ?? true);
-  useEffect(() => { delete S.preset; }, []);
-  const closed = sorted(D().channels.filter(c => !c.open && c.closed), c => c.closed, true); // a channel only followed on the radar was never a tab
-  const type = v => { setT(v); const f = HOSTS.find(([, re]) => re.test(v.toLowerCase())); if (f) setP(f[0]); };
-  const handle = (/@([\w.-]+)/.exec(t) || /\/([\w.-]+)\/?$/.exec(t.trim()) || [, t.trim().replace(/\s+/g, '')])[1];
-  const open = e => {
-    e.preventDefault(); if (!handle) return;
-    const old = D().channels.find(c => c.p === p && c.handle?.toLowerCase() === '@' + handle.toLowerCase());
-    // a platform the brand is not on yet joins the brand, a second channel on the same platform stands for itself
-    const kin = mine && D().channels.find(x => x.own && x.brand && !D().channels.some(y => y.own && y.brand === x.brand && y.p === p));
-    const c = old || { id: 'k' + uid().slice(1), p, ...(kin && { brand: kin.brand }), name: /[@/]/.test(t) ? handle : t.trim(), handle: '@' + handle, own: mine, takt: PLATFORMS[p].wide ? 1 : 3, usual: 0, fans: 0 };
-    if (!old) D().channels.push(c); openTab(c);
-  };
-  return html`<div class="page newtab"><form onSubmit=${open}>
-    <h1><label for="new-handle">Welcher Kanal?</label></h1>
-    <input id="new-handle" class="giant" autocomplete="off" autocapitalize="off" spellcheck=${false} placeholder="@name oder Link" value=${t} onInput=${e => type(e.currentTarget.value)} />
-    <div class="plats" role="group" aria-label="Plattform">${Object.entries(PLATFORMS).map(([id, x]) => html`<button type="button" key=${id} aria-pressed=${p === id} onClick=${() => setP(id)}><${Mark} p=${id} s=${28} /><span>${x.name}</span></button>`)}</div>
-    <footer><${Seg} label="Wem gehört der Kanal" value=${mine} options=${[[true, 'Mein Kanal'], [false, 'Nur beobachten']]} onPick=${setMine} /><button class="pill" disabled=${!handle}>Öffnen</button></footer>
-  </form>
-  ${closed.length > 0 && html`<section class="shelf"><header><h2>Geschlossen</h2></header><div class="closed">${closed.map(c => html`<button key=${c.id} onClick=${() => openTab(c)}><${Mark} p=${c.p} s=${20} /><span>${c.own ? tabName(c) : c.name}</span></button>`)}</div></section>`}
-  </div>`;
 }

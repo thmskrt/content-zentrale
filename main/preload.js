@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('zentrale', {
   signIn: () => ask('signIn'),
   signOut: () => ask('signOut'),
   retention: vid => ask('retention', vid),
+  detail: (vid, days) => ask('detail', vid, days),
   images: (what, x) => ask('images', what, x),
   phone: (what, x) => ask('phone', what, x),
   restart: () => ask('restart'),

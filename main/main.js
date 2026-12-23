@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
@@ -34,7 +34,7 @@ const cache = shelf('youtube');
 /* ---------- YouTube ---------- */
 
 let busy = false, again = false, trouble = null;
-const state = () => { const { mine, watched } = cache.get(); return { client: google.hasClient, signed: google.signedIn, busy, trouble, mine: mine && { at: mine.at, channel: mine.channel, days: mine.days, videos: mine.videos, reachOff: mine.reach?.off || null }, watched: watched || {}, radar: scout.state(), net: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.state()])) }; };
+const state = () => { const { mine, watched } = cache.get(); return { client: google.hasClient, signed: google.signedIn, busy, trouble, mine: mine && { at: mine.at, channel: mine.channel, days: mine.days, videos: mine.videos, reachOff: mine.reach?.off || null }, watched: { ...watched, ...nets.ig?.box.get().watched }, radar: scout.state(), net: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.state()])) }; };
 async function sync() {
   if (!google.signedIn) return;
   if (busy) { again = true; return; }
@@ -43,7 +43,7 @@ async function sync() {
     const old = cache.get(), mine = await tube.mine(old.mine), watched = {}; mine.channel.face = await face(mine.channel.face, old.mine?.channel?.face);
     cache.set({ ...cache.get(), mine });
     for (const c of data.all.channels.filter(c => !c.own && c.p === 'yt' && c.handle)) {
-      try { const w = await tube.watch(c.handle); w.face = await face(w.face, old.watched?.[c.id]?.face); watched[c.id] = w; } catch (e) { if (['login', 'quota'].includes(e.kind)) throw e; if (cache.get().watched?.[c.id]) watched[c.id] = cache.get().watched[c.id]; }
+      try { const w = await tube.watch(c.handle, old.watched?.[c.id]); w.face = await face(w.face, old.watched?.[c.id]?.face); watched[c.id] = w; } catch (e) { if (['login', 'quota'].includes(e.kind)) throw e; if (cache.get().watched?.[c.id]) watched[c.id] = cache.get().watched[c.id]; }
     }
     cache.set({ ...cache.get(), watched }); trouble = null;
   } catch (e) {
@@ -64,17 +64,33 @@ const syncAll = () => { sync(); for (const n of Object.values(nets)) n.sync(); }
 const nets = {};
 class Net {
   constructor(name, api) { Object.assign(this, { api, name, box: shelf(name), busy: false, trouble: null }); }
-  state() { const b = this.box.get(); return { client: this.api.hasClient, signed: this.api.ready, busy: this.busy, trouble: this.trouble, mine: b.at && this.api.ready ? { at: b.at, channel: b.channel, days: rowsOf(b.days), videos: b.videos.map(v => ({ ...v, clip: true, cover: b.covers[v.vid] || null })) } : null }; }
+  state() { const b = this.box.get(); return { client: this.api.hasClient, signed: this.api.ready, busy: this.busy, trouble: this.trouble, mine: b.at && this.api.ready ? { at: b.at, channel: b.channel, days: rowsOf(b.days), trail: b.trail || {}, videos: b.videos.map(v => ({ ...v, clip: true, cover: b.covers[v.vid] || null })) } : null, looks: !!this.api.ready && !!this.api.looks }; }
   async sync() {
-    if (!this.api.ready || this.busy) return;
+    if (!this.api.ready) return; if (this.busy) { this.again = true; return; }
     this.busy = true; say('yt', state());
     try {
       const old = this.box.get(), now = await this.api.read(old), covers = {};
       now.channel.face = await face(now.channel.face, old.channel?.face);
       for (const v of now.videos) covers[v.vid] = old.covers?.[v.vid] || await picture(v.cover);
-      this.box.set({ ...now, ...grow(old, now), covers, at: Date.now() }); this.trouble = null;
+      this.box.set({ ...now, ...grow(old, now), covers, trail: addViews(old.channel?.id === now.channel.id ? old.trail : null, now.videos), watched: old.watched, at: Date.now() }); this.trouble = null;
+      if (this.api.looks) await this.watch();
     } catch (e) { this.trouble = e.kind ? { kind: e.kind, text: e.message } : { kind: 'offline', text: `Keine Verbindung zu ${this.name === 'tiktok' ? 'TikTok' : 'Instagram'}.` }; }
-    this.busy = false; say('yt', state());
+    this.busy = false; say('yt', state()); if (this.again) { this.again = false; return this.sync(); }
+  }
+  // Accounts he only watches. One that does not answer keeps its last numbers
+  async watch() {
+    const old = this.box.get().watched || {}, watched = {};
+    for (const c of data.all.channels.filter(c => !c.own && nets[c.p] === this && c.handle)) {
+      const had = old[c.id]; if (had) watched[c.id] = had;
+      try {
+        const w = await this.api.watch(c.handle, had); if (w.missing) { watched[c.id] = w; continue; }
+        w.face = await face(w.face, had?.face); const covers = {};
+        for (const v of w.all.slice(0, 24)) covers[v.vid] = had?.covers?.[v.vid] || await picture(v.cover);
+        for (const v of [...w.all, ...w.videos]) v.cover = covers[v.vid] || null;
+        watched[c.id] = { ...w, covers };
+      } catch (e) { if (e.kind === 'login') throw e; console.error(e.message); }
+    }
+    this.box.set({ ...this.box.get(), watched });
   }
 }
 // Their pictures live behind links that run out after a few hours, so a copy is kept
@@ -97,6 +113,17 @@ async function retention(vid) {
   catch (e) { if (curves[vid]) return curves[vid].l; throw e; }
 }
 
+// The close look at one of his videos, or at his whole YouTube channel over the last n days (vid null)
+async function detail(vid, n) {
+  const { mine, details = {} } = cache.get(), v = vid && mine?.videos.find(x => x.vid === vid); if (!google.signedIn || !mine || (vid && !v)) return null;
+  const key = vid || 'alle' + (+n || 0), had = details[key]; if (had && Date.now() - had.at < 3 * HOUR) return had;
+  const from = vid ? v.at : +n ? Date.now() - n * 24 * HOUR : mine.days[0] ? mine.days[0].d + 'T12:00' : Date.now() - 365 * 24 * HOUR;
+  try {
+    const d = await tube.detail(vid, from), all = { ...cache.get().details, [key]: d };
+    cache.set({ ...cache.get(), details: Object.fromEntries(Object.entries(all).sort(([, a], [, b]) => b.at - a.at).slice(0, 60)) }); return d;
+  } catch (e) { if (had) return had; throw e; }
+}
+
 /* ---------- the iPhone ---------- */
 
 // What the phone shows as figures. Nothing in it opens a door to a service.
@@ -105,12 +132,12 @@ function numbers() {
   if (busy || scout.busy || Object.values(nets).some(n => n.busy)) return null;
   const from = [cache.get(), scout.box.get(), scout.trouble, data.all.log, trouble, google.hasClient, google.signedIn, ...Object.values(nets).flatMap(n => [n.box.get(), n.trouble, n.api.ready])];
   if (counted.at && from.every((x, k) => x === counted[k])) return counted.at; // nothing new since the last time
-  const { busy: _, ...s } = state(), { curves = {} } = cache.get(); counted = from;
-  return counted.at = JSON.parse(JSON.stringify({ state: { ...s, busy: false }, curves: Object.fromEntries(Object.entries(curves).map(([k, c]) => [k, c.l])) }));
+  const { busy: _, ...s } = state(), { curves = {}, details = {} } = cache.get(); counted = from;
+  return counted.at = JSON.parse(JSON.stringify({ state: { ...s, busy: false }, curves: Object.fromEntries(Object.entries(curves).map(([k, c]) => [k, c.l])), details }));
 }
 function adopt(patches) {
-  const before = watching(); data.saveMany(patches.map(([kind, id, , now]) => [kind, id, now])).catch(e => console.error(e)); say('adopt', patches); images?.soon();
-  if (watching() !== before) setTimeout(sync);
+  const before = watching(), ig = watching('ig'); data.saveMany(patches.map(([kind, id, , now]) => [kind, id, now])).catch(e => console.error(e)); say('adopt', patches); images?.soon();
+  if (watching() !== before) setTimeout(sync); if (watching('ig') !== ig) setTimeout(() => nets.ig.sync());
 }
 // Small copies of pictures, made once and kept. A card does not need the full size, a face even less
 const KNOWN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -164,7 +191,7 @@ function begin() {
   });
   answer('restart', () => { app.relaunch(); app.quit(); });
   answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), images: images.state(), full: win.isFullScreen() }));
-  answer('save', async (kind, id, entry) => { const before = kind === 'channels' && watching(), done = data.save(kind, id, entry); if (before !== false && watching() !== before) sync(); phone.soon(); images.soon(); await done; });
+  answer('save', async (kind, id, entry) => { const chans = kind === 'channels', before = chans && watching(), ig = chans && watching('ig'), done = data.save(kind, id, entry); if (chans && watching() !== before) sync(); if (chans && watching('ig') !== ig && nets.ig.api.looks) nets.ig.sync(); phone.soon(); images.soon(); await done; });
   answer('saveMany', list => { phone.soon(); images.soon(); return data.saveMany(list); });
   answer('phone', async (what, x) => { if (what === 'connect') await phone.connect(x); else if (what === 'off') phone.disconnect(); else if (what === 'code') return phone.code(); else if (what === 'look') return phone.look(); else if (what === 'run') await phone.run(); return phone.state(); });
   answer('images', async (what, x) => { if (what === 'connect') await images.connect(x); else if (what === 'off') images.disconnect(); else if (what === 'later') images.later(); return images.state(); });
@@ -177,7 +204,7 @@ function begin() {
   answer('client', text => { google.setClient(String(text)); say('yt', state()); });
   answer('signIn', async () => { await google.signIn(); trouble = null; win?.show(); app.focus({ steal: true }); sync(); });
   answer('signOut', () => { google.signOut(); cache.set({}); scout.clear(); trouble = null; say('yt', state()); });
-  answer('retention', retention);
+  answer('retention', retention); answer('detail', detail);
   answer('open', url => openOutside(url));
 
   menu(); window(); data.backup();
@@ -197,14 +224,14 @@ async function lookNow() {
     else if (a === 'install') tell('Diese Aktualisierung braucht eine neue Installation.', 'Lade die App einmal neu herunter und ersetze sie im Ordner „Programme“. Deine Einträge bleiben.');
   } catch (e) { tell('Gerade nichts gefunden', e.kind || /^net::/.test(e.message) ? 'Keine Verbindung zu GitHub.' : e.message); }
 }
-const watching = () => data.all.channels.filter(c => !c.own && c.p === 'yt').map(c => c.handle).sort().join();
+const watching = (p = 'yt') => data.all.channels.filter(c => !c.own && c.p === p).map(c => c.handle).sort().join();
 
 function offerInstall() {
   const k = dialog.showMessageBoxSync(win, { type: 'question', message: 'In den Ordner „Programme“ verschieben?', detail: 'Dort findest du die Content-Zentrale im Launchpad und über die Suche. Sie startet danach neu.', buttons: ['Verschieben', 'Nicht jetzt'], defaultId: 0, cancelId: 1 });
   if (k === 0) try { app.moveToApplicationsFolder(); } catch { dialog.showMessageBox(win, { type: 'warning', message: 'Das Verschieben hat nicht geklappt', detail: 'Zieh die App bitte im Finder selbst in den Ordner „Programme“.' }); }
 }
 
-const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com)\//;
+const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|socialblade\.com|instagram\.com|tiktok\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com)\//;
 function openOutside(url) { if (OUTSIDE.test(url)) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
 
 function window() {
