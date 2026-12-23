@@ -24,7 +24,7 @@ function Shelves({ c, not }) {
 
 function begin(i) {
   const before = beginItem(i), p = i.posts[0]; openVideo(i.id, 'idee');
-  toast(p ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
+  toast(p?.at ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
 }
 // The shape of the picture tells a Short from a video. Where a channel only has one kind, no word is needed either
 const Idea = ({ i, c }) => html`<article class=${'spark' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id}>

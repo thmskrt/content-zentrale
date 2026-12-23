@@ -86,3 +86,7 @@ test('the page can only ask for what is meant for it', async t => {
   const o = await setup(t); for (const [p, w] of [['claude', 'constructor'], ['constructor', 'x'], ['__proto__', 'toString'], ['jobs', 'add'], ['teach', 'propose']]) assert.throws(() => o.e.call(p, w), /Unbekannter Auftrag/);
   o.e.call('work', 'rate', 'a', { step: 'verpackung', ref: 'c1', what: 'Bild', v: -1, note: 'zu bunt' }); o.e.call('work', 'rate', 'a', { step: 'verpackung', ref: 'c1', what: 'Bild', v: 1 }); assert.equal(o.e.work.get('a').rates.length, 1); assert.equal(o.e.call('work', 'get', 'a').rates[0].v, 1); o.e.tick('a', 'idee', 'Quellen geprüft'); assert.equal(o.i('a').tasks.idee[0].done, true);
 });
+test('a model that does not want the text around gets the text alone', async t => {
+  const { e, f } = await setup(t, { mode: { eleven: 'alone' } }), r = await e.eleven.speak({ voice: 'v1', text: 'Now.', before: 'Then.' }); assert.ok(r.bytes.length); await e.eleven.speak({ voice: 'v1', text: 'Later.', before: 'Now.' });
+  assert.deepEqual(f.spoken.map(s => [s.text, s.previous_text]), [['Now.', undefined], ['Later.', undefined]]);
+});

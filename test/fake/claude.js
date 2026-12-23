@@ -26,7 +26,8 @@ module.exports = (mode, asked) => async (u, body, q) => {
   if (schema && !fits(text, schema)) { console.error(`fake Claude: the answer for "${task}" does not fit its schema`, JSON.stringify(text).slice(0, 300)); return no(500, 'api_error', 'answer'); }
   const t = typeof text === 'string' ? text : JSON.stringify(text), stop = mode.claude === 'refuse' ? 'refusal' : mode.claude === 'cut' ? 'max_tokens' : 'end_turn', ev = (type, x) => `event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`, parts = t.match(/[\s\S]{1,400}/g) || [''];
   return { status: 200, type: 'text/event-stream', body: ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: b.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1200, output_tokens: 1, cache_read_input_tokens: 800, cache_creation_input_tokens: 0 } } })
-    + ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) + parts.map(text => ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text } })).join('') + ev('content_block_stop', { index: 0 })
+    + (b.found ? ev('content_block_start', { index: 0, content_block: { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: b.found.map(r => ({ type: 'web_search_result', ...r, encrypted_content: 'x', page_age: null })) } }) + ev('content_block_stop', { index: 0 }) : '') // an answer may say what its search has found
+    + ev('content_block_start', { index: +!!b.found, content_block: { type: 'text', text: '' } }) + parts.map(text => ev('content_block_delta', { index: +!!b.found, delta: { type: 'text_delta', text } })).join('') + ev('content_block_stop', { index: +!!b.found })
     + ev('message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: Math.ceil(t.length / 4) } }) + ev('message_stop', {}) };
 };
 module.exports.KEY = KEY;
