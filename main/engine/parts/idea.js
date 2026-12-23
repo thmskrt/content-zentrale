@@ -119,11 +119,15 @@ module.exports = host => {
   // The entry without what the engine wrote itself, otherwise it would only repeat its last thought
   const known = (i, w) => host.facts({ ...i, topic: topicOf(i), title: named(i) && !(w.titles || []).some(r => r.list.some(x => x.title === i.title)) ? i.title : '', premise: ours(w, 'premise', i.premise) ? '' : i.premise, why: ours(w, 'why', i.why) ? '' : i.why });
 
+  // The video on the radar the person had this idea from
+  function spark(i) { const r = i.from && host.data.all.radar.find(r => r.id === i.from); return r ? [`"${plain(r.title)}"${r.who || host.channel(r.ch)?.name ? ` by ${plain(r.who || host.channel(r.ch).name)}` : ''}${r.views ? `, ${Math.round(r.views).toLocaleString('en')} views` : ''}`] : []; }
+
   function question(i, w) {
     const o = own(i), fixed = FIELDS.some(k => plain(i[k]) && !ours(w, k, i[k]));
     return [block('video', known(i, w)), `Today is ${new Date(host.clock()).toLocaleDateString('en', { month: 'long', year: 'numeric' })}.`,
       fixed && 'What stands under "What it is about" and "Why somebody clicks" was written by the person. It is settled, the titles have to suit it.',
       named(i) && !(w.titles || []).some(r => r.list.some(x => x.title === i.title)) && 'The title there is by the person. See what they are after with it. Propose what does the same better, or what goes about it in a really different way, not the title itself.',
+      block('sparked_by', spark(i), 'The person had this idea when they saw this video of another channel. Something in it is what they are after. Find out what, and do not tell the same thing again.'),
       block('strong_elsewhere', strong(i), 'Videos of other channels that did far better than their channel usually does. They show which promises people take up at the moment. Learn from how they work, never take their wording.'),
       block('own_videos', o.best, 'What this channel has published, with its numbers. This is the best evidence for who watches here. While the numbers are small, chance plays a part.'),
       block('planned', o.next, 'Already planned on this channel. Do not come too close to any of them.'),

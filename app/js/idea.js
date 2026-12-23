@@ -19,10 +19,10 @@ const askFor = (i, what, ...a) => { please('idea', what, i.id, ...a); if (!S.eng
 
 /* ---------- fields ---------- */
 
-// One field with its name, and on the Mac the pen beside it. more: what stands at the right above it, below: what belongs under it
-function Field({ id, label, value, onInput, placeholder, pen, busy, onPen, more, below, cls = 'big', rows, ...rest }) {
+// One field with its name, and on the Mac the pen beside it. more: what stands at the right above it, below: what belongs under it, go: the pen is what comes next here
+function Field({ id, label, value, onInput, placeholder, pen, busy, onPen, more, below, go, cls = 'big', rows, ...rest }) {
   const text = html`<${Grow} id=${id} cls=${cls} rows=${rows} value=${value} placeholder=${placeholder} onInput=${onInput} />`; if (!canEngine()) return html`<label for=${id}>${label}</label>${Object.keys(rest).length ? html`<div class="idea-bare" ...${rest}>${text}</div>` : text}`;
-  return html`<div class=${'idea-f ' + id} ...${rest}><div class="idea-l"><label for=${id}>${label}</label>${more}</div>${text}
+  return html`<div class=${`idea-f ${id}${go ? ' go' : ''}`} ...${rest}><div class="idea-l"><label for=${id}>${label}</label>${more}</div>${text}
     ${pen && html`<${Pen} label=${pen} busy=${busy} onClick=${onPen} />`}${below && html`<div class="idea-below">${below}</div>`}</div>`;
 }
 
@@ -33,16 +33,16 @@ function Topic({ i }) {
   // An empty topic is none: what stood there comes back
   const end = () => { const f = from.current; from.current = null; if (!f || same(i.topic ?? i.title)) return; if (f.topic == null) delete i.topic; else { i.topic = f.topic; if (f.both) { i.title = f.topic; i.titles = [f.topic]; } } save(i); draw(); };
   const j = jobFor(i, 'titles'), n = workOf(i).titles?.length;
-  return html`<${Field} id="f-topic" label="Thema" rows=${1} value=${topicOf(i)} placeholder="Law of Attraction" onInput=${put} pen=${n ? 'Neue Titel vorschlagen' : 'Titel vorschlagen'} busy=${j && isWorking(j)} onPen=${() => pitch(i)}
+  return html`<${Field} id="f-topic" label="Thema" go rows=${1} value=${topicOf(i)} placeholder="Law of Attraction" onInput=${put} pen=${n ? 'Neue Titel vorschlagen' : 'Titel vorschlagen'} busy=${j && isWorking(j)} onPen=${() => pitch(i)}
     onFocusCapture=${begin} onBlurCapture=${end} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } }} below=${j && html`<${JobLine} j=${j} />`} />`;
 }
 
-// The proposal or the single text of the engine that stands in a field word for word, null when the person has written it
-const wrote = (i, k) => { const w = workOf(i), t = same(i[k]); if (!t) return null; return (w.titles || []).flatMap(r => r.list.map(x => [x.id, x.texts[k]])).concat((w.idea?.words || []).filter(x => x.k === k).map(x => [x.id, x.text])).find(x => same(x[1]) === t)?.[0] || null; };
+// The text of the engine that stands in a field word for word, with the title it was written for. null when the person has written it
+const wrote = (i, k) => { const w = workOf(i), t = same(i[k]); if (!t) return null; const l = (w.titles || []).flatMap(r => r.list.map(x => ({ id: x.id, title: x.title, text: x.texts[k] }))).concat((w.idea?.words || []).filter(x => x.k === k)).filter(x => same(x.text) === t); return l.find(x => x.title === i.title) || l[0] || null; };
 function Words({ i, k, label, placeholder }) {
-  const by = canEngine() && wrote(i, k), o = canEngine() && workOf(i).idea?.offers?.[k], j = jobFor(i, 'words', k), answer = yes => engine('idea', 'offer', i.id, k, yes).then(undo(i, 'Übernommen'), say);
-  return html`<${Field} id=${'f-' + k} label=${label} value=${i[k]} placeholder=${placeholder} onInput=${v => { i[k] = v; keep(i); draw(); }} pen=${same(i[k]) ? `„${label}“ neu schreiben` : `„${label}“ schreiben`} busy=${j && isWorking(j)} onPen=${() => askFor(i, 'words', k)}
-    more=${by && html`<${Rate} key=${by} i=${i} step="idee" id=${`${by}-${k}`} what=${`${label} „${same(i[k])}“`} />`}
+  const by = canEngine() && wrote(i, k), other = by && !undecided(i) && by.title !== i.title, o = canEngine() && workOf(i).idea?.offers?.[k], j = jobFor(i, 'words', k), answer = yes => engine('idea', 'offer', i.id, k, yes).then(undo(i, 'Übernommen'), say);
+  return html`<${Field} id=${'f-' + k} label=${label} go=${other} value=${i[k]} placeholder=${placeholder} onInput=${v => { i[k] = v; keep(i); draw(); }} pen=${same(i[k]) ? `„${label}“ neu schreiben` : `„${label}“ schreiben`} busy=${j && isWorking(j)} onPen=${() => askFor(i, 'words', k)}
+    more=${by && html`${other && html`<span class="idea-has">Gehört zu einem anderen Titel</span>`}<${Rate} key=${by.id} i=${i} step="idee" id=${`${by.id}-${k}`} what=${`${label} „${same(i[k])}“`} />`}
     below=${(j && isStuck(j) || o) && html`${j && isStuck(j) && html`<${JobLine} j=${j} />`}${o && html`<div class="idea-o" role="group" aria-label=${`Vorschlag für „${label}“`}><p>${o.text}</p><footer><button class="pill small" onClick=${() => answer(true)}>Übernehmen</button><button class="pill small ghost" onClick=${() => answer(false)}>Verwerfen</button></footer></div>`}`} />`;
 }
 
@@ -67,21 +67,26 @@ function Other({ i, x, best }) {
     <footer><button class="pill small ghost" aria-label=${`„${x.title}“ nehmen`} onClick=${() => takeTitle(i, x)}>Nehmen</button>${has ? html`<span class="idea-has">Steht bei den Varianten</span>` : html`<button class="quiet" onClick=${mark}>Als Variante merken</button>`}<${TitleRate} i=${i} x=${x} /></footer></li>`;
 }
 
-// The title itself, by the engine or by hand. Left empty, the topic stands in for it again
-function Title({ i, x }) {
-  const put = v => { v = v.replace(/\s*\n\s*/g, ' '); const l = (i.titles ||= [i.title]), k = l.indexOf(i.title); if (k < 0) l.push(v); else l[k] = v; i.title = v; keep(i); draw(); };
-  const end = () => { if (same(i.title)) return; const l = (i.titles || []).filter(same); i.title = topicOf(i); i.titles = l.length ? l : [i.title]; save(i); draw(); };
-  return html`<${Field} id="f-title" label="Titel" cls="big idea-t" rows=${1} value=${undecided(i) ? '' : i.title} placeholder="Der Stift beim Thema macht dir Vorschläge" onInput=${put} onBlurCapture=${end}
+// The title itself, by the engine or by hand. Left empty, the topic stands in for it again. mine: the person is writing it, then every letter stands there as it is, also when it reads like the topic for a moment
+function Title({ i, x, mine, setMine }) {
+  const typed = useRef(false), blank = undecided(i) || i.topic == null, put = v => { typed.current = true; if (!mine) setMine(true); v = v.replace(/\s*\n\s*/g, ' '); i.topic ??= i.title; const l = (i.titles ||= [i.title]), k = l.indexOf(i.title); if (k < 0) l.push(v); else l[k] = v; i.title = v; keep(i); draw(); };
+  const end = () => {
+    if (!typed.current) return; typed.current = false; // the field stays where it is, otherwise the next click would miss
+    if (!same(i.title)) { const l = (i.titles || []).filter(same); i.title = topicOf(i); i.titles = l.length ? l : [i.title]; save(i); draw(); }
+    else if (undecided(i)) { const l = tasksOf(i, 'verpackung'), t = l.find(t => t.t === 'Titel gewählt'); if (t) { t.done = true; (i.tasks ||= {}).verpackung = l; save(i); draw(); } } // the topic itself is to be the title
+  };
+  return html`<${Field} id="f-title" label="Titel" cls="big idea-t" rows=${1} value=${blank && !typed.current ? '' : i.title} placeholder=${workOf(i).titles?.length ? 'Dein eigener Titel' : 'Der Stift beim Thema macht dir Vorschläge'} onInput=${put} onBlurCapture=${end}
     onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } }} more=${x && html`<${TitleRate} i=${i} x=${x} />`} below=${x && html`<${Merits} x=${x} />`} />`;
 }
 
 // Without a decision the recommendation stands large and the alternatives small. Once one is taken, its reasons stand below the title and the others stay within reach
 function Titles({ i }) {
-  const w = workOf(i), [r, ...old] = w.titles || [], [open, setOpen] = useState(false), all = (w.titles || []).flatMap(r => r.list), x = all.find(y => y.title === i.title) || null, took = !!r?.list.some(y => y === x || y.id === w.idea?.took), [best] = r?.list || [];
+  const w = workOf(i), [r, ...old] = w.titles || [], [open, setOpen] = useState(false), [mine, setMine] = useState(false), all = (w.titles || []).flatMap(r => r.list), x = all.find(y => y.title === i.title) || null, took = !!r?.list.some(y => y === x || y.id === w.idea?.took), [best] = r?.list || [];
   const rest = !r ? [] : r.list.filter(y => y !== (took ? x : best)), past = old.flatMap(o => o.list).filter(y => y !== x);
-  return html`${i.topic != null && (took || !r || !undecided(i)) && html`<${Title} i=${i} x=${x} />`}
+  const shown = mine || (i.topic != null && (took || !r || !undecided(i))), write = () => { setMine(true); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('f-title')?.focus())); };
+  return html`${shown && html`<${Title} i=${i} x=${x} mine=${mine} setMine=${setMine} />`}
     ${r && html`<section class="idea-r" aria-label="Vorschläge">
-      ${!took && html`<article class="idea-best"><p class="idea-a"><b>Empfehlung</b>${best.angle}</p><h3>${best.title}</h3><${Merits} x=${best} /><footer><button class="pill" onClick=${() => takeTitle(i, best)}>Titel nehmen</button><${TitleRate} i=${i} x=${best} /></footer></article>`}
+      ${!took && html`<article class="idea-best"><p class="idea-a"><b>Empfehlung</b>${best.angle}</p><h3>${best.title}</h3><${Merits} x=${best} /><footer><button class="pill" onClick=${() => takeTitle(i, best)}>Titel nehmen</button>${!shown && html`<button class="quiet" onClick=${write}>Selbst schreiben</button>`}<${TitleRate} i=${i} x=${best} /></footer></article>`}
       ${rest.length > 0 && html`<h3 class="sr">${took ? 'Andere Vorschläge' : 'Alternativen'}</h3><ul class="idea-xs">${rest.map(y => html`<${Other} key=${y.id} i=${i} x=${y} best=${y === best} />`)}</ul>`}
       ${same(r.topic) !== same(topicOf(i)) && html`<p class="idea-for">Vorgeschlagen für „${r.topic}“.</p>`}
     </section>`}
@@ -98,7 +103,7 @@ function Sources({ i }) {
   return html`<section class="idea-f idea-s" aria-labelledby="idea-s"><p class="idea-l"><b id="idea-s">Quellen</b></p>
     <div class="idea-sl">${l.length ? html`<ul>${l.map((x, k) => html`<li key=${x.url + k}><div><p>${x.claim}</p><button onClick=${() => zentrale.open(x.url).catch(say)} title=${x.url}>${x.title || siteOf(x.url)}<span>${siteOf(x.url)}</span></button></div><button class="job-x" aria-label=${`Quelle „${x.title || siteOf(x.url)}“ entfernen`} title="Entfernen" onClick=${() => drop(x, k)}><${Icon} n="x" s=${14} /></button></li>`)}</ul>`
       : (!j || isStuck(j)) && html`<p class="idea-none">${s.none ? 'Die Suche hat nichts Verlässliches gefunden.' : 'Was im Video behauptet wird, bekommt hier seinen Beleg.'}</p>`}
-      ${doubt && html`<p class="idea-d"><${Icon} n="warning-circle" s=${20} /><span>${doubt}</span></p>`}${j && html`<${JobLine} j=${j} />`}</div>
+      ${s.none && l.length > 0 && !j && html`<p class="idea-none">Mehr hat die Suche nicht gefunden.</p>`}${doubt && html`<p class="idea-d"><${Icon} n="warning-circle" s=${20} /><span>${doubt}</span></p>`}${j && html`<${JobLine} j=${j} />`}</div>
     <${Pen} label=${l.length ? 'Weitere Quellen suchen' : 'Quellen suchen'} busy=${j && isWorking(j)} onClick=${() => askFor(i, 'sources')} /></section>`;
 }
 
