@@ -194,6 +194,7 @@ function freeSlot(ch, kind, now) {
   if (k !== main) { const busy = new Set(planned.map(a => a.slice(0, 10))); let d = at(addDays(TODAY, 1), '18:00'); while (busy.has(iso(d).slice(0, 10))) d = addDays(d, 1); return iso(d); }
   const last = planned.at(-1); const gap = Math.max(1, Math.round(7 / (c?.takt || 1)));
   let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), main === 'long' ? '17:00' : '18:00');
+  if (last && last.slice(14, 16) % 15) d = at(d, hourOf(k)); // it went out when it was ready, that is nobody's hour
   while (d < new Date()) d = addDays(d, gap);
   return iso(d);
 }
