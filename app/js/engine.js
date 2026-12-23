@@ -82,7 +82,7 @@ function Quotas({ uses }) {
 /* ---------- the three approvals ---------- */
 
 // gate: what is approved, on which steps it checks everything off, and what is said
-const GATES = { verpackung: { gate: 'idee', steps: ['idee', 'verpackung'], go: 'Idee freigeben', ok: i => !!i.title.trim() && !!i.cover }, skript: { gate: 'skript', steps: ['skript'], go: 'Skript freigeben', ok: i => wordsIn(Secs.scriptOf(i)) > 0 }, schnitt: { gate: 'schnitt', steps: ['schnitt'], go: 'Rohschnitt freigeben', ok: i => Object.keys(workOf(i).scene).length > 0 } };
+const GATES = { verpackung: { gate: 'idee', steps: ['idee', 'verpackung'], go: 'Idee freigeben', ok: i => !!i.title.trim() && !!i.cover }, skript: { gate: 'skript', steps: ['skript'], go: 'Skript freigeben', ok: i => wordsIn(Secs.scriptOf(i)) > 0 }, schnitt: { gate: 'schnitt', steps: ['schnitt'], go: 'Rohschnitt freigeben', ok: i => { const l = Secs.secsOf(i).filter(s => s.text.trim()); return l.length > 0 && l.every(s => Secs.sceneOf(workOf(i), s)); } } };
 const approved = (i, gate) => !!i.ok?.[gate];
 const engineOn = () => canEngine() && !!(S.engine.claude.on || S.engine.eleven.on);
 function Approve({ i, step }) {
