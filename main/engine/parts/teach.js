@@ -184,6 +184,7 @@ module.exports = host => {
     unrule: (ch, id) => change(ch, x => { x.rules = x.rules.filter(r => r.id !== id); }),
     // The answer to a proposal, and the way back from it
     yes: (ch, id, { text, for: l } = {}) => { const o = of(ch).offers.find(o => o.id === id); if (o) change(ch, x => { x.offers = x.offers.filter(o => o.id !== id); x.rules.push({ id, at: host.clock(), text: cut(text, 300) || o.text, for: parts(l || o.for), from: o.from }); }); },
+    offer: (ch, id, l) => change(ch, x => { const o = x.offers.find(o => o.id === id); if (o) o.for = parts(l); }),
     no: (ch, id) => { const o = of(ch).offers.find(o => o.id === id); if (o) change(ch, x => { x.offers = x.offers.filter(o => o.id !== id); x.no = [...x.no, o.text].slice(-40); }); },
     undecide: (ch, o) => { if (o?.text) change(ch, x => { x.rules = x.rules.filter(r => r.id !== o.id); x.no = x.no.filter(t => t !== o.text); if (!x.offers.some(y => y.id === o.id)) x.offers.push({ id: o.id, at: o.at, text: cut(o.text, 300), for: parts(o.for), from: o.from, why: o.why, title: o.title }); }); },
 
