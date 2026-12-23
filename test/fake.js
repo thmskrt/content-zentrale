@@ -86,7 +86,7 @@ module.exports = function fake(opt = {}) {
     if (mode.cf === 'old' && /flux-2/.test(model)) return no(400, 5007, 'No such model'); if (mode.cf === 'nsfw' && /Villain/.test(is.prompt)) return no(400, 3030, 'Input prompt contains NSFW content.');
     const file = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/img', (is.height > is.width ? 'lighthouse' : ['boulder', 'pawn', 'doors', 'hotel'][paint.length % 4]) + '.jpg')); return mode.cf === 'raw' ? [200, file] : yes({ image: file.toString('base64') });
   }
-  const asked = [], spoken = [], more = [require('./fake/claude.js')(mode, asked), require('./fake/eleven.js')(mode, spoken)]; // everything the engine talks to
+  const asked = [], spoken = [], more = [require('./fake/claude.js')(mode, asked), require('./fake/eleven.js')(mode, spoken), u => mode.web?.(u)]; // everything the engine talks to. mode.web(url): any other place on the net, { status, type, body } or nothing
   const server = http.createServer((q, r) => {
     let b = ''; q.on('data', x => b += x); q.on('end', async () => {
       if (q.url.startsWith('/consent?')) { const s = new URLSearchParams(q.url.slice(9)); log.push('consent ' + s.get('code_challenge_method') + (s.get('client_key') ? ' tt ' + s.get('code_challenge') : '')); r.writeHead(302, { location: `${s.get('redirect_uri').replace(/\/?$/, '/')}?code=c&state=${s.get('state')}` }); return r.end(); }

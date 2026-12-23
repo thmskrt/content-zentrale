@@ -18,7 +18,7 @@ const LANGS = { en: ['Englisch', 'English'], de: ['Deutsch', 'German'], es: ['Sp
 const FONTS = [...new Set([...fs.readFileSync(path.join(__dirname, '../../../app/css/fonts.css'), 'utf8').matchAll(/font-family: "([^"]+)"/g)].map(m => m[1]))];
 const LOOK = { font: 'Playfair Display', second: 'Archivo Black', paper: '#000000', ink: '#ffffff', accent: '#ffffff', bw: true };
 const PLACE = { yt: 'YouTube', tt: 'TikTok', ig: 'Instagram', sc: 'Snapchat', tw: 'Twitch', x: 'X' };
-const BIG = 2e7, PAGES = 100, LONG = 1e5, WEB = 4e4, MONTH = 30 * 864e5, NOTES = 6000, OPEN = 4;
+const BIG = 2e7, PAGES = 60, LONG = 1e5, WEB = 4e4, MONTH = 30 * 864e5, NOTES = 6000, OPEN = 4;
 
 /* ---------- what Claude is asked ---------- */
 
@@ -37,31 +37,41 @@ It is a sample of the style: what they have taught should be audible in every se
 
 const newId = () => 'l' + crypto.randomUUID().slice(0, 8), hash = x => crypto.createHash('sha1').update(x).digest('hex').slice(0, 12), cut = (t, n) => String(t ?? '').trim().slice(0, n);
 const parts = l => { const x = [...new Set(l || [])].filter(p => PARTS.includes(p)); return x.length === PARTS.length ? [] : PARTS.filter(p => x.includes(p)); };
-// Whether two rules say the same: small words and endings do not count, a "never" does
+// Whether two rules say the same: small words and endings do not count, a "never" does, and so does every number.
+// exact: every word that counts has to be there. That is for what the person types, a proposal has to be further away from what there is
 const NO = /^(nie|niemal|kein|nicht|ohne|never|no|not)$/, SMALL = new Set('der die das den dem des ein eine einen einem einer im in am an auf bei mit von zu zum zur und oder ist sind sein soll sollen sollte bitte immer es ich du man wird werden für als so the a an of to and'.split(' '));
+const COUNT = /^(\d.*|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|two|three|four|five|six|seven|eight|nine|ten)$/;
 const stems = t => { const l = (t.toLowerCase().match(/[\p{L}\d]+/gu) || []).map(w => w.length > 4 ? w.replace(/(en|er|es|em|e|n|s)$/, '') : w); return new Set(l.map(w => NO.test(w) || /^kein/.test(w) ? '!' : w).filter(w => !SMALL.has(w))); };
-function same(a, b) { const x = stems(a), y = stems(b); if (x.has('!') !== y.has('!')) return false; const both = [...x].filter(w => y.has(w)).length, all = new Set([...x, ...y]).size; return all ? both / all >= .8 : a.trim() === b.trim(); }
-// Which parts a rule speaks of. Nothing found means all of them
-const TALKS = { titel: /\btitel/i, verpackung: /thumbnail|vorschaubild|\bbild(er|ern|es|s)?\b/i, skript: /skript|\b(ein|haupt)leitung|einstieg|erste[rn]? s(atz|ätze)|\bsätze?n?\b|erzähl/i, stimme: /\bstimme|sprech|gesprochen|beton|vorles/i, schnitt: /szene|animation|übergang|übergänge|schnitt|\bbild(er|ern|es|s)?\b/i };
+function same(a, b, exact) {
+  const x = stems(a), y = stems(b), both = [...x].filter(w => y.has(w)).length, all = new Set([...x, ...y]).size, odd = [...x].filter(w => !y.has(w)).concat([...y].filter(w => !x.has(w)));
+  return !all ? a.trim() === b.trim() : both === all || (!exact && !odd.some(w => w === '!' || COUNT.test(w)) && both / all >= .75);
+}
+// Which parts a rule names in so many words. Nothing found means all of them: a rule too many costs nothing, a missing one does
+const TALKS = { titel: /\btitel/i, verpackung: /thumbnail|vorschaubild|\bbild(er|ern|es|s)?\b/i, skript: /skript|abschnitt|absatz|absätze|\beinleitung|\beinstieg/i, stimme: /\bstimme|\bsprech(er|weise|tempo)|gesprochen|betonung/i, schnitt: /szene|animation|übergang|übergänge|\b(roh)?schnitt|\bbild(er|ern|es|s)?\b/i };
 const about = t => parts(PARTS.filter(p => TALKS[p].test(t)));
-const NEVER = /^(nicht|keine?[nrsm]?)\b|\b(nie|niemals|nie wieder|auf keinen fall|darf nicht|dürfen nicht|verboten|never)\b/i;
+// A ban, as opposed to a limit ("nicht mehr als vier Wörter")
+const NEVER = /^(nicht(?! (mehr als|länger|kürzer|weniger|später|nur)\b)|keine?[nrsm]?)\b|\b(nie|niemals|nie wieder|auf keinen fall|darf nicht|dürfen nicht|verboten|never)\b/i;
 
 module.exports = host => {
   const box = host.shelf('stil'), root = path.join(host.dir, 'Stilproben'), { obj, list, str, one } = host.shape;
-  const of = ch => { const x = box.get()[ch] || {}; return { ...x, lang: LANGS[x.lang] ? x.lang : 'en', words: x.words || {}, look: x.look || {}, rules: x.rules || [], offers: x.offers || [], no: x.no || [], feed: x.feed || [], probes: x.probes || [], heard: x.heard || [], looked: x.looked || 0 }; };
+  const of = ch => { const x = box.get()[ch] || {}; return { ...x,  words: x.words || {}, look: x.look || {}, rules: x.rules || [], offers: x.offers || [], no: x.no || [], feed: x.feed || [], probes: x.probes || [], heard: x.heard || [], looked: x.looked || 0 }; };
+  const langOf = x => LANGS[x.lang] ? x.lang : 'en';
   // fn gets a copy it may change, whatever it answers is handed on. news goes along with the message to the page
   const change = (ch, fn, news) => { if (!/^[\w-]{1,80}$/.test(ch || '')) throw new Error('Diesen Kanal gibt es nicht.'); const x = structuredClone(of(ch)), r = fn(x); box.set({ ...box.get(), [ch]: x }); host.say('style', { ...part.state(ch), ...(news && { news }) }); return r; };
   const file = (ch, name) => path.join(root, ch, path.basename(name)), piece = (ch, id) => of(ch).feed.find(p => p.id === id && !p.gone);
   const edit = (ch, id, fn) => change(ch, x => { const p = x.feed.find(p => p.id === id); if (p) fn(p, x); });
   async function write(ch, name, bytes) { if (!/^[\w-]{1,80}$/.test(ch || '')) throw new Error('Diesen Kanal gibt es nicht.'); await fs.promises.mkdir(path.join(root, ch), { recursive: true }); await fs.promises.writeFile(file(ch, name), bytes); return name; }
-  const read = (ch, id) => host.jobs.add({ kind: 'stil', title: 'Liest, was du gegeben hast', about: id, key: `stil ${ch} ${id}`, input: { channel: ch, id }, quiet: true });
+  const begun = (ch, id) => host.jobs.list.filter(j => j.key === `stil ${ch} ${id}`), halt = (ch, id) => { for (const j of begun(ch, id)) host.jobs.stop(j.id); };
+  // Whatever has been begun with older words does not count any more, so it starts anew
+  const again = (ch, id) => { halt(ch, id); read(ch, id); };
+  const read = (ch, id) => host.jobs.add({ kind: 'stil', title: 'Liest, was du gezeigt hast', about: `${ch}/${id}`, key: `stil ${ch} ${id}`, input: { channel: ch, id }, quiet: true });
 
   /* ---------- the text for Claude ---------- */
 
   // Always in the same order and without anything that changes by itself, so that Claude finds it in its cache.
   // What is steady comes first, what binds most comes last. 'stil' is for reading and learning: what is agreed, without craft and notes
   function brief(ch, what) {
-    const x = of(ch), c = host.channel(ch), all = !PARTS.includes(what), short = what === 'stil', fits = l => all || !l?.length || l.includes(what), [, lang] = LANGS[x.lang], out = [];
+    const x = of(ch), c = host.channel(ch), all = !PARTS.includes(what), short = what === 'stil', fits = l => all || !l?.length || l.includes(what), [, lang] = LANGS[langOf(x)], out = [];
     out.push(`The channel${c?.name ? ` is called "${c.name}"${PLACE[c.p] ? ` and lives on ${PLACE[c.p]}` : ''}` : ' has no name yet'}. Its videos are in ${lang}: everything the audience reads or hears is written in ${lang} from the start, never translated in the head.`);
     if (!short) out.push(`<craft>\nGeneral knowledge about telling and showing, true for any channel. It is the ground to stand on and not the style of this one: wherever the person has decided otherwise below, the person is right.\n${PARTS.filter(p => all || p === what).map(p => CRAFT[p]).join('\n')}\n</craft>`);
     const words = Object.entries(WORDS).filter(([k, [name, l]]) => name && fits(l) && x.words[k]?.trim()).map(([k, [name]]) => `${name}: ${x.words[k].trim()}`);
@@ -77,7 +87,7 @@ module.exports = host => {
     }
     const mine = x.rules.filter(r => fits(r.for)), never = mine.filter(r => NEVER.test(r.text)), do_ = mine.filter(r => !NEVER.test(r.text)), not = [...(x.words.never || '').split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean), ...never.map(r => r.text)];
     if (do_.length) out.push(`<rules>\nWhat the person has decided for this channel. These rules stand above everything before them, above the craft first of all. Follow them without mentioning them. Where two contradict each other, the lower one is newer and counts. They are agreed, so do not propose them again.\n${do_.map(r => `- ${r.text}`).join('\n')}\n</rules>`);
-    if (not.length) out.push(`<never>\nWhat must not happen on this channel, in no version, for no good reason, not as an exception and not as an example. This stands above everything else in this text.\n${not.map(t => `- ${t}`).join('\n')}\nGo through your answer with this list before you give it, and rewrite whatever breaks it.\n</never>`);
+    if (not.length) out.push(`<never>\nWhat must not happen on this channel, in no version, for no good reason, not as an exception and not as an example. This stands above everything else in this text. Each line is a ban, whether it is worded as one ("no …", "never …") or only names the thing.\n${not.map(t => `- ${t}`).join('\n')}\nGo through your answer with this list before you give it, and rewrite whatever breaks it.\n</never>`);
     return out.join('\n\n');
   }
   const stamp = ch => hash(brief(ch, 'skript'));
@@ -95,7 +105,7 @@ module.exports = host => {
   async function follow(ch, p, ctx) {
     const vid = Feed.videoOf(p.url);
     if (vid) {
-      let v = await host.youtube(vid).catch(() => null);
+      let v = null; try { v = await host.youtube?.(vid); } catch { /* no access to Google: the open way says title and channel */ }
       if (!v) { let o; try { o = JSON.parse((await web(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + vid)}`, ctx)).bytes); } catch (e) { throw e.kind === 'gone' || !e.kind ? host.fault('gone', 'Dieses Video gibt es nicht, oder es ist nicht öffentlich.') : e; } v = { title: o.title, who: o.author_name }; }
       let name = null; for (const u of [v.cover, `https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`]) if (u && !name) try { const { bytes } = await web(u, ctx, 8e6); if (/^image/.test(Feed.mimeOf(bytes) || '')) name = await write(ch, p.id + '.jpg', bytes); } catch (e) { if (e.kind === 'stopped') throw e; }
       return edit(ch, p.id, p => { Object.assign(p, { got: true, title: cut(v.title, 200) || p.title, ...(name && { file: name }), ...(v.who && { who: cut(v.who, 100) }), ...(v.views != null && { views: v.views }) }); });
@@ -110,14 +120,16 @@ module.exports = host => {
     await write(ch, p.id + '.txt', text); edit(ch, p.id, p => { Object.assign(p, { got: true, text: p.id + '.txt', words: host.Secs.words(text), ...(r.title && { title: r.title }), ...(r.text.length > WEB && { part: true }) }); });
   }
   const b64 = (type, bytes) => ({ type: type === 'application/pdf' ? 'document' : 'image', source: { type: 'base64', media_type: type, data: bytes.toString('base64') } });
-  const picture = async (ch, p, side) => { const b = host.fit(await fs.promises.readFile(file(ch, p.file)), side); return Buffer.isBuffer(b) ? b : Buffer.from(b); };
+  // Small enough to send. What the Mac cannot make smaller (WebP, GIF from the net) goes as it is, as long as Claude takes it
+  const picture = async (ch, p, side) => { const raw = await fs.promises.readFile(file(ch, p.file)), b = host.fit(raw, side); return b?.length ? Buffer.isBuffer(b) ? b : Buffer.from(b) : raw.length < 3.5e6 ? raw : null; };
   // One piece is read once. What was taken from it stays, so the piece itself never goes along again
   async function digest(job, ctx) {
     const { channel: ch, id } = job.input; let p = piece(ch, id); if (!p || p.read) return;
     if (p.url && !p.got) { ctx.say(p.kind === 'video' ? 'Sieht sich das Video an' : 'Holt die Seite'); await follow(ch, p, ctx); ctx.check(); p = piece(ch, id); if (!p) return; }
+    if (p.own) return edit(ch, id, p => { p.read = host.clock(); }); // the person has said it in their own words already
     ctx.say('Liest'); const content = [], say = [`The person says: ${p.like ? '"Like this." The channel shall go in this direction.' : '"Not like this." The channel shall stay away from this.'}`, p.note && `Their note: ${p.note}`];
     if (p.kind === 'pdf') { if (p.pages > PAGES) throw host.fault('refused', `Das PDF hat ${p.pages} Seiten, mehr als ${PAGES} lese ich nicht. Gib mir den Teil, auf den es ankommt.`); content.push(b64('application/pdf', await fs.promises.readFile(file(ch, p.file)))); }
-    else if (p.file) { const b = await picture(ch, p, 1200); content.push(b64(Feed.mimeOf(b) || 'image/jpeg', b)); }
+    else if (p.file) { const b = await picture(ch, p, 1200); if (!b) throw host.fault('refused', 'Dieses Bild ist zu groß. Speichere es kleiner und gib es mir noch einmal.'); content.push(b64(Feed.mimeOf(b) || 'image/jpeg', b)); }
     if (p.kind === 'video') say.unshift(`Somebody else's video on YouTube. Title: ${p.title}${p.who ? `\nChannel: ${p.who}` : ''}${p.views != null ? `\nViews: ${p.views}` : ''}\n${p.file ? 'The picture is its thumbnail.' : 'Its thumbnail could not be loaded.'}${p.text ? '' : ' What is said in it is not known.'}`); else if (p.kind !== 'bild') say.unshift(`Title: ${p.title}`);
     if (p.text) { const t = await fs.promises.readFile(file(ch, p.text), 'utf8'), long = t.length > LONG; content.push({ type: 'text', text: `<piece>\n${long ? `${t.slice(0, LONG * .8)}\n\n[… the middle is left out here …]\n\n${t.slice(-LONG * .2)}` : t}\n</piece>` }); if (long && !p.part) edit(ch, id, p => { p.part = true; }); }
     content.push({ type: 'text', text: say.filter(Boolean).join('\n') });
@@ -137,7 +149,7 @@ module.exports = host => {
     const { value } = await host.think(null, { channel: ch, what: 'lernen', for: 'stil', system: LEARN, messages: text, effort: 'medium', ctx, schema: obj({ rules: list(obj({ text: str('The rule, one short German sentence'), parts: list(one(PARTS), 'Where it applies. Empty for everywhere'), why: str('One short German sentence to the person: which ratings it comes from') })) }) }); ctx.check();
     change(ch, x => { x.looked = until; }); for (const r of value.rules.slice(0, 2)) offer(ch, { text: r.text, for: parts(r.parts), why: cut(r.why, 200), from: 'bewertung' });
   }
-  const known = (x, t) => x.rules.find(r => same(r.text, t)) || x.offers.find(o => same(o.text, t));
+  const known = (x, t, exact) => x.rules.find(r => same(r.text, t, exact)) || x.offers.find(o => same(o.text, t, exact));
   function offer(ch, { text, ...more }) {
     const t = cut(text, 300), x = of(ch); if (!t || known(x, t) || x.no.some(n => same(n, t)) || x.words.never?.split('\n').some(l => l.trim() && same(l, t))) return null;
     const id = newId(); change(ch, x => { x.offers = [...x.offers, { id, at: host.clock(), text: t, for: [], ...more }].slice(-12); }, id); return id;
@@ -157,8 +169,8 @@ module.exports = host => {
   // What a written-down style would change: only fields that are still empty, only rules that are new
   function compare(ch, text) {
     const s = Feed.readStyle(text), x = of(ch); if (!s) return null; const lang = Object.keys(LANGS).find(k => LANGS[k].some(n => n.toLowerCase() === s.lang?.toLowerCase())), look = clean.look({ ...s.look, ...Object.fromEntries(['font', 'second'].filter(k => s.look[k]).map(k => [k, FONTS.find(f => f.toLowerCase() === s.look[k].toLowerCase())])) });
-    const rules = []; for (const r of s.rules) if (!known(x, r.text) && !rules.some(o => same(o.text, r.text))) rules.push(r);
-    return { words: Object.fromEntries(Object.entries(s.words).filter(([k]) => !x.words[k]?.trim())), kept: Object.keys(s.words).filter(k => x.words[k]?.trim() && x.words[k].trim() !== s.words[k]), rules, lang: lang && lang !== x.lang && !box.get()[ch]?.lang ? lang : null, look: Object.fromEntries(Object.entries(look).filter(([k, v]) => !(k in x.look) && v !== LOOK[k])), other: s.other };
+    const rules = []; for (const r of s.rules) if (!known(x, r.text, true) && !rules.some(o => same(o.text, r.text, true))) rules.push(r);
+    return { words: Object.fromEntries(Object.entries(s.words).filter(([k]) => !x.words[k]?.trim())), kept: Object.keys(s.words).filter(k => x.words[k]?.trim() && x.words[k].trim() !== s.words[k]), rules, lang: lang && !x.lang && lang !== langOf(x) ? lang : null, look: Object.fromEntries(Object.entries(look).filter(([k, v]) => !(k in x.look) && v !== LOOK[k])), other: s.other };
   }
   const asks = {
     get: ch => part.state(ch), voice: (ch, voice) => part.setVoice(ch, voice),
@@ -166,7 +178,7 @@ module.exports = host => {
     // Changes a rule, or adds one. at: its place, when it comes back. Answers { id }, or { same } when it is there already
     rule: (ch, r, at) => {
       const text = cut(r?.text, 300), x = of(ch), old = x.rules.find(o => o.id === r?.id); if (old) return change(ch, x => { const o = x.rules.find(o => o.id === r.id); if (text) o.text = text; if (r.for) o.for = parts(r.for); return { id: o.id }; });
-      if (!text) return null; const twin = at == null && x.rules.find(o => same(o.text, text)); if (twin) return { same: twin.id };
+      if (!text) return null; const twin = at == null && x.rules.find(o => same(o.text, text, true)); if (twin) return { same: twin.id };
       const { id = newId(), from = 'ich' } = r; change(ch, x => { x.offers = x.offers.filter(o => !same(o.text, text)); x.no = x.no.filter(t => !same(t, text)); x.rules.splice(at ?? x.rules.length, 0, { id, at: r.at || host.clock(), text, for: parts(r.for || about(text)), from }); }); return { id };
     },
     unrule: (ch, id) => change(ch, x => { x.rules = x.rules.filter(r => r.id !== id); }),
@@ -184,7 +196,7 @@ module.exports = host => {
         const b = Buffer.from(bytes), mime = Feed.mimeOf(b); if (!mime) throw new Error('Mit dieser Datei kann ich nichts anfangen.'); if (b.length > BIG) throw new Error('Diese Datei ist zu groß, 20 MB sind das Höchste.');
         mark = hash(b); if (twin()) return { same: twin().id }; const pdf = mime === 'application/pdf'; Object.assign(p, { kind: pdf ? 'pdf' : 'bild', title: p.title || (pdf ? 'PDF' : 'Bild'), ...(!pdf && { auto: true }), file: await write(ch, id + (pdf ? '.pdf' : '.jpg'), b), ...(pdf && { pages: Feed.pagesOf(b) }) });
       } else {
-        const t = Feed.spokenText(String(text || '')).trim().slice(0, 1e6); if (!t) throw new Error('Da steht noch nichts.'); mark = hash(t); if (twin()) return { same: twin().id };
+        const raw = Feed.spokenText(String(text || '')), t = (/^\s*<(!doctype|html)/i.test(raw) ? Feed.readable(raw).text : raw).trim().slice(0, 1e6); if (!t) throw new Error('Da steht noch nichts.'); mark = hash(t); if (twin()) return { same: twin().id };
         Object.assign(p, { kind: 'text', words: host.Secs.words(t), text: await write(ch, id + '.txt', t), ...(!p.title && { auto: true, title: t.split('\n')[0].replace(/^#+\s*/, '').slice(0, 80) }) });
       }
       change(ch, x => { x.feed.push({ ...p, mark }); }); read(ch, id); return { id };
@@ -193,12 +205,12 @@ module.exports = host => {
     piece: async (ch, id, { like, note, takes, text } = {}) => {
       const p = piece(ch, id); if (!p) return; const t = typeof text === 'string' && Feed.spokenText(text).trim().slice(0, 1e6), turned = typeof like === 'boolean' && like !== p.like && !p.own; if (t) await write(ch, id + '.txt', t);
       edit(ch, id, p => { if (typeof like === 'boolean') p.like = like; if (typeof note === 'string') p.note = cut(note, 1000); if (typeof takes === 'string') { p.takes = takes.slice(0, 2000); p.own = true; } if (t) Object.assign(p, { text: id + '.txt', words: host.Secs.words(t), got: p.got || p.kind === 'link', part: false }); if ((t && !p.own) || turned) p.read = null; });
-      if ((t && !p.own) || turned) read(ch, id);
+      if ((t && !p.own) || turned) again(ch, id);
     },
     // Reads it once more, also over words of one's own. Answers how it was, for the way back
-    reread: (ch, id) => { const was = piece(ch, id); if (!was) return null; edit(ch, id, p => { p.read = null; p.own = false; }); read(ch, id); return { takes: was.takes, for: was.for, own: was.own, read: was.read }; },
-    unread: (ch, id, was) => { for (const j of host.jobs.list.filter(j => j.key === `stil ${ch} ${id}`)) host.jobs.stop(j.id); edit(ch, id, p => { Object.assign(p, { takes: cut(was?.takes, 2000), for: parts(was?.for), own: !!was?.own, read: was?.read || host.clock() }); }); },
-    unfeed: (ch, id) => { for (const j of host.jobs.list.filter(j => j.key === `stil ${ch} ${id}`)) host.jobs.stop(j.id); edit(ch, id, p => { p.gone = host.clock(); }); },
+    reread: (ch, id) => { const was = piece(ch, id); if (!was) return null; edit(ch, id, p => { p.read = null; p.own = false; }); again(ch, id); return { takes: was.takes, for: was.for, own: was.own, read: was.read }; },
+    unread: (ch, id, was) => { halt(ch, id); edit(ch, id, p => { Object.assign(p, { takes: cut(was?.takes, 2000), for: parts(was?.for), own: !!was?.own, read: was?.read || host.clock() }); }); },
+    unfeed: (ch, id) => { halt(ch, id); edit(ch, id, p => { p.gone = host.clock(); }); },
     refeed: (ch, id) => { edit(ch, id, p => { delete p.gone; }); if (!piece(ch, id)?.read) read(ch, id); },
     text: async (ch, id) => { const p = piece(ch, id); return p?.text ? fs.promises.readFile(file(ch, p.text), 'utf8') : ''; },
     picture: async (ch, id) => { const p = piece(ch, id); return p?.file && p.kind !== 'pdf' ? picture(ch, p, 640) : null; },
@@ -225,25 +237,26 @@ module.exports = host => {
     voice: ch => of(ch).voice || null,
     setVoice: (ch, voice) => { change(ch, x => { x.voice = voice; }); },
     // Pictures that show the style, as bytes: at most four, the newest first, small. like: true for "so ja", false for "so nicht"
-    pictures: async (ch, like = true) => (await Promise.all(of(ch).feed.filter(p => p.kind === 'bild' && p.file && p.like === !!like && !p.gone).slice(-4).reverse().map(p => picture(ch, p, 1000).catch(() => null)))).filter(Boolean),
+    pictures: async (ch, like = true) => (await Promise.all(of(ch).feed.filter(p => p.kind === 'bild' && p.file && p.like === !!like && !p.gone).slice(-4).reverse().map(p => picture(ch, p, 1000).catch(() => null)))).filter(b => /jpeg|png/.test(b && Feed.mimeOf(b))),
     // A rule the engine believes to have learned. Counts only after the person's yes
     propose: (i, rule, from) => { const ch = i && host.channelOf(i)?.id; return ch ? offer(ch, { text: rule, for: about(String(rule || '')), from: from || 'gespräch', title: i.title }) : null; },
     // Something was rated: { step, what, v: 1 or -1, note }. It lies in the record of the video already
     rated: i => { const ch = host.channelOf(i)?.id; if (!ch) return; if (of(ch).heard.at(-1) !== i.id) { const x = box.get(); box.set({ ...x, [ch]: { ...x[ch], heard: [...of(ch).heard.filter(id => id !== i.id), i.id].slice(-40) } }); } listen(ch); },
     // What the page gets
     state: ch => {
-      const x = of(ch), last = x.probes.at(-1); return { id: ch, look: part.look(ch), voice: part.voice(ch), lang: x.lang, langs: Object.entries(LANGS).map(([k, [name]]) => [k, name]), fonts: FONTS, words: x.words, rules: x.rules, offers: x.offers,
+      const x = of(ch), last = x.probes.at(-1); return { id: ch, look: part.look(ch), voice: part.voice(ch), lang: langOf(x), langs: Object.entries(LANGS).map(([k, [name]]) => [k, name]), fonts: FONTS, words: x.words, rules: x.rules, offers: x.offers,
         feed: x.feed.filter(p => !p.gone).map(({ mark, auto, got, ...p }) => ({ ...p, text: !!p.text, file: !!p.file })), probes: x.probes, stale: !!last && last.stamp !== stamp(ch) };
     },
     asks,
-    jobs: { stil: { lane: 'ki', run: digest }, lernen: { lane: 'ki', run: learn }, probe: { lane: 'ki', run: probe } },
+    // Reading and learning have a lane of their own, one at a time: thirty pictures must not hold up an answer in a conversation
+    jobs: { stil: { lane: 'lesen', run: digest }, lernen: { lane: 'lesen', run: learn }, probe: { lane: 'ki', run: probe } },
     // What was thrown away a month ago really goes, and what has never been read is read now
     start() {
       const all = box.get(); for (const ch of Object.keys(all)) {
         const old = p => p.gone && host.clock() - p.gone > MONTH, x = of(ch), away = x.feed.filter(old);
         for (const p of away) for (const f of [p.file, p.text]) if (f) fs.promises.unlink(file(ch, f)).catch(() => {});
         if (away.length) change(ch, x => { x.feed = x.feed.filter(p => !old(p)); });
-        for (const p of x.feed) if (!p.gone && !p.read && !host.jobs.list.some(j => j.key === `stil ${ch} ${p.id}`)) read(ch, p.id);
+        for (const p of x.feed) if (!p.gone && !p.read && !begun(ch, p.id).length) read(ch, p.id);
       }
     },
   };

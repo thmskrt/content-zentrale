@@ -24,7 +24,7 @@ function readable(html, all = false) {
   const put = t => { if (off) return; out.push(t); if (deep) inner.push(t); };
   while (k < n) {
     if (html[k] !== '<') { let j = html.indexOf('<', k); if (j < 0) j = n; put(html.slice(k, j).replace(/\s+/g, ' ')); k = j; continue; }
-    if (html.startsWith('<!--', k)) { const j = html.indexOf('-->', k + 4); k = j < 0 ? n : j + 3; continue; }
+    if (html.startsWith('<!--', k)) { const j = html.indexOf('-->', k + 4); k = j < 0 ? n : j + 3; continue; } if (html[k + 1] === '!' || html[k + 1] === '?') { const j = html.indexOf('>', k); k = j < 0 ? n : j + 1; continue; }
     const m = /^<(\/?)([a-z][a-z0-9-]*)/.exec(low.slice(k, k + 40)); if (!m) { put('<'); k++; continue; }
     const end = html.indexOf('>', k); if (end < 0) break; const [, shut, name] = m, single = html[end - 1] === '/'; k = end + 1;
     if (RAW.has(name)) { if (shut || single) continue; let j = low.indexOf('</' + name, k); if (j < 0) j = n; if (name === 'title') title ||= html.slice(k, j); k = j; continue; }

@@ -10,9 +10,9 @@ Never invent facts, numbers, studies, quotes or people. What is not certain is l
 class Engine {
   // dir: the app's data folder. base: where the project folders go. data: the entries. adopt(patches): changes entries here and on the page.
   // images: main/images.js, holds the key for painting. picture(bytes): stores a picture and answers its name. grey(bytes), fit(bytes, side): changed copies.
-  // say(name, x): tells the page. room(slot): makes a studio window. seen(): what the radar and the channel's numbers know, for ideas
-  constructor({ dir, base, data, adopt, vault, shelf, fetch, images, picture, grey = b => b, fit = b => b, say = () => {}, room, seen = () => ({}), show = () => {}, clock = Date.now, rest, retries, calm = 1500 }) {
-    Object.assign(this, { dir, data, adopt, shelf, fetch, images, picture, grey, fit, say, seen, show, clock, calm, shape, Secs, newId, fault, late: new Map() });
+  // say(name, x): tells the page. room(slot): makes a studio window. seen(): what the radar and the channel's numbers know, for ideas. youtube(id): title, numbers and picture of any video, fails without access to Google
+  constructor({ dir, base, data, adopt, vault, shelf, fetch, images, picture, grey = b => b, fit = b => b, say = () => {}, room, seen = () => ({}), youtube, show = () => {}, clock = Date.now, rest, retries, calm = 1500 }) {
+    Object.assign(this, { dir, data, adopt, shelf, fetch, images, picture, grey, fit, say, seen, youtube, show, clock, calm, shape, Secs, newId, fault, late: new Map() });
     const tell = () => this.tell();
     this.claude = new Claude({ vault: vault('claude'), mem: shelf('claude'), fetch, tell, clock, retries });
     this.eleven = new Eleven({ vault: vault('elevenlabs'), fetch, tell });
