@@ -222,7 +222,7 @@ function begin() {
   answer('save', async (kind, id, entry) => { const chans = kind === 'channels', before = chans && watching(), ig = chans && watching('ig'), done = data.save(kind, id, entry); if (chans && watching() !== before) sync(); if (chans && watching('ig') !== ig && nets.ig.api.looks) nets.ig.sync(); phone.soon(); images.soon(); await done; });
   answer('saveMany', list => { phone.soon(); images.soon(); return data.saveMany(list); });
   answer('phone', async (what, x) => { if (what === 'connect') await phone.connect(x); else if (what === 'off') phone.disconnect(); else if (what === 'code') return phone.code(); else if (what === 'look') return phone.look(); else if (what === 'run') await phone.run(); return phone.state(); });
-  answer('images', async (what, x) => { if (what === 'connect') await images.connect(x); else if (what === 'off') images.disconnect(); else if (what === 'later') images.later(); return images.state(); });
+  answer('images', async (what, x) => { if (what === 'connect') { await images.connect(x); engine.jobs.wake(['login']); } else if (what === 'off') images.disconnect(); else if (what === 'later') images.later(); return images.state(); });
   answer('picture', bytes => { if (bytes.byteLength > 3e7) throw new Error('Das Bild ist zu groß.'); return data.addPicture(bytes); });
   answer('sync', p => { if (nets[p]) nets[p].sync(); else sync(); });
   answer('radar', () => { if (google.signedIn) scout.run(); });
