@@ -233,7 +233,7 @@ function Watched({ c }) {
   }, look = v => openSheet({ type: 'seen', ch: c.id, id: v.id, note: () => note(v) });
   return html`<div class="page radar one"><${Bio} c=${c}>
     ${c.missing ? html`<p>${PLATFORMS[c.p].name} findet keinen ${c.p === 'ig' ? 'Creator- oder Business-Kanal' : 'Kanal'} mit dem Namen ${c.handle}. Entferne ihn auf dem Radar und trag ihn mit dem Link zum Kanal neu ein.</p>` : own1 && auto ? html`<p>Die Videos werden geladen.</p>` : own1 ? html`<label class="usual" for="usual">Übliche Aufrufe je Video<input id="usual" inputmode="numeric" placeholder="0" value=${c.usual ? num(c.usual) : ''} onChange=${e => { c.usual = parseNum(e.currentTarget.value) || 0; saveChannels(); draw(); }} /></label>`
-      : html`<p>Üblich sind <b>${num(c.usual)}</b> Aufrufe je Video</p>`}</${Bio}>
+      : null}</${Bio}>
     ${own1 && !auto && html`<form class="line-form" onSubmit=${add}><label class="sr" for="w-t">Titel des Videos</label><input id="w-t" placeholder="Titel eines Videos" autocomplete="off" value=${f.t} onInput=${e => setF({ ...f, t: e.currentTarget.value })} /><label class="sr" for="w-v">Aufrufe</label><input id="w-v" class="n" placeholder="Aufrufe" inputmode="numeric" autocomplete="off" value=${f.v} onInput=${e => setF({ ...f, v: e.currentTarget.value })} /><button class="pill">Merken</button></form>`}
     <${Seen} c=${c} cards=${cards} /></div>`;
 }

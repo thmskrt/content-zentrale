@@ -115,10 +115,10 @@ const REASONS = {
   fit: x => x.hit?.like ? html`Wie dein <b>„${x.hit.like}“</b>` : x.hit ? html`Dein Thema: <b>${x.hit.say}</b>` : x.s.c ? 'Von einem Kanal, den du beobachtest' : 'Neues Thema für dich',
 };
 const Why = ({ x, only }) => html`<ul class="why">${(only || Object.keys(REASONS)).filter(k => x.p.part[k] != null && (k !== 'lift' || x.p.factor)).map(k => html`<li key=${k}><span class="part" style=${`--most:${Signal.MOST[k]};--is:${x.p.part[k].toFixed(3)}`} aria-hidden="true"><i /></span><span>${REASONS[k](x)}</span></li>`)}</ul>`;
-const onYt = vid => /^[\w-]{5,}$/.test(vid || '') && S.mode === 'own' ? () => zentrale.open(WATCH + vid).catch(say) : null;
+const linkOf = r => r.link || ((chan(r.ch)?.p || 'yt') === 'yt' && /^[\w-]{5,}$/.test(r.vid || '') ? WATCH + r.vid : null), onSite = r => S.mode === 'own' && linkOf(r) ? () => zentrale.open(linkOf(r)).catch(say) : null;
 function Shot({ r, big }) {
-  const open = onYt(r.vid), pic = html`<span class="thumb">${r.cover || !open ? html`<${Pic} i=${r} big=${big} pos=${r.pos} />` : html`<${Pic} i=${r} />`}</span>`;
-  return open ? html`<button class="out-pic" aria-label=${`„${r.title}“ auf YouTube ansehen`} onClick=${open}>${pic}<i class="play" aria-hidden="true"><${Icon} n="play-fill" s=${16} /></i></button>` : html`<div class="out-pic">${pic}</div>`;
+  const open = onSite(r), pic = html`<span class="thumb">${r.cover || !open ? html`<${Pic} i=${r} big=${big} pos=${r.pos} />` : html`<${Pic} i=${r} />`}</span>`;
+  return open ? html`<button class="out-pic" aria-label=${`„${r.title}“ auf ${PLATFORMS[chan(r.ch)?.p || 'yt'].name} ansehen`} onClick=${open}>${pic}<i class="play" aria-hidden="true"><${Icon} n="play-fill" s=${16} /></i></button>` : html`<div class="out-pic">${pic}</div>`;
 }
 const Note = ({ id, onNote }) => notedAs(id) ? html`<p class="noted"><${Icon} n="check" s=${16} />Als Idee gemerkt</p>` : html`<button class="pill small ghost" onClick=${onNote}>Als Idee merken</button>`;
 const Who = ({ s, at }) => html`<p class="who"><${Face} c=${s.c || { p: 'yt', name: s.name, cover: s.face }} s=${24} /><span><b>${s.name}</b> · ${ago(at)}</span></p>`;
@@ -147,7 +147,7 @@ function AddChannel() {
 }
 function Listed({ c }) {
   const own1 = S.mode === 'own', w = S.yt.watched?.[c.id], y = S.yt;
-  const line = c.missing ? 'YouTube findet diesen Namen nicht. Entferne ihn und nimm den Link zum Kanal.' : c.usual ? html`üblich <b>${short(c.usual)}</b> Aufrufe` : !own1 || w ? 'Noch keine Videos' : c.p !== 'yt' ? `${PLATFORMS[c.p].name} verrät nichts über fremde Kanäle, trag die Zahlen selbst ein` : !y.signed ? 'Wartet auf YouTube, oder trag Videos selbst ein' : y.busy || !y.trouble ? 'Wird geladen' : 'Ließ sich nicht laden';
+  const line = c.missing ? `${PLATFORMS[c.p].name} findet diesen Namen nicht. Entferne ihn und nimm den Link zum Kanal.` : c.usual ? html`üblich <b>${short(c.usual)}</b> Aufrufe` : !own1 || w ? 'Noch keine Videos' : c.p === 'ig' && y.net.ig?.looks ? 'Wird geladen' : c.p !== 'yt' ? `${PLATFORMS[c.p].name} verrät nichts über fremde Kanäle, trag die Zahlen selbst ein` : !y.signed ? 'Wartet auf YouTube, oder trag Videos selbst ein' : y.busy || !y.trouble ? 'Wird geladen' : 'Ließ sich nicht laden';
   return html`<li class=${c.missing ? 'bad' : ''}><button class="listed" onClick=${() => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); }}><${Face} c=${c} s=${44} /><span><b>${c.name}</b><span>${line}</span></span></button><button class="drop-x" aria-label=${`${c.name} entfernen`} title="Entfernen" onClick=${() => removeWatched(c)}><${Icon} n="x" s=${15} /></button></li>`;
 }
 
@@ -215,23 +215,27 @@ function Radar() {
 /* ---------- tab of one watched channel ---------- */
 
 // Each bar is one upload, old to new. The line is what is usual there, a bar doubles in height with every fourfold
-function Echo({ list, usual }) {
+function Echo({ list, usual, onPick }) {
   const l = [...list].sort((a, b) => a.at < b.at ? -1 : 1).slice(-30); if (l.length < 3 || !usual) return null;
   const high = f => clampTo(50 + Math.log2(f) * 14, 5, 100);
-  return html`<figure class=${'echo' + (l.length > 11 ? ' many' : '')} style=${`--n:${l.length}`}><div>${l.map(r => { const f = r.views / usual; return html`<button key=${r.id} class=${f >= Signal.OUTLIER ? 'hot' : ''} data-still style=${`--h:${high(f).toFixed(1)}%`} title=${r.title} aria-label=${`${r.title}, ${times(f)} so viel wie üblich`} onClick=${() => { const e = document.querySelector(`[data-idea="${CSS.escape(r.id)}"]`); e?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); e?.focus({ preventScroll: true }); }}><i /></button>`; })}</div><figcaption><span>${fShort(l[0].at)}</span><span>Linie: dort üblich</span><span>${fShort(l.at(-1).at)}</span></figcaption></figure>`;
+  return html`<figure class=${'echo' + (l.length > 11 ? ' many' : '')} style=${`--n:${l.length}`}><div>${l.map(r => { const f = r.views / usual; return html`<button key=${r.id} class=${f >= Signal.OUTLIER ? 'hot' : ''} data-still style=${`--h:${high(f).toFixed(1)}%`} title=${r.title} aria-label=${`${r.title}, ${times(f)} so viel wie üblich`} onClick=${() => onPick(r)}><i /></button>`; })}</div><figcaption><span>${fShort(l[0].at)}</span><span>Linie: dort üblich</span><span>${fShort(l.at(-1).at)}</span></figcaption></figure>`;
 }
 const clampTo = (x, a, b) => Math.max(a, Math.min(b, x));
 
 function Watched({ c }) {
-  const all = D().radar.filter(r => r.ch === c.id), list = sorted(all, r => r.at, true), [some, end] = useSome('watched', list, 18), [f, setF] = useState({ t: '', v: '' });
-  const auto = c.p === 'yt' && S.yt.signed, own1 = S.mode === 'own' && !S.yt.watched[c.id]?.videos;
+  const [f, setF] = useState({ t: '', v: '' });
+  const auto = c.p === 'yt' ? S.yt.signed : !!S.yt.net[c.p]?.looks, own1 = S.mode === 'own' && !S.yt.watched[c.id]?.videos;
   const add = e => { e.preventDefault(); const v = parseNum(f.v); if (!f.t.trim() || v == null) return; const r = { id: uid(), ch: c.id, title: f.t.trim(), cover: null, at: iso(new Date()), views: v }; D().radar.push(r); own.save('radar', r); setF({ t: '', v: '' }); draw(); };
+  const note = v => { const old = D().radar.find(r => r.id === v.id); if (old) openSheet({ type: 'create', kind: 'idea', from: v.id }); else remember({ ...v, s: { id: c.id, name: c.name } }); };
+  const cards = {
+    echo: (l, usual) => html`<${Echo} list=${l.filter(v => v.views != null)} usual=${usual} onPick=${v => look(v)} />`,
+    card: (r, usual, more) => { const k = usual && r.views != null ? r.views / usual : 0; return html`<article key=${r.id} class=${'out' + (k >= Signal.OUTLIER ? ' hot' : '')} data-idea=${r.id} tabindex="-1"><${Shot} r=${r} /><div class="out-in"><h3><button aria-label=${`Statistik zu „${r.title}“`} onClick=${() => look(r)}>${r.title}</button></h3>${k > 0 && html`<p class="score"><b>${times(k)}</b></p>`}<p class="who"><span>${r.views != null ? `${short(r.views)} Aufrufe · ` : ''}${ago(r.at)}</span></p>${more && html`<p class="more">${more}</p>`}<${Note} id=${r.id} onNote=${() => note(r)} /></div></article>`; },
+  }, look = v => openSheet({ type: 'seen', ch: c.id, id: v.id, note: () => note(v) });
   return html`<div class="page radar one"><${Bio} c=${c}>
-    ${c.missing ? html`<p>YouTube findet keinen Kanal mit dem Namen ${c.handle}. Entferne ihn auf dem Radar und trag ihn mit dem Link zum Kanal neu ein.</p>` : own1 && auto ? html`<p>Die Videos werden geladen.</p>` : own1 ? html`<label class="usual" for="usual">Übliche Aufrufe je Video<input id="usual" inputmode="numeric" placeholder="0" value=${c.usual ? num(c.usual) : ''} onChange=${e => { c.usual = parseNum(e.currentTarget.value) || 0; saveChannels(); draw(); }} /></label>`
-      : html`<p>Üblich sind <b>${num(c.usual)}</b> Aufrufe je Video</p>`}</${Bio}>
+    ${c.missing ? html`<p>${PLATFORMS[c.p].name} findet keinen ${c.p === 'ig' ? 'Creator- oder Business-Kanal' : 'Kanal'} mit dem Namen ${c.handle}. Entferne ihn auf dem Radar und trag ihn mit dem Link zum Kanal neu ein.</p>` : own1 && auto ? html`<p>Die Videos werden geladen.</p>` : own1 ? html`<label class="usual" for="usual">Übliche Aufrufe je Video<input id="usual" inputmode="numeric" placeholder="0" value=${c.usual ? num(c.usual) : ''} onChange=${e => { c.usual = parseNum(e.currentTarget.value) || 0; saveChannels(); draw(); }} /></label>`
+      : null}</${Bio}>
     ${own1 && !auto && html`<form class="line-form" onSubmit=${add}><label class="sr" for="w-t">Titel des Videos</label><input id="w-t" placeholder="Titel eines Videos" autocomplete="off" value=${f.t} onInput=${e => setF({ ...f, t: e.currentTarget.value })} /><label class="sr" for="w-v">Aufrufe</label><input id="w-v" class="n" placeholder="Aufrufe" inputmode="numeric" autocomplete="off" value=${f.v} onInput=${e => setF({ ...f, v: e.currentTarget.value })} /><button class="pill">Merken</button></form>`}
-    <${Echo} list=${all} usual=${c.usual} />
-    <div class="outs">${some.map(r => { const k = c.usual ? r.views / c.usual : 0; return html`<article key=${r.id} class=${'out' + (k >= Signal.OUTLIER ? ' hot' : '')} data-idea=${r.id} tabindex="-1"><${Shot} r=${r} /><div class="out-in"><h3>${r.title}</h3>${k > 0 && html`<p class="score"><b>${times(k)}</b></p>`}<p class="who"><span>${short(r.views)} Aufrufe · ${ago(r.at)}</span></p><${Note} id=${r.id} onNote=${() => openSheet({ type: 'create', kind: 'idea', from: r.id })} /></div></article>`; })}${end}</div></div>`;
+    <${Seen} c=${c} cards=${cards} /></div>`;
 }
 return { Radar, Watched };
 })();

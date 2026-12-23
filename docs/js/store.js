@@ -47,7 +47,7 @@ const nf1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFr
 const num = n => nf.format(Math.round(n));
 const nfs = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
 const exact = n => n < 1000 ? nfs.format(n) : num(n);
-const short = n => n >= 1e6 ? nfs.format(n / 1e6) + ' Mio.' : n >= 1e5 ? num(n / 1e3) + ' Tsd.' : n >= 1e4 ? nfs.format(n / 1e3) + ' Tsd.' : num(n);
+const short = n => n >= 1e9 ? nfs.format(n / 1e9) + ' Mrd.' : n >= 1e6 ? nfs.format(n / 1e6) + ' Mio.' : n >= 1e5 ? num(n / 1e3) + ' Tsd.' : n >= 1e4 ? nfs.format(n / 1e3) + ' Tsd.' : num(n);
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const df = o => { const f = new Intl.DateTimeFormat('de-DE', o); return d => f.format(new Date(d)); };
 const fDayRaw = df({ weekday: 'short', day: 'numeric', month: 'short' }), fDay = d => fDayRaw(d).replace('.,', ',');

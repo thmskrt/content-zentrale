@@ -7,7 +7,7 @@ const showChannel = c => { if (S.phone || !c.open) openTab(c); else go({}, c.id)
 function Door({ c, first }) {
   const line = c.own ? isLive(c) ? `${short(c.fans)} ${PLATFORMS[c.p].fans}` : stateOf(c.p).signed && !stateOf(c.p).mine ? 'Wird geladen' : c.fans ? `${short(c.fans)} ${PLATFORMS[c.p].fans}` : S.mode === 'own' && WANTS[c.p] ? 'Noch nicht verbunden' : 'Von Hand gepflegt' : c.usual ? `üblich ${short(c.usual)} Aufrufe` : PLATFORMS[c.p].name;
   const name = c.own ? tabName(c) : c.name;
-  return html`<button type="button" class=${'door' + (first ? ' first' : '')} data-door=${c.id} aria-label=${`${name} öffnen`} onClick=${() => showChannel(c)}><${Face} c=${c} s=${c.own ? 60 : 44} /><span><b>${name}</b><em>${line}${c.own && c.name && !name.startsWith(c.name) ? ' · ' + c.name : ''}</em></span></button>`;
+  return html`<button type="button" class=${'door' + (first ? ' first' : '')} data-door=${c.id} aria-label=${`${name} öffnen`} onClick=${() => showChannel(c)}><${Face} c=${c} s=${c.own ? 60 : 44} /><span><b>${name}</b><em>${line}${c.own && c.name && !name.startsWith(c.name) && D().channels.some(x => x.own && x.name && x.name !== c.name) ? ' · ' + c.name : ''}</em></span></button>`;
 }
 
 function NewTab() {

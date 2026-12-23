@@ -1,8 +1,8 @@
 {
-  "version": "1.7.1",
+  "version": "1.8.0",
   "gen": 1,
-  "sha256": "3d9a8a3d8d82b748cf6e9903cf86366df1f3cfe109a5cd85b3c4a3226eabd5b5",
+  "sha256": "108c4fea94d975a33dda2c58df7f48d8ea6a35ca048eeddab7f4e8f644f1ef66",
   "notes": [
-    "Jeder Kanal zeigt oben seine Bio"
+    "Neuer Tab: deine Kanäle mit einem Klick. Viel mehr Statistiken zu beobachteten Kanälen und zu jedem einzelnen Video."
   ]
 }
