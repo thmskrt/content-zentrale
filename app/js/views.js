@@ -1,6 +1,9 @@
 // Plan and Analyse. The front pages of the tabs live in home.js, create.js and radar.js, the closer figures in stats.js.
 
-const byDate = l => sorted(l, i => nextPost(i)?.at || '9');
+// The next one first. What is TBD follows, the furthest along in front, then the newest
+const wayOf = i => stepsOf(i).reduce((a, s) => a + s.w * share(i, s.id), 0);
+const byWay = l => sorted(sorted(l, i => i.made || '', true), wayOf, true);
+const byDate = l => sorted(byWay(l), i => nextPost(i)?.at || '9');
 const byNew = l => sorted(l, i => nextPost(i)?.at || '', true);
 
 /* ---------- Start ---------- */
@@ -16,28 +19,51 @@ const Waiting = () => html`<div class="page"><p class="wait" role="status">${{ l
 
 /* ---------- Plan ---------- */
 
+// What is being dragged: { i, chs: its places, at: the date they have or null }
 let dragPost = null;
-function movePost(i, ch, day) {
-  const p = i.posts.find(x => x.ch === ch), old = p.at, to = iso(at(day, fTimeRaw(p.at))); if (old === to) return;
-  act(() => { p.at = to; save(i); }, 'move');
-  toast(`${i.title}: ${fFull(to)}`, () => { p.at = old; save(i); });
+// Gives places of a video another date, or none. The one that was just moved keeps the focus, wherever it stands now
+function moveTo(i, chs, to) {
+  if (chs.every(ch => (i.posts.find(p => p.ch === ch)?.at || null) === to)) return; let undo;
+  act(() => { undo = setDate(i, chs, to); }, 'move', () => { if (document.activeElement === document.body) document.querySelector(`.plan [data-card="${CSS.escape(i.id)}"] .termin-b`)?.focus({ preventScroll: true }); });
+  toast(`${i.title}: ${to ? fFull(to) : 'TBD'}`, () => undo());
 }
-const fTimeRaw = d => d.slice(11, 16);
-
-function Entry({ i, p, cell }) {
-  const busy = i.state === 'work';
-  return html`<button class=${`ev${i.kind === 'clip' ? ' v' : ''}${busy ? '' : ' done'}`} data-card=${i.id} draggable=${busy} style=${`view-transition-name:ev-${i.id}-${p.ch}`}
-    onDragStart=${e => { dragPost = { i, ch: p.ch }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.title); }} onDragEnd=${() => { dragPost = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); }}
-    onClick=${e => openVideo(i.id, null, null)}>
-    <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span>
-    <span class="ev-t"><b>${fTime(p.at)}</b><span>${i.title}</span></span>
-  </button>`;
-}
-const dropOn = (ch, d) => ({
-  onDragOver: e => { if (dragPost?.ch === ch && d >= TODAY) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
-  onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
-  onDrop: e => { e.preventDefault(); e.currentTarget.classList.remove('over'); if (dragPost) movePost(dragPost.i, ch, d); dragPost = null; },
+const dragged = (i, chs, at) => ({
+  onDragStart: e => { dragPost = { i, chs, at }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.title); const plan = e.currentTarget.closest('.plan'); if (at) setTimeout(() => dragPost && plan.classList.add('taking')); }, // later: what changes under the pointer at once ends the drag
+  onDragEnd: () => { dragPost = null; document.querySelector('.plan.taking')?.classList.remove('taking'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); },
 });
+const drop = (fits, put) => ({
+  onDragOver: e => { if (dragPost && fits(dragPost)) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
+  onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
+  onDrop: e => { e.preventDefault(); e.currentTarget.classList.remove('over'); const x = dragPost; dragPost = null; if (x && fits(x)) put(x); },
+});
+const dropOn = (ch, d) => drop(x => x.chs.includes(ch) && d >= TODAY, ({ i, at: old }) => moveTo(i, [ch], iso(at(d, old ? old.slice(11, 16) : hourOf(i.kind)))));
+const dropTbd = drop(x => !!x.at, ({ i, chs }) => moveTo(i, chs, null));
+
+// The title opens the video, the hour is the way to another date
+function Entry({ i, p }) {
+  const busy = i.state !== 'online';
+  return html`<article class=${`ev${i.kind === 'clip' ? ' v' : ''}${busy ? '' : ' done'}`} data-card=${i.id} draggable=${busy} style=${`view-transition-name:ev-${i.id}-${p.ch}`} ...${busy ? dragged(i, [p.ch], p.at) : {}}>
+    <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span>
+    <div class="ev-t">${busy ? html`<${Termin} at=${p.at} ch=${p.ch} kind=${i.kind} label=${`Termin für „${i.title}“`} onPick=${to => moveTo(i, [p.ch], to)}>${fTime(p.at)}</${Termin}>` : html`<b>${fTime(p.at)}</b>`}<button class="ev-hit" onClick=${() => openVideo(i.id, null, null)}>${i.title}</button></div>
+  </article>`;
+}
+
+// What has no date yet, the furthest along in front. An idea only when it already has a place, the others stand in their own shelf.
+// A clip that has a date on one platform and none on the other stands here for the other
+function tbdIn(rows) {
+  const ids = new Set(rows.map(r => r.id)), l = D().items.filter(i => i.state === 'work' || (i.state === 'idea' && i.posts.length));
+  return byWay(l).map(i => ({ i, chs: (i.posts.length ? i.posts.filter(p => !p.at).map(p => p.ch) : [homeOf(i)]).filter(ch => ids.has(ch)) })).filter(x => x.chs.length);
+}
+function Tbd({ rows, c }) {
+  const all = tbdIn(rows), [list, end] = useSome('tbd', all, 12);
+  return html`${all.length > 0 && html`<section class="tbd" aria-label="TBD" ...${dropTbd}><header><h2>TBD</h2><span>${all.length}</span></header><${Rail} cls="tbds">
+      ${list.map(({ i, chs }) => html`<article key=${i.id} class=${'tb' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id} draggable style=${`view-transition-name:ev-${i.id}-${chs[0]}`} ...${dragged(i, chs, null)}>
+        <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span>
+        <button class="ev-hit" onClick=${() => openVideo(i.id, null, null)}>${i.title}</button>
+        <div class="tb-low"><${Termin} at=${null} ch=${chs[0]} kind=${i.kind} label=${`Termin für „${i.title}“`} onPick=${to => moveTo(i, chs, to)}><${Icon} n="calendar-blank" s=${16} />Termin</${Termin}><span class="meta">${!c && html`<${Glyphs} posts=${chs.map(ch => ({ ch }))} />`}${stepNow(i)?.name || 'Bereit'}</span></div>
+      </article>`)}${end}</${Rail}></section>`}
+    <div class="tbd-zone" aria-hidden="true" ...${dropTbd}>TBD</div>`;
+}
 const fMonth = df({ month: 'long' }), fWd = df({ weekday: 'short' });
 const addAt = (ch, d) => openSheet({ type: 'create', ch, date: iso(at(d, PLATFORMS[chan(ch).p].wide ? '17:00' : '18:00')) });
 
@@ -50,7 +76,7 @@ function Plan() {
   const c = chan(S.tab), h = here(), w = h.week || 0, n = c ? 35 : 7;
   const mon = addDays(TODAY, -((TODAY.getDay() + 6) % 7) + w * 7), days = [...Array(n)].map((_, k) => addDays(mon, k)), rows = c ? [c] : ownOpen();
   const from0 = iso(addDays(mon, -1)), to0 = iso(addDays(mon, n + 1));
-  const posts = sorted(scoped().filter(i => i.state !== 'idea').flatMap(i => postsIn(i).filter(p => p.at > from0 && p.at < to0).map(p => ({ i, p, day: +midnight(p.at) }))), x => x.p.at);
+  const posts = sorted(scoped().flatMap(i => postsIn(i).filter(p => p.at > from0 && p.at < to0).map(p => ({ i, p, day: +midnight(p.at) }))), x => x.p.at);
   const on = (d, ch) => posts.filter(x => x.day === +d && x.p.ch === ch);
   // the rhythm counts what the channel lives on: videos on YouTube, clips elsewhere
   const count = (ch, from) => posts.filter(x => x.p.ch === ch.id && x.day >= +from && x.day < +addDays(from, 7) && (x.i.kind === 'long') === !!PLATFORMS[ch.p].wide).length;
@@ -78,7 +104,7 @@ function Plan() {
       ${rows.map(r => html`<div class="rh"><p><${Mark} p=${r.p} s=${18} /><b>${tabName(r)}</b></p><${Takt} c=${r} have=${count(r, mon)} /></div>
         ${days.map(d => html`<div key=${r.id + +d} class=${`cell${d < TODAY ? ' past' : ''}`} ...${dropOn(r.id, d)}>${on(d, r.id).map(x => html`<${Entry} key=${x.i.id} i=${x.i} p=${x.p} />`)}${plus(r.id, d)}</div>`)}`)}
     </div>`;
-  return html`<div class="page plan">${head}<div ref=${ref}>${body}</div></div>`;
+  return html`<div class="page plan">${head}<${Tbd} rows=${rows} c=${c} /><div ref=${ref}>${body}</div></div>`;
 }
 
 /* ---------- Analyse ---------- */
@@ -133,7 +159,7 @@ function Numbers({ c }) {
     goal = lastV >= target ? { v: target, label: `${num(target)} ${m.unit} erreicht` } : { v: target, at: left < Math.max(45, len * 1.6) ? addDays(rows.at(-1).d, left) : null, label: left < 400 ? `${num(target)} ${m.unit}, im jetzigen Tempo am ${fDate(addDays(rows.at(-1).d, left))}` : `${num(target)} ${m.unit}` };
   }
   const kind = PLATFORMS[c.p].wide ? 'long' : 'clip';
-  const marks = kind === 'long' ? scoped().filter(i => i.state === 'online' && i.kind === kind && midnight(nextPost(i).at) >= rows[0].d && midnight(nextPost(i).at) <= rows.at(-1).d).map(i => ({ i, d: midnight(nextPost(i).at) })) : [];
+  const marks = kind === 'long' ? scoped().filter(i => i.state === 'online' && i.kind === kind && nextPost(i) && midnight(nextPost(i).at) >= rows[0].d && midnight(nextPost(i).at) <= rows.at(-1).d).map(i => ({ i, d: midnight(nextPost(i).at) })) : [];
   return html`<section class="block"><${ChartFrame} side=${html`<${RangePick} />`} table=${{ head: ['Tag', m.name, ...(full && !m.total && !m.rate ? ['Zeitraum davor'] : [])], rows: [...data].reverse().map(r => [fDay(r.d), m.fmt(r.v), ...(r.p != null ? [m.fmt(r.p)] : [])]) }}>
     <div class="facts" role="group" aria-label="Kennzahl">${facts.map(f => html`<button key=${f.x.id} class="fact" aria-pressed=${f.x === m} onClick=${() => { h.metric = f.x.id; draw(); }}><span>${f.x.name}</span><b>${f.big}</b><em>${f.sub || ' '}</em></button>`)}</div>
     <${LineChart} key=${c.id + m.id + n} rows=${data} fmt=${m.fmt} prev=${full && !m.total && !m.rate ? 'Davor' : null} marks=${marks} goal=${goal} label=${`${m.name} pro Tag, ${PLATFORMS[c.p].name}`} />
