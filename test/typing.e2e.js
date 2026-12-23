@@ -1,4 +1,4 @@
-// Shows a defect: whoever types without a pause while the engine writes for the same field gets both texts joined, with "vom anderen Gerät" between them.
+// Whoever types without a pause while the engine writes for the same field keeps their text, the engine's stands beside it.
 // The Mac takes the field for empty, because typing is saved only after half a second of quiet.
 const { item } = require('./help.js');
 (async () => {

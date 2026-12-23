@@ -1,5 +1,5 @@
-// Shows a defect: a video from version 1.8.0 whose picture was checked off as chosen loses it as soon as one looks at the step "Verpackung".
-// Nobody has asked for another one, it costs Claude and Cloudflare, and the picture from before is not among the versions.
+// A video from version 1.8.0 whose picture was checked off as chosen keeps it when one looks at the step "Verpackung".
+// Another one would cost Claude and Cloudflare, and nobody has asked for it.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { item, channel } = require('./help.js');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zentrale-')), name = '0000000a-0000-4000-8000-000000000000.jpg', cover = 'asset:' + name; fs.mkdirSync(path.join(dir, 'Bilder')); fs.copyFileSync(path.join(__dirname, '../app/img/chair.jpg'), path.join(dir, 'Bilder', name));

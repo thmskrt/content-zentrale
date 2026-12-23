@@ -37,7 +37,7 @@ function Tasks({ i, step }) {
 // What stands in each step comes from its own file (idea.js, pack.js, script.js, voice.js, cut.js, upload.js), registered in DESKS (engine.js)
 function Step({ i, step }) {
   const steps = stepsOf(i), k = steps.findIndex(s => s.id === step), next = steps[k + 1], ready = share(i, step) === 1, { Panel } = DESKS[step];
-  return html`<header class="tool-head"><h2>${steps[k].name}</h2><${Approve} i=${i} step=${step} />${ready && next && html`<button class="pill" onClick=${() => { here().step = next.id; draw(); }}>Weiter zu ${next.name}<${Icon} n="arrow-right" s=${18} /></button>`}</header>
+  return html`<header class="tool-head"><h2>${steps[k].name}</h2><${Approve} i=${i} step=${step} />${ready && next && html`<button class=${'pill' + (GATES[step] && engineOn() && !approved(i, GATES[step].gate) ? ' ghost' : '')} onClick=${() => { here().step = next.id; draw(); }}>Weiter zu ${next.name}<${Icon} n="arrow-right" s=${18} /></button>`}</header>
     <${Tasks} key=${i.id + step} i=${i} step=${step} /><${Panel} i=${i} />`;
 }
 

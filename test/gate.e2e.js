@@ -1,4 +1,4 @@
-// Shows a defect: a proposal of the conversation in "Schnitt" that is taken before the script is approved buys sounds and music at ElevenLabs.
+// A proposal of the conversation in "Schnitt" that is taken before the script is approved must not buy sounds and music yet.
 const scenes = require('./fake/answers/scenes.js'); scenes['chat:schnitt'] = () => ({ text: 'Eine Glocke.', offer: { label: 'Mit Glocke', scenes: [{ sec: 's0', change: 'Eine Glocke', script: 'scene\nshot start\ndraw chess; enter cut; v -18; l Pe2 | Ke1\nsound a single low bell in a stone hall; on w1; secs 3; gain 0.6' }], pictures: [], music: [{ do: 'add', id: null, name: 'Streicher', prompt: 'Low strings, slow', from: null, to: null, gain: .25 }] }, rule: null }); // before help.js reads the answers
 const { item } = require('./help.js');
 (async () => {

@@ -60,6 +60,16 @@ test('jobs: lanes side by side, trouble, stopping, again after a restart', async
   await o.data.save('items', 'a', null); assert.equal(J.list.filter(j => j.item === 'a').length, 0);
 });
 
+test('jobs: tomorrow stays tomorrow, no net is no failure, quitting lets a paid recording arrive', async () => {
+  const { Jobs } = require('../main/engine/jobs.js'), box = {}, mem = { get: () => structuredClone(box), set: x => Object.assign(box, structuredClone(x)) }; let now = 0, tries = 0, off = 7, got = 0;
+  const kinds = { pic: { lane: 'bild', run: async () => { tries++; throw Object.assign(new Error('Für heute aufgebraucht.'), { kind: 'later', after: 8 * 36e5 }); } }, net: { lane: 'ki', run: async () => { if (off-- > 0) throw Object.assign(new Error('Kein Netz.'), { kind: 'offline' }); return 'da'; } }, say: { lane: 'stimme', run: async (j, c) => { for (let k = 0; k < 5; k++) { c.check(); await wait(40); got++; } } } };
+  const make = () => { const J = new Jobs({ mem, clock: () => now, rest: [5, 5, 5, 5] }); J.learn(kinds); J.start(); return J; };
+  let J = make(); const p = J.add({ kind: 'pic', title: 'P' }); assert.ok(await until(() => J.find(p).until > 0)); for (let k = 0; k < 6; k++) { J.end(); J = make(); await wait(15); } assert.equal(tries, 1, 'a start is no attempt'); assert.equal(J.find(p).state, 'waiting');
+  J.end(); now = 9 * 36e5; J = make(); assert.ok(await until(() => tries === 2), 'the next day it goes on'); assert.equal(J.find(p).state, 'waiting'); J.stop(p);
+  const n = J.add({ kind: 'net', title: 'N' }); now += 1; const run = setInterval(() => { now += 10; J.wait(n); }, 10); assert.ok(await until(() => J.find(n).state === 'ready')); clearInterval(run); assert.equal(off, -1);
+  const s = J.add({ kind: 'say', title: 'S' }); await wait(15); await J.leave(2000); assert.equal(got, 1, 'the one on its way arrives, the next one is not begun'); assert.equal(J.find(s).state, 'waiting'); assert.equal(J.leave(10), null); J.end(); J = make(); assert.ok(await until(() => J.find(s)?.state === 'ready')); J.end();
+});
+
 /* ---------- records and folders ---------- */
 
 test('folder: names as he wants them, they follow title, topic and order, nothing is lost', async t => {

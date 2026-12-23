@@ -196,7 +196,7 @@ function PackStep({ i }) {
 
 function Describe({ i }) {
   const clip = i.kind === 'clip', on = canEngine(), w = on ? workOf(i) : NO_WORK, x = w.text, j = on && jobFor(i, 'describe'), [times, setTimes] = useState(null), name = clip ? 'Text zum Clip' : 'Beschreibung';
-  const field = html`<${Grow} id="f-desc" value=${i.desc} rows=${4} placeholder=${clip ? 'Ein Satz reicht' : 'Die ersten zwei Zeilen sieht man, bevor jemand aufklappt'} onInput=${set(i, 'desc')} />`;
+  const field = html`<${Grow} id="f-desc" value=${i.desc} rows=${4} placeholder=${clip ? 'Ein Satz reicht' : 'Die ersten zwei Zeilen sieht man, bevor jemand aufklappt'} onInput=${v => { i.desc = v; save(i, !(on && j && isWorking(j))); draw(); }} />`; // at once while the engine is writing it too, so that it never writes over somebody
   // The chapters move when recordings and scenes come in, so their times are looked at anew
   useEffect(() => { if (!on || clip || !x?.chapters?.length) { setTimes(null); return; } const t = setTimeout(() => engine('pack', 'times', i.id).then(setTimes, () => {}), 500); return () => clearTimeout(t); }, [on, i.id, i.desc, w]);
   if (!on) return html`<label for="f-desc">${name}</label>${field}`;

@@ -25,6 +25,7 @@ class Engine {
     this.jobs.learn({ chat: { lane: 'ki', run: (j, ctx) => this.chats.run(j, ctx) } }); for (const p of Object.values(this.parts)) this.jobs.learn(p.jobs || {});
   }
   start() { this.work.tidy(new Set(this.data.all.items.map(i => i.id))); this.jobs.start(); for (const p of Object.values(this.parts)) p.start?.(); if (this.eleven.on) this.eleven.look().catch(() => {}); }
+  leave(ms) { return this.jobs.leave(ms); }
   end() { this.jobs.end(); this.work.end(); this.studio.end(); }
 
   /* ---------- entries ---------- */

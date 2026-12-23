@@ -287,10 +287,13 @@ app.on('activate', () => { if (data && (!win || win.isDestroyed())) window(); })
 app.on('second-instance', () => { if (!win || win.isDestroyed()) window(); else { win.restore(); win.focus(); } });
 app.on('window-all-closed', () => { if (!MAC) app.quit(); }); // on the Mac it goes on fetching numbers until one quits it
 
-// What was typed last still goes to the phone, but quitting never takes long
+// What was typed last still goes to the phone, and a recording that is on its way still arrives, but quitting never takes long
 let leaving = false;
 app.on('quit', () => { try { engine?.end(); } catch (e) { console.error(e); } for (const p of [data?.pen, ...pens]) try { p?.end(); } catch (e) { console.error(e); } });
-app.on('will-quit', e => { if (leaving || !phone?.on || !(phone.waiting || phone.busy)) return; e.preventDefault(); leaving = true; Promise.race([phone.run(), new Promise(ok => setTimeout(ok, 4000))]).finally(() => app.quit()); });
+app.on('will-quit', e => {
+  if (leaving) return; const l = [engine?.leave(8000), phone?.on && (phone.waiting || phone.busy) && Promise.race([phone.run(), new Promise(ok => setTimeout(ok, 4000))])].filter(Boolean); if (!l.length) return;
+  e.preventDefault(); leaving = true; Promise.allSettled(l).finally(() => app.quit());
+});
 
 function menu() {
   const tell = what => () => { if (!win || win.isDestroyed()) { window(); win.webContents.once('did-finish-load', () => setTimeout(() => say('menu', what), 400)); } else { win.show(); say('menu', what); } };

@@ -119,16 +119,17 @@ module.exports = host => {
   const mine = i => ['idea', 'work'].includes(i.state) && !!i.title?.trim() && (!up(i) || !i.parent && !i.quote && !i.tasks?.moment?.some(t => t.done));
   const has = (c, name) => !!name && (c.cover === name || !!c.was?.includes(name)), version = i => rec(i.id).covers.find(c => c.cover === i.cover) || rec(i.id).covers.find(c => has(c, i.cover)) || null;
   // Nobody has chosen a picture yet, so the engine may put one there
-  const open = i => mine(i) && (!i.cover || i.drawn === i.cover) && !host.allowed(i, 'idee');
+  const open = i => mine(i) && (!i.cover || i.drawn === i.cover) && !host.allowed(i, 'idee') && !(i.cover && i.tasks?.verpackung?.some(t => t.t === 'Bild gewählt' && t.done));
   // The title a picture has to go with. As long as only a topic stands there, it is the one the engine recommends (parts/idea.js), so the picture fits already when it is taken
   const topical = i => !!i.topic && i.title === i.topic && !i.ok?.idee && !(i.titles?.length > 1 && i.titles.includes(i.title)) && !i.tasks?.verpackung?.some(t => t.t === 'Titel gewählt' && t.done), aim = i => { const r = topical(i) && rec(i.id).titles?.[0]; return r && r.topic === i.topic && r.list?.[0]?.title || i.title; };
 
   /* ---------- versions ---------- */
 
   const add = (id, c) => host.work.change(id, w => { const old = w.covers.find(x => x.id === c.id || (c.cover && x.cover === c.cover)); if (old) return old; const x = { nr: Math.max(0, ...w.covers.map(x => x.nr || 0)) + 1, at: host.clock(), ...c }; w.covers.push(x); return x; });
-  const put = (id, c, chosen) => host.change(id, i => { i.cover = c.cover; if (c.own) delete i.base; else i.base = c.base; if (chosen) delete i.drawn; else i.drawn = c.cover; delete i.paint; });
+  const put = (id, c, chosen) => { const i = host.item(id); if (!chosen || i?.drawn === i?.cover) aside(i); host.change(id, i => { i.cover = c.cover; if (c.own) delete i.base; else i.base = c.base; if (chosen) delete i.drawn; else i.drawn = c.cover; delete i.paint; }); };
   // A picture of the person's own is a version like the others, so it can be brought back
-  function own(i) { if (i.cover?.startsWith('asset:') && i.drawn !== i.cover && !rec(i.id).covers.some(c => has(c, i.cover))) add(i.id, { id: newId(), cover: i.cover, base: i.cover, spec: null, own: true, title: i.title }); }
+  function own(i) { if (i.cover && i.drawn !== i.cover) aside(i); }
+  function aside(i) { if (i?.cover?.startsWith('asset:') && !rec(i.id).covers.some(c => has(c, i.cover))) add(i.id, { id: newId(), cover: i.cover, base: i.cover, spec: null, own: true, title: i.title, ...(i.drawn === i.cover && { label: 'Bisheriges Bild' }) }); }
   // The finished pictures for the project folder: every version of what is being made. An idea gets a folder when somebody chooses a picture for it. One after the other
   function files(id) {
     const run = async () => {

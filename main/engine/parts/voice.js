@@ -179,6 +179,7 @@ module.exports = host => {
         const id = job.item; let no = 0; if (todo(id).some(x => x.bad)) host.work.change(id, w => { for (const x of w.voice.todo) delete x.bad; });
         const drop = x => host.work.change(id, w => { w.voice.todo = w.voice.todo.filter(y => y.seed !== x.seed); });
         for (let x; (x = todo(id).find(x => !x.bad));) {
+          ctx.check();
           const i = host.item(id); if (!i) return; host.need(i, 'skript'); const w = host.work.get(id), s = spoken(i).find(s => s.id === x.sec), key = id + ' ' + x.sec;
           if (!s || (!x.again && !busy.has(key) && (good(i, w, s) || his(i, w, s)))) { drop(x); continue; }
           const of = Math.max(w.voice.of || 0, w.voice.todo.length); ctx.say(of > 1 ? `${s.name}, ${of - w.voice.todo.length + 1} von ${of}` : s.name, (of - w.voice.todo.length) / of); ctx.live({ sec: s.id });

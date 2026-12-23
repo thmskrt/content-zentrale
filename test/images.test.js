@@ -29,6 +29,10 @@ test('a picture chosen meanwhile stays, a deleted entry stays away', async t => 
   const o = await setup([item('a'), item('b', { made: '2026-12-22T09:00' })], { wait: 120 }); t.after(() => o.f.server.close()); await o.on(); const p = o.im.run(); await new Promise(ok => setTimeout(ok, 40));
   o.all = [{ ...o.get('a'), cover: 'asset:mein.jpg' }]; await p; assert.deepEqual(o.got, []); assert.equal(o.saved.length, 0); assert.equal(o.get('a').cover, 'asset:mein.jpg');
 });
+test('a picture for the engine that finds the quota used up says so everywhere', async t => {
+  const o = await setup([item('a', { cover: 'asset:x.jpg' })], { cf: 'quota' }); t.after(() => o.f.server.close()); await o.on(); assert.ok(o.im.state().left > 0);
+  await assert.rejects(o.im.paint({ prompt: 'a chair' }), e => e.kind === 'later' && e.after > 0); assert.equal(o.im.state().left, 0); assert.ok(o.im.until > 0); assert.equal(o.told.at(-1).left, 0);
+});
 test('used-up quota: pause until midnight UTC, also after a restart', async t => {
   const o = await setup([item('a'), item('b')], { cf: 'quota' }); t.after(() => o.f.server.close()); await o.on(); await o.im.run(); await o.im.run(); assert.equal(o.f.paint.length, 1);
   assert.equal(o.im.state().trouble.kind, 'quota'); assert.ok(o.im.until >= Date.parse('2026-12-23T00:00:00Z') && o.im.until < Date.parse('2026-12-23T00:10:00Z')); o.f.mode.cf = null;

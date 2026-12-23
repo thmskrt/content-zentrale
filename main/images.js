@@ -127,7 +127,7 @@ class Images {
     try {
       const b = await this.ask(null, () => form({ prompt: prompt.slice(0, 4000), width: w, height: h, seed: seed ?? crypto.randomInt(1, 2 ** 31), ...Object.fromEntries(refs.slice(0, 4).map((b, k) => [`input_image_${k}`, Buffer.from(b)])) }), signal);
       this.note({ day: utcDay(this.clock()), n: this.painted, u: this.used + price }); this.tell(this.state()); return b;
-    } catch (e) { if (e.kind === 'login') { e.service = 'bilder'; this.trouble = { kind: 'login', text: e.message }; this.tell(this.state()); } throw e.kind === 'quota' ? tomorrow() : e.kind === 'model' ? fault('refused', e.message) : e; }
+    } catch (e) { if (e.kind === 'login') { e.service = 'bilder'; this.trouble = { kind: 'login', text: e.message }; this.tell(this.state()); } if (e.kind === 'quota') { this.note({ until: nextDay(this.clock()) + 2 * MINUTE }); this.tell(this.state()); } throw e.kind === 'quota' ? tomorrow() : e.kind === 'model' ? fault('refused', e.message) : e; }
   }
   async ask(i, order, signal) {
     const { token, account } = this.vault.get(), limit = AbortSignal.timeout(2 * MINUTE);

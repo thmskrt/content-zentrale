@@ -295,7 +295,7 @@ module.exports = host => {
 
   async function paints(job, ctx) {
     const id = job.item; let n = 0; for (let l; (l = lacking(id).pics).length;) {
-      if (!host.item(id)) return; const p = l.find(p => !p.like || !l.some(x => x.id === p.like)) || l[0]; ctx.say(`${p.name}${l.length + n > 1 ? `, ${n + 1} von ${l.length + n}` : ''}`, n / (l.length + n)); ctx.live({ pic: p.id }); // what others shall resemble comes first
+      if (!host.item(id)) return; host.need(host.item(id), 'skript'); const p = l.find(p => !p.like || !l.some(x => x.id === p.like)) || l[0]; ctx.say(`${p.name}${l.length + n > 1 ? `, ${n + 1} von ${l.length + n}` : ''}`, n / (l.length + n)); ctx.live({ pic: p.id }); // what others shall resemble comes first
       try { await paint(id, p, ctx); } catch (e) { if (e.kind !== 'refused') throw e; change(id, w => { const x = w.cut.pics.find(x => x.id === p.id); if (x) x.fail = e.message; }); } ctx.check(); n++;
     }
     follow(id);
@@ -304,7 +304,7 @@ module.exports = host => {
   function tune(i, m) { const l = list(i), a = l.findIndex(s => s.id === m.from), b = l.findIndex(s => s.id === m.to), w = get(i.id), dur = l.slice(Math.max(0, a), b < 0 ? undefined : b + 1).reduce((n, s) => n + (sceneOf(w, s.id)?.dur || SceneSpec.guess(s.text).at(-1)?.[2] || 3), 0); return { ...m, gain: Math.round(Math.min(1.5, Math.max(0, m.gain ?? GAIN)) * 100) / 100, ...(!m.file && { dur: Math.round(Math.min(MUSIC[1], Math.max(MUSIC[0], dur + 2))) }) }; }
   async function hear(job, ctx) {
     const id = job.item; let n = 0; for (let l; (l = tasks(get(id))).length;) {
-      const i = host.item(id), x = l[0], music = !!x.prompt; if (!i) return; ctx.say(`${music ? x.name : 'Geräusch'}${l.length + n > 1 ? `, ${n + 1} von ${l.length + n}` : ''}`, n / (l.length + n)); let bytes, fail;
+      const i = host.item(id), x = l[0], music = !!x.prompt; if (!i) return; host.need(i, 'skript'); ctx.say(`${music ? x.name : 'Geräusch'}${l.length + n > 1 ? `, ${n + 1} von ${l.length + n}` : ''}`, n / (l.length + n)); let bytes, fail;
       try { bytes = music ? await host.eleven.music({ prompt: x.prompt, seconds: x.dur, signal: ctx.signal }) : await host.eleven.sound({ text: x.what, seconds: x.secs, signal: ctx.signal }); } catch (e) { if (e.kind !== 'refused') throw e; fail = e.message; }
       if (!host.item(id)) return; const file = bytes && await folder.write(i, 'Ton', free(i, music ? `MUSIK ${Secs.clean(x.name, 40)}` : `GERÄUSCH ${Secs.clean(x.what, 50)}`), bytes);
       change(id, w => { if (music) { const m = w.sound.music?.find(m => m.id === x.id); if (m && !m.file) Object.assign(m, file ? { file, len: lengthOf(bytes) } : { fail }); } else for (const s of Object.values(w.scenes).flat().flatMap(x => x.spec.sounds)) if (!s.file && alike(s.what, x.what)) { delete s.again; Object.assign(s, file ? { file } : { fail }); } }); n++; ctx.check();
