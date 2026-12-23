@@ -28,7 +28,7 @@ function moveTo(i, chs, to) {
   toast(`${i.title}: ${to ? fFull(to) : 'TBD'}`, () => undo());
 }
 const dragged = (i, chs, at) => ({
-  onDragStart: e => { dragPost = { i, chs, at }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.title); const plan = e.currentTarget.closest('.plan'); if (at) setTimeout(() => dragPost && plan.classList.add('taking')); }, // later: what changes under the pointer at once ends the drag
+  onDragStart: e => { dragPost = { i, chs, at }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', i.title); const plan = e.currentTarget.closest('.plan'), group = plan.querySelector('.tbd'), top = document.getElementById('main').getBoundingClientRect().top; if (at && !(group?.getBoundingClientRect().bottom > top + 60)) setTimeout(() => dragPost && plan.classList.add('taking')); }, // later: what changes under the pointer at once ends the drag
   onDragEnd: () => { dragPost = null; document.querySelector('.plan.taking')?.classList.remove('taking'); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); },
 });
 const drop = (fits, put) => ({

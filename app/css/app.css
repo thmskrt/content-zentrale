@@ -224,7 +224,7 @@ main { overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; min-wid
 .agenda .ev { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; } .agenda .ev.v { grid-template-columns: 40px minmax(0, 1fr); } .agenda .ev-t { margin: 0; font-size: 14px; }
 
 /* What has no date yet: one row, whatever its number, above the days it can be drawn to */
-.tbd { margin: 0 -14px 34px; padding: 12px 14px 14px; border-radius: 22px; transition: background .15s; } .tbd.over { background: var(--fill); box-shadow: inset 0 0 0 3px var(--ink); }
+.tbd { margin: 0 -8px 34px; padding: 12px 8px 14px; border-radius: 20px; transition: background .15s; } .tbd.over { background: var(--fill); box-shadow: inset 0 0 0 3px var(--ink); }
 .tbd > header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; } .tbd h2 { font-size: 22px; } .tbd > header span { color: var(--soft); font-weight: 650; font-variant-numeric: tabular-nums; }
 .tbds .rail-in { grid-auto-columns: 292px; gap: 24px; }
 .tb { position: relative; display: grid; grid-template-columns: 124px minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: 14px; min-width: 0; min-height: 76px; border-radius: 12px; } .tb.v { grid-template-columns: 48px minmax(0, 1fr); } .tb .thumb { grid-row: 1 / 3; align-self: start; border-radius: 11px; } .tb.v .thumb { aspect-ratio: 9 / 16; border-radius: 9px; }
@@ -232,8 +232,8 @@ main { overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; min-wid
 .tb-low { display: flex; align-items: center; gap: 4px 10px; min-width: 0; margin-top: 6px; } .tb-low .meta { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb .termin { z-index: 1; flex: none; } .tb .termin-b { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px 0 10px; border-radius: 99px; background: var(--plate); box-shadow: var(--edge); font-size: 13px; font-weight: 700; }
 @media (hover: hover) { .tb .termin-b:hover { filter: brightness(var(--lift)); } .tb:hover .thumb > img { transform: scale(1.04); } }
-/* While something with a date is being dragged, there is a place to let go of the date */
-.tbd-zone { position: fixed; z-index: 6; left: 50%; bottom: 26px; width: 260px; height: 84px; margin-left: -80px; display: none; place-items: center; border-radius: 26px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--faint), 0 18px 50px rgb(0 0 0 / .3); font-size: 22px; font-weight: 800; letter-spacing: -.03em; } .taking .tbd-zone { display: grid; } .tbd-zone.over { background: var(--ink); color: var(--paper); box-shadow: 0 18px 50px rgb(0 0 0 / .3); }
+/* While something with a date is being dragged and the row above is not in sight, there is a place to let go of the date */
+.tbd-zone { position: fixed; z-index: 6; left: 50%; bottom: 26px; width: 260px; height: 84px; margin-left: -80px; display: none; place-items: center; border-radius: 26px; background: var(--paper); box-shadow: inset 0 0 0 2px var(--faint), 0 18px 50px rgb(0 0 0 / .3); font-size: 22px; font-weight: 800; letter-spacing: -.03em; } .taking .tbd-zone { display: grid; } body:has(.taking) .toast { visibility: hidden; } .tbd-zone.over { background: var(--ink); color: var(--paper); box-shadow: 0 18px 50px rgb(0 0 0 / .3); }
 
 /* ---------- analyse ---------- */
 
@@ -424,7 +424,7 @@ body { user-select: none; cursor: default; } input, textarea, .script, .cut, .tb
 
 /* ---------- small windows beside a button ---------- */
 
-.pop { --fill: light-dark(#f2f2f2, #2b2b2e); --fill-2: light-dark(#e4e4e4, #3b3b3f); position: fixed; inset: auto; margin: 0; border: 0; overflow: auto; max-height: calc(100vh - 20px); padding: 18px; border-radius: 24px; background: light-dark(#fff, #1e1e20); color: var(--ink); box-shadow: var(--edge), 0 0 0 .5px light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .12)), 0 24px 70px rgb(0 0 0 / .34); font-size: 15px; line-height: 1.35; font-weight: 550; letter-spacing: -.01em; text-align: left; text-shadow: none; white-space: normal; animation: pop .22s var(--ease); cursor: default; }
+.pop { --fill: light-dark(#f2f2f2, #2b2b2e); --fill-2: light-dark(#e4e4e4, #3b3b3f); position: fixed; inset: auto; margin: 0; border: 0; overflow: hidden auto; max-height: calc(100vh - 20px); padding: 18px; border-radius: 24px; background: light-dark(#fff, #1e1e20); color: var(--ink); box-shadow: var(--edge), 0 0 0 .5px light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .12)), 0 24px 70px rgb(0 0 0 / .34); font-size: 15px; line-height: 1.35; font-weight: 550; letter-spacing: -.01em; text-align: left; text-shadow: none; white-space: normal; animation: pop .22s var(--ease); cursor: default; }
 @keyframes pop { from { opacity: 0; transform: translateY(-5px) scale(.985); } }
 
 /* when something comes out */
@@ -434,7 +434,7 @@ body { user-select: none; cursor: default; } input, textarea, .script, .cut, .tb
 .mo-days button { position: relative; width: 38px; height: 36px; border-radius: 12px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; transition: background .12s; } .mo-days .past { color: var(--soft); font-weight: 550; } .mo-days .other { color: var(--faint); font-weight: 500; }
 .mo-days .today { box-shadow: inset 0 0 0 1.5px var(--faint); } .mo-days [aria-pressed="true"] { background: var(--ink); color: var(--paper); box-shadow: none; } .mo-days i { position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; opacity: .55; }
 .mo-offer { display: grid; width: 100%; margin-top: 10px; padding: 10px 14px; border-radius: 14px; background: var(--fill); font-size: 14px; } .mo-offer + .mo-offer { margin-top: 6px; } .mo-offer b { font-weight: 700; } .mo-offer span { color: var(--soft); }
-.month-pop footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; margin-top: 12px; } .month-pop label { display: flex; align-items: center; gap: 10px; color: var(--soft); font-size: 14px; } .month-pop input { height: 36px; padding: 0 10px; border-radius: 10px; background: var(--fill); color: var(--ink); font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; } .month-pop input:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+.month-pop footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 10px; min-height: 40px; margin-top: 12px; } .month-pop label { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 14px; } .month-pop input { height: 36px; padding: 0 10px; border-radius: 10px; background: var(--fill); color: var(--ink); font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; } .month-pop input:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
 @media (hover: hover) { .mo-days button:not([aria-pressed="true"]):hover, .month-pop header button:hover { background: var(--fill-2); color: var(--ink); } .mo-offer:hover { background: var(--fill-2); } }
 
 /* what the engine is doing, in the guide */

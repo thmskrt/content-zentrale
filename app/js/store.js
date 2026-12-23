@@ -185,9 +185,12 @@ const saveChannels = () => { if (S.mode === 'own') S.own.channels.forEach((c, k)
 
 /* ---------- actions on entries ---------- */
 
+// Every date on a channel, without the one (now) that the entry in question has itself
+function datesOn(ch, now, kind) { const l = D().items.filter(i => !kind || i.kind === kind).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at), k = l.indexOf(now); if (k >= 0) l.splice(k, 1); return l; }
 // Next free release slot, only ever offered, never set by itself. What a channel lives on (videos, elsewhere clips) follows its rhythm, a Short beside the videos takes the next day without one.
-function freeSlot(ch, kind) {
-  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = D().items.filter(i => i.kind === k).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at).sort();
+// now: the date the entry has already, it is not in its own way
+function freeSlot(ch, kind, now) {
+  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = datesOn(ch, now, k).sort();
   if (k !== main) { const busy = new Set(planned.map(a => a.slice(0, 10))); let d = at(addDays(TODAY, 1), '18:00'); while (busy.has(iso(d).slice(0, 10))) d = addDays(d, 1); return iso(d); }
   const last = planned.at(-1); const gap = Math.max(1, Math.round(7 / (c?.takt || 1)));
   let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), main === 'long' ? '17:00' : '18:00');

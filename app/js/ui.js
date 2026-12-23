@@ -158,7 +158,7 @@ const fMonthYear = df({ month: 'long', year: 'numeric' });
 function Month({ now, ch, kind, like, late, onPick, onTime, onEnter }) {
   const [day, setDay] = useState(() => midnight(now || TODAY)), [off, setOff] = useState(0), [hm, setHm] = useState(now ? now.slice(11, 16) : hourOf(kind)), grid = useRef(), byKey = useRef(false);
   const first = new Date(day.getFullYear(), day.getMonth() + off, 1), from = addDays(first, -((first.getDay() + 6) % 7)), days = [...Array(42)].map((_, k) => addDays(from, k)), chosen = now && +midnight(now);
-  const busy = new Set(D().items.flatMap(i => i.posts).filter(p => p.ch === ch && p.at && p.at !== now).map(p => p.at.slice(0, 10))), free = ch && freeSlot(ch, kind), lit = days.some(d => +d === +day) ? +day : +first;
+  const busy = new Set(datesOn(ch, now).map(a => a.slice(0, 10))), free = ch && freeSlot(ch, kind, now), lit = days.some(d => +d === +day) ? +day : +first;
   // Another hour counts when the window closes, not with every digit
   late.current = () => { if (now && hm && hm !== now.slice(11, 16)) onTime(now.slice(0, 11) + hm); };
   useLayoutEffect(() => { if (byKey.current) { byKey.current = false; grid.current.querySelector('[tabindex="0"]')?.focus(); } });
@@ -166,7 +166,7 @@ function Month({ now, ch, kind, like, late, onPick, onTime, onEnter }) {
     const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], m = { PageUp: -1, PageDown: 1 }[e.key]; if (!n && !m) return; e.preventDefault(); byKey.current = true;
     const d = new Date(lit), last = m && new Date(d.getFullYear(), d.getMonth() + m + 1, 0).getDate(); setOff(0); setDay(n ? addDays(d, n) : new Date(d.getFullYear(), d.getMonth() + m, Math.min(d.getDate(), last)));
   };
-  const offer = (name, to) => to && to !== now && html`<button type="button" class="mo-offer" onClick=${() => onPick(to)}><b>${name}</b><span>${when(to, true)}</span></button>`;
+  const offer = (name, to) => to && to.slice(0, now && 10) !== now?.slice(0, 10) && html`<button type="button" class="mo-offer" onClick=${() => onPick(to)}><b>${name}</b><span>${when(to, true)}</span></button>`;
   return html`<header><h3 aria-live="polite">${fMonthYear(first)}</h3><button type="button" aria-label="Voriger Monat" onClick=${() => setOff(off - 1)}><${Icon} n="caret-left" s=${18} /></button><button type="button" aria-label="Nächster Monat" onClick=${() => setOff(off + 1)}><${Icon} n="caret-right" s=${18} /></button></header>
     <div class="mo-days" role="group" aria-label="Tag" ref=${grid} onKeyDown=${keys}>${days.slice(0, 7).map(d => html`<span aria-hidden="true">${fWd(d)}</span>`)}
       ${days.map(d => { const taken = busy.has(iso(d).slice(0, 10)); return html`<button type="button" key=${+d} data-day=${iso(d).slice(0, 10)} data-first=${+d === lit} tabindex=${+d === lit ? 0 : -1} class=${(d.getMonth() !== first.getMonth() ? 'other ' : '') + (d < TODAY ? 'past ' : '') + (+d === +TODAY ? 'today' : '')} aria-pressed=${+d === chosen} aria-label=${fFull(d) + (taken ? ', hier kommt schon etwas' : '')} onClick=${() => onPick(iso(at(d, hm || hourOf(kind))))}>${d.getDate()}${taken && html`<i />`}</button>`; })}</div>
