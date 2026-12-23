@@ -75,7 +75,9 @@ class Eleven {
   async voices(search = '') { const d = await (await this.call(`/v2/voices?page_size=100${search ? '&search=' + encodeURIComponent(search) : ''}`, { ms: 3e4 })).json(); return (d.voices || []).map(v => ({ id: v.voice_id, name: v.name, about: v.description || '', labels: v.labels || {}, sample: v.preview_url || null, kind: v.category })); }
   // text may hold directions like [whispering]. before and after are what stands around it, for one flow. Answers { bytes (mp3), words, dur }, dur is how long the file is
   async speak({ voice, text, before, after, settings, model = MODEL, seed, signal }) {
-    const d = await (await this.call(`/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, { method: 'POST', signal, body: { text, model_id: model, ...(before && { previous_text: before }), ...(after && { next_text: after }), ...(settings && { voice_settings: settings }), ...(seed != null && { seed }) } })).json();
+    const ask = around => this.call(`/v1/text-to-speech/${encodeURIComponent(voice)}/with-timestamps?output_format=mp3_44100_128`, { method: 'POST', signal, body: { text, model_id: model, ...(around && before && { previous_text: before }), ...(around && after && { next_text: after }), ...(settings && { voice_settings: settings }), ...(seed != null && { seed }) } });
+    // Not every model wants to know what stands around the text (v3 does not). Then it is said without, that costs nothing twice
+    const d = await (await ask(!this.alone).catch(e => { if (this.alone || e.kind !== 'refused' || !/previous_text|next_text|stitching/.test(e.detail || '')) throw e; this.alone = true; return ask(false); })).json();
     if (!d.audio_base64) throw fault('later', 'ElevenLabs hat keinen Ton geschickt.'); this.spent([...text].length); const words = wordsOf(d.alignment), bytes = Buffer.from(d.audio_base64, 'base64'); return { bytes, words, dur: lengthOf(bytes) || words.at(-1)?.[2] || 0 };
   }
   // Half a second to thirty. Answers the bytes of an mp3
