@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { Readable } = require('node:stream');
 const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js');
 
@@ -181,6 +181,9 @@ function room(slot) {
   w.loadURL('zentrale://app/studio.html#' + slot);
   return { send: (name, x) => there() && w.webContents.send(name, x), close: () => there() && w.destroy(), gone: f => { w.on('closed', f); w.webContents.on('render-process-gone', () => there() && w.destroy()); } };
 }
+// As long as the engine works on something, the Mac does not fall asleep by itself. The screen may
+let block = null;
+const awake = on => { if (on === (block != null)) return; if (on) block = powerSaveBlocker.start('prevent-app-suspension'); else { powerSaveBlocker.stop(block); block = null; } };
 
 /* ---------- start ---------- */
 
@@ -196,7 +199,7 @@ function begin() {
   images = new Images({ vault: vault('bilder'), mem: shelf('bilder'), fetch: get, items: () => data.all.items.filter(i => !engine?.covers(i)), save: b => data.addPicture(grey(b)), done: (was, now) => { adopt([['items', was.id, was, now]]); phone.soon(); }, tell: s => say('images', s), ...(TEST && { pause: 60 }) });
   update = new Update({ Z, fetch: get, tell: n => say('update', n) });
   engine = new Engine({ dir, base: path.join(TEST ? path.join(dir, 'Filme') : app.getPath('videos'), 'Content-Zentrale'), data, adopt: l => { adopt(l); phone.soon(); }, vault, shelf, fetch: get, images, room, picture: b => data.addPicture(b), grey, fit: (b, side) => { const i = nativeImage.createFromBuffer(b), { width, height } = i.getSize(), f = side / Math.max(width, height); return f < 1 ? i.resize(width > height ? { width: side } : { height: side }).toJPEG(86) : i.toJPEG(90); },
-    say, seen: () => ({ radar: data.all.radar, found: scout.box.get(), numbers: cache.get() }), show: (p, file) => TEST ? undefined : file ? shell.showItemInFolder(p) : shell.openPath(p), ...(TEST && { rest: [80, 80, 80, 80], retries: 0, calm: 60 }) });
+    say: (name, x) => { if (name === 'jobs') awake(x.some(j => j.state === 'running')); say(name, x); }, seen: () => ({ radar: data.all.radar, found: scout.box.get(), numbers: cache.get() }), show: (p, file) => TEST ? undefined : file ? shell.showItemInFolder(p) : shell.openPath(p), ...(TEST && { rest: [80, 80, 80, 80], retries: 0, calm: 60 }) });
   data.after = (list, before) => engine.changed(list, before); if (TEST) globalThis.ENGINE = engine;
   app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
   { const i = nativeImage.createFromPath(path.join(PAGE, 'img/icon.png')); if (!i.isEmpty()) app.dock?.setIcon(i); } // so an update can bring a new icon too
@@ -210,7 +213,7 @@ function begin() {
     if (u.host === 'bild') return fs.promises.readFile(file).then(b => new Response(b, { headers: { 'content-type': b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image/webp' : 'image/jpeg', 'access-control-allow-origin': 'zentrale://app' } }), () => new Response('', { status: 404 }));
     return net.fetch(pathToFileURL(file).toString()).catch(() => new Response('', { status: 404 }));
   });
-  session.defaultSession.setPermissionRequestHandler((_, __, ok) => ok(false));
+  session.defaultSession.setPermissionRequestHandler((_, what, ok) => ok(what === 'fullscreen')); // the big picture of a finished video, nothing else
 
   const answer = (name, f) => ipcMain.handle(name, async (e, ...a) => {
     if (!e.senderFrame?.url.startsWith('zentrale://app/')) return { ok: false, message: 'Nicht erlaubt' };
