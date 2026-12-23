@@ -1,0 +1,73 @@
+/* The script like a screenplay: number, what is spoken, what one sees and hears. How it lies follows the room it has, not the window. */
+.sk { container-type: inline-size; margin-top: 30px; }
+.sk > .jobs { margin: 0 0 24px; max-width: none; }
+
+/* how long it is */
+.sk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 20px; }
+.sk-head p { color: var(--soft); font-size: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .sk-head b { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
+.sk-head input { width: 5.4ch; min-height: 32px; font-weight: 650; color: var(--ink); border-bottom: 2px solid var(--fill-2); font-variant-numeric: tabular-nums; } .sk-head input:focus { border-color: var(--ink); }
+.sk-head .reach { flex: 1 1 60px; max-width: 220px; } .sk-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; } .sk-acts .rate { margin-right: 2px; }
+
+/* having it written */
+.sk-ask { display: grid; gap: 18px; margin-bottom: 34px; padding-bottom: 32px; border-bottom: 1px solid var(--line); } .sk-ask h3 { font-size: 24px; letter-spacing: -.03em; }
+.sk-len { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; color: var(--soft); font-weight: 600; } .sk-len input { width: 84px; min-height: 44px; padding: 0 14px; border-radius: 99px; text-align: center; font-size: 15px; font-weight: 650; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); } .sk-len input:focus { box-shadow: inset 0 0 0 2.5px var(--ink); }
+.sk-ask .grow > * { padding: 13px 18px; border-radius: var(--r); font-size: 17px; line-height: 1.5; } .sk-ask textarea { background: var(--fill); } .sk-ask textarea:focus { background: var(--paper); box-shadow: inset 0 0 0 2.5px var(--ink); }
+.sk-ask footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; } .sk-ask footer p { flex: 1 1 200px; color: var(--soft); font-size: 15px; text-wrap: balance; }
+.sk-new { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-height: 48px; margin-bottom: 20px; } .sk-new > div:last-child:not(.seg-ctl) { display: flex; gap: 8px; } .sk-new p { font-weight: 650; }
+
+/* how it is built */
+.sk-plan { margin-bottom: 20px; } .sk-plan summary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-size: 15px; font-weight: 650; color: var(--soft); list-style: none; border-radius: 8px; } .sk-plan summary::-webkit-details-marker { display: none; } .sk-plan summary .ic { transition: transform .25s var(--ease); } .sk-plan[open] summary { color: var(--ink); } .sk-plan[open] summary .ic { transform: rotate(90deg); }
+.sk-plan dl { display: grid; gap: 12px; padding: 10px 0 20px; font-size: 15.5px; line-height: 1.5; } .sk-plan dl div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 4px 18px; } .sk-plan dt { font-weight: 650; color: var(--soft); } .sk-plan dd { margin: 0; }
+.sk-plan ol { display: grid; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.5; } .sk-plan li { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--line); } .sk-plan li span { color: var(--soft); font-weight: 600; font-variant-numeric: tabular-nums; } .sk-plan li b { display: block; }
+.sk-plan p, .sk-plan dd, .read p { user-select: text; }
+
+/* what the reading has found, and where */
+.sk-found { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 48px; margin-bottom: 10px; font-size: 15px; } .sk-found p { margin-right: 6px; } .sk-found > :last-child { margin-left: auto; } .sk-found .quiet { min-height: 36px; }
+.sk-to { font-size: 13px; font-weight: 750; letter-spacing: -.005em; font-variant-numeric: tabular-nums; border-radius: 99px; } .sk-found .sk-to { min-height: 32px; padding: 0 12px; background: var(--fill); }
+
+/* the sections */
+.sk-sec { position: relative; border-top: 1px solid var(--line); padding: 14px 0 10px; } .sk-sec:first-child { border-top: 0; } .sk-sec.open { z-index: 3; }
+.sk-row { display: grid; grid-template-columns: 76px minmax(0, 1.22fr) minmax(0, 1fr); gap: 0 14px; align-items: start; }
+.sk-chap { display: block; width: 100%; margin: 26px 0 14px; font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.035em; } .sk-sec:first-child .sk-chap { margin-top: 0; } input.sk-chap { min-height: 44px; border-radius: 12px; padding: 0 12px; margin-inline: -12px; width: calc(100% + 24px); } input.sk-chap:focus { background: var(--fill); } input.sk-chap::placeholder { color: var(--faint); }
+.sk-sec:has(> .sk-chap) .sk-gap { top: 14px; }
+.sk-num { position: relative; display: grid; justify-items: start; padding-top: 9px; font-variant-numeric: tabular-nums; } .sk-num span { margin-top: 5px; font-size: 13.5px; font-weight: 550; color: var(--soft); }
+.sk-nr { font-size: 14px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; } button.sk-nr { min-height: 30px; margin: -4px -7px; padding: 0 7px; border-radius: 9px; cursor: grab; touch-action: none; transition: background .15s; } .sk-nr[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.sk-sec.mine .sk-nr { background: var(--ink); color: var(--paper); }
+.sk-sec .grow > *, .read p { padding: 6px 12px; border-radius: 12px; } .sk-sec .grow > * { transition: background .15s; } .sk-sec textarea:focus { background: var(--fill); }
+/* In a long script only what is near is laid out, so that typing stays light */
+.sk-sec:nth-child(n + 12) .grow { content-visibility: auto; contain-intrinsic-height: auto 60px; }
+.sk-sec .sk-text > *, p.sk-text { font-size: 18px; line-height: 1.55; font-weight: 500; letter-spacing: -.011em; } .sk-bild > *, p.sk-bild { font-size: 15px; line-height: 1.5; letter-spacing: -.004em; color: var(--soft); } .sk-bild textarea:focus, .sk-ton textarea:focus { color: var(--ink); }
+.sk-ton > *, p.sk-ton { font-size: 13.5px; line-height: 1.45; color: var(--soft); } .read p { white-space: pre-wrap; }
+.sk-sound { display: grid; grid-template-columns: 27px minmax(0, 1fr); margin-top: 2px; } .sk-sound .ic { margin: 8px 0 0 12px; color: var(--faint); } .sk-sound .grow > *, .read .sk-sound p { padding-left: 6px; }
+.sk-sec textarea::placeholder { color: var(--faint); } .sk-sec ~ .sk-sec :is(.sk-bild, .sk-ton) textarea:placeholder-shown { opacity: 0; } .sk-sec ~ .sk-sec .sk-sound:has(textarea:placeholder-shown) .ic { opacity: 0; } .sk-sec:is(:hover, :focus-within) :is(.sk-bild, .sk-ton) textarea:placeholder-shown, .sk-sec:is(:hover, :focus-within) .sk-sound .ic { opacity: 1 !important; }
+.sk-tools { display: flex; align-items: center; gap: 4px; min-height: 36px; padding-left: 3px; opacity: 0; transition: opacity .15s; } .sk-tools .quiet { min-height: 36px; padding: 0 9px; } .sk-tools .quiet[aria-pressed="true"] { color: var(--ink); } .sk-sec:is(:hover, :focus-within, .mine) .sk-tools, .sk-tools:has(.rate [aria-pressed="true"]) { opacity: 1; } .sk-tools .rate { flex-wrap: wrap; }
+.sk-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; margin: 4px 0 6px 12px; padding: 12px 14px 4px; border-radius: 14px; background: var(--fill); font-size: 14.5px; line-height: 1.45; } .sk-note p { flex: 1 1 100%; } .sk-note b { font-weight: 700; } .sk-note :is(.quiet, span) { font-size: 14px; font-weight: 600; min-height: 36px; line-height: 36px; color: var(--soft); } .sk-note .ask { color: var(--ink); }
+
+/* between two sections one more can go in, and what is dragged shows where it lands */
+.sk-gap { position: absolute; z-index: 1; top: -11px; left: 0; right: 0; height: 22px; display: grid; align-items: center; opacity: 0; transition: opacity .15s .08s; } .sk-gap::before { content: ""; grid-area: 1 / 1; height: 2px; background: var(--ink); } .sk-gap .ic { grid-area: 1 / 1; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: var(--ink); color: var(--paper); }
+.sk-sec[data-drop]::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; height: 3px; border-radius: 3px; background: var(--ink); } .sk-sec[data-drop="before"]::after { top: -2px; } .sk-sec[data-drop="after"]::after { bottom: -2px; }
+.sk-sec[data-held] > * { opacity: .3; } .sk-list:has([data-held]) .sk-gap { display: none; } .sk-ghost { position: fixed; z-index: 60; top: 0; left: 0; max-width: 340px; padding: 9px 14px; border-radius: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; background: var(--ink); color: var(--paper); font-size: 14px; box-shadow: 0 12px 34px rgb(0 0 0 / .3); } .sk-ghost b { font-weight: 800; margin-right: 4px; }
+@media (hover: hover) { .sk-gap:hover { opacity: 1; } button.sk-nr:not([aria-expanded="true"]):hover { background: var(--fill-2); color: var(--ink); } .sk-plan summary:hover { color: var(--ink); } .sk-to:hover { text-decoration: underline; text-underline-offset: 3px; } .sk-sec .grow textarea:hover:not(:focus) { background: color-mix(in oklab, var(--fill) 55%, transparent); } }
+@media (hover: none) { .sk-menu button { min-height: 44px; } .sk-gap { display: none; } .sk-tools { opacity: 1; } }
+
+.sk-menu { max-width: calc(100vw - 32px); position: absolute; z-index: 9; top: 42px; left: -6px; width: 286px; padding: 7px; border-radius: var(--r); background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 18px 50px rgb(0 0 0 / .28); scroll-margin: 20px; } .sk-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 36px; padding: 0 11px; border-radius: 10px; font-size: 14.5px; font-weight: 600; } .sk-menu button:disabled { color: var(--faint); } .sk-menu button:not(:disabled):is(:hover, :focus-visible) { background: var(--fill); outline: 0; }
+.sk-menu kbd { font: inherit; font-size: 13px; font-weight: 550; letter-spacing: .06em; color: var(--soft); } .sk-menu hr { margin: 6px 11px; border: 0; border-top: 1px solid var(--line); }
+.sk-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding-top: 18px; border-top: 1px solid var(--line); } .sk-end span { display: flex; flex-wrap: wrap; gap: 0 18px; }
+
+@container (min-width: 860px) { .sk-row { gap: 0 26px; } .sk-sec .sk-text > *, p.sk-text { font-size: 19px; } .sk-bild > *, p.sk-bild { font-size: 15.5px; } }
+/* little room: the picture comes below the text */
+@container (max-width: 560px) {
+  .sk-row { grid-template-columns: minmax(0, 1fr); } .sk-num { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 14px; padding: 0 0 2px; } .sk-menu { top: 32px; } button.sk-nr { margin-left: -7px; }
+  .sk-left, .sk-right { margin-inline: -12px; } .sk-right { margin-top: 2px; } .sk-plan :is(dl div, li) { grid-template-columns: minmax(0, 1fr); gap: 2px; } .sk-head .reach { display: none; } .sk-acts { margin-left: 0; width: 100%; } .sk-note { margin-right: 12px; }
+}
+
+/* the conversation stays beside the script, also in a small window */
+@media (min-width: 761px) and (max-width: 1180px) { .desk:has(.sk) .tool-head { flex-wrap: wrap; } .desk:has(.sk):has(.chat) { grid-template-columns: minmax(0, 1fr) clamp(262px, 28vw, 330px); gap: 26px; } .desk:has(.sk) .side:has(.chat) { position: sticky; top: 16px; } .desk:has(.sk) .chat { max-height: calc(100vh - 200px); padding: 14px; } .desk:has(.sk) .talk { max-height: none; margin: 0 -14px; padding-inline: 14px; } }
+
+/* a proposal: what went and what came */
+.sk-offer { display: grid; gap: 12px; font-size: 14px; line-height: 1.45; } .sk-offer li + li { padding-top: 12px; border-top: 1px solid var(--line); } .sk-offer h4 { font-size: 13px; font-weight: 600; color: var(--soft); margin: 0 0 4px; } .sk-offer h4 :is(button, b) { color: var(--ink); font-weight: 750; }
+.sk-offer.brief { gap: 4px; } .sk-offer.brief li + li { padding-top: 0; border: 0; } .sk-offer.brief h4 { margin: 0; } .offer-card:has(.sk-offer) > .quiet { justify-self: start; min-height: 28px; margin: -4px 0; font-size: 13px; } .offer-card.open:has(.sk-offer) footer { position: sticky; bottom: -16px; margin: 0 -14px -14px; padding: 10px 14px 14px; border-radius: 0 0 16px 16px; background: var(--paper); }
+.sk-offer p { white-space: pre-wrap; } .sk-offer div + div { margin-top: 7px; } .sk-offer div > span { display: block; font-size: 12.5px; font-weight: 650; color: var(--soft); } .sk-offer :is(.f-bild, .f-ton) { font-size: 13px; } .sk-offer p + p { margin-top: 4px; }
+.sk-offer del { color: var(--faint); text-decoration-thickness: 1px; } .sk-offer ins { text-decoration: none; background: var(--fill-2); border-radius: 4px; padding: 1px 3px; margin: 0 -2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; } .sk-kept { margin-top: 6px; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { .sk-plan summary .ic, .sk-sec .grow > *, .sk-tools, .sk-gap { transition: none; } }
