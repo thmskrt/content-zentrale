@@ -32,7 +32,7 @@ const SHAPES = {
   corridor: 'an endless corridor with doors and lamps that one floats along. v: [speed 0 to 100]. In act l[0] "dark" switches the lamps off one after the other', stairs: 'stairs leading up into the dark, one climbs them slowly. v: [speed 0 to 100]', door: 'a closed door in a dark wall, in act it opens and light falls across the floor. l[0]: "person" puts somebody into the light', room: 'an empty room with light from a window',
   mountains: 'ridges behind ridges in mist', sea: 'open sea at night with a path of light. v: [height of the waves 0 to 100]', forest: 'tall trunks in fog, one glides past them', road: 'a road to the horizon that one drives along. v: [speed 0 to 100]', moon: 'the moon. v: [how much is lit 0 to 100]', tree: 'a bare tree that grows during act',
   map: 'a map of contour lines, in act a route is drawn. l: [start, goal]', network: 'points that connect. v: [how many, 6 to 70]; in act one lights up and it spreads from there', orbit: 'circles around a centre. l: [centre, further out, …], up to 5', spiral: 'a turning spiral that pulls inwards', wave: 'a line that beats. l[0]: "voice", "pulse" or "calm"; in act it goes flat', eye: 'one large eye, in act it opens (l[0] "close": it closes)',
-  strings: 'puppet strings from a cross above down to x,y, moving gently; in act they are cut', cage: 'iron bars, in act they come down', candle: 'a candle, in act it goes out and smokes', card: 'a card that turns over in act. l: [front, back], a word or two each', coin: 'a coin that spins during act and falls on one side. l: [one side, the other], one or two letters each', page: 'a sheet of paper that fills with handwriting during act. l: up to 5 short lines, or none for scribble', crack: 'cracks that spread from x,y in act', wall: 'one or a few words repeated as a wall of moving lines. l: the words. In act all lines stop, one stays lit',
+  strings: 'puppet strings from a cross above down to x,y, moving gently; in act they are cut. l[0]: "person" hangs somebody on them', cage: 'iron bars, in act they come down', candle: 'a candle, in act it goes out and smokes', card: 'a card that turns over in act. l: [front, back], a word or two each', coin: 'a coin that spins during act and falls on one side. l: [one side, the other], one or two letters each', page: 'a sheet of paper that fills with handwriting during act. l: up to 5 short lines, or none for scribble', crack: 'cracks that spread from x,y in act', wall: 'one or a few words repeated as a wall of moving lines. l: the words. In act all lines stop, one stays lit',
 };
 const LIMIT = { shots: 6, layers: 9, moves: 5, cam: 5, beats: 6, sounds: 5, marks: 4 };
 
@@ -65,20 +65,21 @@ function moment(v, words, d = 'start') {
 /* ---------- limits ---------- */
 
 const place = o => ({ x: num(o.x, 50, -60, 160), y: num(o.y, 50, -60, 160), size: num(o.size, 60, 1, 400), turn: num(o.turn, 0, -720, 720), alpha: num(o.alpha, 100, 0, 100), blur: num(o.blur, 0, 0, 100) });
-const moves = (l, w) => (Array.isArray(l) ? l : []).slice(0, LIMIT.moves).map(m => ({ at: moment(m.at, w), over: num(m.over, 1, 0, 99), ...place(m) }));
+// What a move does not name stays as it was before it
+const moves = (l, w, base) => { let p = base; return (Array.isArray(l) ? l : []).slice(0, LIMIT.moves).map(m => { p = place({ ...p, ...Object.fromEntries(Object.entries(m || {}).filter(([, v]) => typeof v === 'number')) }); return { at: moment(m?.at, w), over: num(m?.over, 1, 0, 99), ...p }; }); };
 const nums = (l, n, a = -1e12, b = 1e12) => (Array.isArray(l) ? l : []).filter(v => typeof v === 'number' && isFinite(v)).slice(0, n).map(v => clamp(v, a, b)), names = (l, n, max) => (Array.isArray(l) ? l : []).slice(0, n).map(v => text(v, max));
 // Only what an SVG path consists of. Everything has to stay near its box
 const svg = t => { const d = String(t || '').slice(0, 4000); return /^[\sMLHVCSQTAZmlhvcsqtaz0-9.,eE+-]*$/.test(d) && /^\s*[Mm]/.test(d) && (d.match(/-?\d*\.?\d+/g) || []).every(n => Math.abs(n) <= 400) ? d.trim() : ''; };
 function layer(o, w, pics) {
   if (!o || typeof o !== 'object') return null; const base = { from: moment(o.from, w), to: moment(o.to, w, 'end') };
-  if (o.kind === 'picture') return !pics || pics.has(o.pic) ? { kind: 'picture', pic: o.pic, ...place({ size: 100, ...o }), z: num(o.z, .6, 0, 2.5), depth: pick(DEPTH, o.depth, 'flat'), fx: num(o.fx, 50, 0, 100), fy: num(o.fy, 50, 0, 100), as: pick(['itself', 'shadow'], o.as, 'itself'), flip: !!o.flip, enter: pick(ENTER, o.enter, 'fade'), leave: pick(LEAVES, o.leave, 'cut'), ...base, moves: moves(o.moves, w) } : null;
-  if (o.kind === 'text') { const t = text(o.text, 140); return t ? { kind: 'text', text: t, ...place({ size: 9, ...o, size: num(o.size, 9, 2.4, 60) }), z: num(o.z, 0, 0, 2.5), font: pick(['serif', 'sans'], o.font, 'serif'), caps: !!o.caps, tone: pick(TONES, o.tone, 'ink'), align: pick(['left', 'center', 'right'], o.align, 'center'), width: num(o.width, 80, 10, 96), enter: pick(WRITE, o.enter, 'words'), leave: pick(LEAVES, o.leave, 'fade'), ...base, marks: (Array.isArray(o.marks) ? o.marks : []).slice(0, LIMIT.marks).filter(m => said(t).some(x => said(m.word).some(y => plain(x) === plain(y)))).map(m => ({ word: text(m.word, 60), how: pick(MARKS, m.how, 'accent'), at: moment(m.at, w) })), moves: moves(o.moves, w) } : null; }
+  if (o.kind === 'picture') return !pics || pics.has(o.pic) ? { kind: 'picture', pic: o.pic, ...place({ size: 100, ...o }), z: num(o.z, .6, 0, 2.5), depth: pick(DEPTH, o.depth, 'flat'), fx: num(o.fx, 50, 0, 100), fy: num(o.fy, 50, 0, 100), as: pick(['itself', 'shadow'], o.as, 'itself'), flip: !!o.flip, enter: pick(ENTER, o.enter, 'fade'), leave: pick(LEAVES, o.leave, 'cut'), ...base, moves: moves(o.moves, w, place({ size: 100, ...o })) } : null;
+  if (o.kind === 'text') { const t = text(o.text, 140); return t ? { kind: 'text', text: t, ...place({ size: 9, ...o, size: num(o.size, 9, 2.4, 60) }), z: num(o.z, 0, 0, 2.5), font: pick(['serif', 'sans'], o.font, 'serif'), caps: !!o.caps, tone: pick(TONES, o.tone, 'ink'), align: pick(['left', 'center', 'right'], o.align, 'center'), width: num(o.width, 80, 10, 96), enter: pick(WRITE, o.enter, 'words'), leave: pick(LEAVES, o.leave, 'fade'), ...base, marks: (Array.isArray(o.marks) ? o.marks : []).slice(0, LIMIT.marks).filter(m => said(t).some(x => said(m.word).some(y => plain(x) === plain(y)))).map(m => ({ word: text(m.word, 60), how: pick(MARKS, m.how, 'accent'), at: moment(m.at, w) })), moves: moves(o.moves, w, place({ size: 9, ...o })) } : null; }
   if (o.kind === 'draw') {
     if (!Object.hasOwn(SHAPES, o.shape)) return null; const v = nums(o.v, 24), l = o.shape === 'path' ? [svg(o.l?.[0]), text(o.l?.[1], 8)] : names(o.l, 16, 40); if (o.shape === 'path' && !l[0]) return null; if (o.shape === 'line' && v.length < 4) return null;
-    return { kind: 'draw', shape: o.shape, ...place(o), z: num(o.z, 1, 0, 2.5), tone: pick(TONES, o.tone, 'ink'), v, l, act: moment(o.act, w), over: num(o.over, 1.6, .1, 60), enter: pick(ENTER, o.enter, 'fade'), leave: pick(LEAVES, o.leave, 'fade'), ...base, moves: moves(o.moves, w) };
+    return { kind: 'draw', shape: o.shape, ...place(o), z: num(o.z, 1, 0, 2.5), tone: pick(TONES, o.tone, 'ink'), v, l, act: moment(o.act, w), over: num(o.over, 1.6, .1, 60), enter: pick(ENTER, o.enter, 'fade'), leave: pick(LEAVES, o.leave, 'fade'), ...base, moves: moves(o.moves, w, place(o)) };
   }
   if (o.kind === 'air') return Object.hasOwn(AIR, o.what) ? { kind: 'air', what: o.what, amount: num(o.amount, 40, 1, 100), speed: num(o.speed, 40, 0, 100), wind: num(o.wind, 0, -100, 100), x: num(o.x, 50, -20, 120), y: num(o.y, 60, -20, 120), z: num(o.z, 1.2, 0, 2.5), ...base } : null;
-  if (o.kind === 'light') return Object.hasOwn(LIGHT, o.what) ? { kind: 'light', what: o.what, ...place({ size: 50, ...o }), angle: num(o.angle, 0, -360, 360), power: num(o.power, 60, 0, 100), z: num(o.z, .8, 0, 2.5), enter: pick(['cut', 'fade'], o.enter, 'fade'), leave: pick(['cut', 'fade'], o.leave, 'fade'), ...base, moves: moves(o.moves, w) } : null;
+  if (o.kind === 'light') return Object.hasOwn(LIGHT, o.what) ? { kind: 'light', what: o.what, ...place({ size: 50, ...o }), angle: num(o.angle, 0, -360, 360), power: num(o.power, 60, 0, 100), z: num(o.z, .8, 0, 2.5), enter: pick(['cut', 'fade'], o.enter, 'fade'), leave: pick(['cut', 'fade'], o.leave, 'fade'), ...base, moves: moves(o.moves, w, place({ size: 50, ...o })) } : null;
   return null;
 }
 // words: what is spoken here. pics: a Map or Set of the pictures there are, without it none is looked up
@@ -92,6 +93,50 @@ function clean(spec, { words = [], pics } = {}) {
     voice: { at: num(s.lead, 0, 0, 6), gain: num(s.voice?.gain, 1, 0, 2) }, said: w };
 }
 
+/* ---------- as lines of text ---------- */
+
+// The same as a script one can read and write: a line for each thing, what is not said stays at its usual value. Claude writes scenes like this, and gets them back like this
+//   scene; look old; lead .4            shot w7; enter fade .5; ground ink; light 30 50 40            cam w3; over 6; at 56 48; zoom 1.6
+//   draw chess; l Pe2 | ke8 | e2-e4; act w3 1.6            text You are the pawn.; at 50 20; size 13; mark pawn accent w3            move w4 2: x 70, alpha 0
+const HOME = { picture: { size: 100, z: .6, enter: 'fade', leave: 'cut' }, text: { size: 9, z: 0, enter: 'words', leave: 'fade' }, draw: { size: 60, z: 1, enter: 'fade', leave: 'fade' }, air: { y: 60, z: 1.2 }, light: { size: 50, z: .8, enter: 'fade', leave: 'fade' } };
+const no = v => { const n = parseFloat(v); return isFinite(n) ? n : undefined; }, all = v => (String(v).match(/-?\d*\.?\d+/g) || []).map(Number), row = l => l.map(v => +(+v).toFixed(2)).join(' ');
+// Takes everything it understands. Answers the spec as it was written (clean() still has to look at it) and the lines nobody could make sense of
+function read(t) {
+  const s = { shots: [], beats: [], sounds: [] }, lost = []; let shot = null; const here = () => { if (!shot) s.shots.push(shot = { at: 'start', layers: [], cam: [] }); return shot; };
+  for (const line of String(t || '').split(/\r?\n/).map(l => l.replace(/^[\s\-*•]+/, '').replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    const [head, ...rest] = line.split(/\s*;\s*/), [, kind, name = ''] = /^(\S+)\s*(.*)$/.exec(head), k = kind.toLowerCase().replace(/:$/, ''), o = {}, many = { move: [], mark: [] };
+    for (const p of rest) { const m = /^([a-z]+)\s*:?\s*(.*)$/i.exec(p); if (!m) continue; const q = m[1].toLowerCase(); if (many[q]) many[q].push(m[2]); else o[q] = m[2]; }
+    const n = q => o[q] == null ? undefined : no(o[q]), at = o.at != null ? all(o.at) : [], two = q => o[q]?.split(' ') || [];
+    const base = () => ({ x: n('x') ?? at[0], y: n('y') ?? at[1], size: n('size') ?? at[2], turn: n('turn'), alpha: n('alpha'), blur: n('blur'), z: n('z'), enter: two('enter')[0], leave: two('leave')[0], from: o.from, to: o.to, moves: many.move.map(m => { const [, when, over, what] = /^(\S+(?:\s*[+-]\s*[\d.]+)?)(?:\s+(?:over\s+)?([\d.]+)\s*s?)?\s*[:,]?\s+(.*)$/i.exec(m) || [0, m, 1, '']; return { at: when, over: no(over), ...Object.fromEntries([...what.matchAll(/(x|y|size|turn|alpha|blur)\s*(-?\d*\.?\d+)/gi)].map(m => [m[1].toLowerCase(), +m[2]])) }; }) });
+    const add = l => here().layers.push(Object.fromEntries(Object.entries({ kind: k, ...base(), ...l }).filter(([, v]) => v !== undefined)));
+    if (k === 'scene') Object.assign(s, { look: o.look, lead: n('lead'), hold: n('hold'), leave: o.leave, ...(o.voice != null && { voice: { gain: n('voice') } }) });
+    else if (k === 'shot') { const [e, over] = two('enter'), [a, x, y] = all(o.light || ''); s.shots.push(shot = { at: name, enter: e, over: no(over) ?? n('over'), ground: o.ground, light: a, lx: x, ly: y, sway: n('sway'), cam: [], layers: [] }); }
+    else if (k === 'cam') here().cam.push({ at: name, over: n('over'), x: at[0], y: at[1], zoom: n('zoom'), roll: n('roll') });
+    else if (k === 'picture') { const [d, x, y] = two('depth'); add({ pic: name.split(' ')[0], depth: d, fx: no(x), fy: no(y), flip: 'flip' in o || undefined, as: 'shadow' in o ? 'shadow' : undefined }); }
+    else if (k === 'text') add({ text: name.replace(/^["“„](.*)["”“]$/, '$1'), font: 'sans' in o ? 'sans' : o.font, caps: 'caps' in o || undefined, tone: o.tone, align: o.align, width: n('width'), marks: many.mark.map(m => { const [, word, how, when] = /^(.*?)\s+(accent|strike|under|ring|box)(?:\s+(.*))?$/i.exec(m) || [0, m]; return { word, how: how?.toLowerCase(), at: when }; }) });
+    else if (k === 'draw') { const [, when, over] = /^(\S+(?:\s*[+-]\s*[\d.]+)?)(?:\s+(?:over\s+)?([\d.]+)\s*s?)?$/i.exec(o.act || '') || []; add({ shape: name.split(' ')[0].toLowerCase(), v: o.v == null ? undefined : all(o.v), l: o.l == null ? undefined : o.l.split(/\s*\|\s*/), tone: o.tone, act: when, over: no(over) ?? n('over') }); }
+    else if (k === 'air' || k === 'light') add({ what: name.split(' ')[0].toLowerCase(), amount: n('amount'), speed: n('speed'), wind: n('wind'), angle: n('angle'), power: n('power') });
+    else if (k === 'beat') { const [, when, what] = /^(.*?)\s+(\w+)$/.exec(name) || []; s.beats.push({ at: when, what: what?.toLowerCase(), secs: n('secs'), power: n('power') }); }
+    else if (k === 'sound') s.sounds.push({ what: name, on: o.on, secs: n('secs'), gain: n('gain') });
+    else lost.push(line);
+  }
+  return { spec: s, lost };
+}
+function write(s) {
+  const semi = t => String(t).replace(/;/g, ','), put = (head, ...l) => [head, ...l.filter(Boolean)].join('; '), is = (k, v, d) => v !== d && `${k} ${typeof v === 'number' ? row([v]) : v}`, base = l => { const h = { x: 50, y: 50, turn: 0, alpha: 100, blur: 0, from: 'start', to: 'end', ...HOME[l.kind] }; let was = l; return [(l.x !== h.x || l.y !== h.y) && `at ${row([l.x, l.y])}`, ...['size', 'turn', 'alpha', 'blur', 'z', 'enter', 'leave', 'from', 'to'].map(k => k in l && is(k, l[k], h[k])), ...(l.moves || []).map(m => { const t = `move ${m.at} ${row([m.over])}: ${['x', 'y', 'size', 'turn', 'alpha', 'blur'].filter(k => m[k] !== was[k]).map(k => `${k} ${row([m[k]])}`).join(', ')}`; was = m; return t; })]; };
+  const out = [put('scene', is('look', s.look, 'film'), is('lead', s.lead, 0), is('hold', s.hold, 0), is('leave', s.leave, 'cut'), is('voice', s.voice?.gain ?? 1, 1))];
+  for (const h of s.shots) {
+    out.push(put(`shot ${h.at}`, h.enter !== 'cut' && `enter ${h.enter} ${row([h.over])}`, is('ground', h.ground, 'paper'), h.light && `light ${row([h.light, h.lx, h.ly])}`, is('sway', h.sway, 40))); for (const c of h.cam) out.push(put(`cam ${c.at}`, c.over && `over ${row([c.over])}`, `at ${row([c.x, c.y])}`, `zoom ${row([c.zoom])}`, is('roll', c.roll, 0)));
+    for (const l of h.layers) {
+      if (l.kind === 'picture') out.push(put(`picture ${l.pic}`, ...base(l), l.depth !== 'flat' && `depth ${l.depth} ${row([l.fx, l.fy])}`, l.flip && 'flip', l.as === 'shadow' && 'shadow'));
+      else if (l.kind === 'text') out.push(put(`text ${semi(l.text)}`, ...base(l), l.font === 'sans' && 'sans', l.caps && 'caps', is('tone', l.tone, 'ink'), is('align', l.align, 'center'), is('width', l.width, 80), ...l.marks.map(m => `mark ${semi(m.word)} ${m.how} ${m.at}`)));
+      else if (l.kind === 'draw') out.push(put(`draw ${l.shape}`, ...base(l), l.v.length && `v ${row(l.v)}`, l.l.some(Boolean) && `l ${l.l.map(semi).join(' | ')}`, is('tone', l.tone, 'ink'), (l.act !== 'start' || l.over !== 1.6) && `act ${l.act} ${row([l.over])}`));
+      else if (l.kind === 'air') out.push(put(`air ${l.what}`, ...base(l), is('amount', l.amount, 40), is('speed', l.speed, 40), is('wind', l.wind, 0))); else out.push(put(`light ${l.what}`, ...base(l), is('power', l.power, 60), is('angle', l.angle, 0)));
+    }
+  }
+  for (const b of s.beats) out.push(put(`beat ${b.at} ${b.what}`, b.secs && `secs ${row([b.secs])}`, is('power', b.power, 60))); for (const x of s.sounds) out.push(put(`sound ${semi(x.what)}`, `on ${x.on}`, is('secs', x.secs, 3), is('gain', x.gain, .6))); return out.join('\n');
+}
+
 /* ---------- seconds ---------- */
 
 const whole = s => Math.ceil(s * FPS - 1e-6) / FPS;
@@ -103,13 +148,13 @@ function time(spec, { take = null, text = '' } = {}) {
   const starts = spec.shots.map((s, k) => k ? when(s.at) : 0); for (let k = 1; k < starts.length; k++) starts[k] = clamp(starts[k], starts[k - 1] + .6, Math.max(starts[k - 1] + .6, dur - .6)); // no shot shorter than one can see
   const shots = spec.shots.map((s, k) => {
     const a = Math.min(starts[k], dur), b = k + 1 < starts.length ? Math.min(starts[k + 1], dur) : dur, tail = k + 1 < starts.length && spec.shots[k + 1].enter !== 'cut' ? spec.shots[k + 1].over : 0, at = m => clamp(when(m, a, b), a, b), end = m => m === 'end' ? b + tail : at(m); // the next one comes over it, so it stays until then
-    return { ...s, from: a, to: b, over: Math.min(s.over, (b - a) * .8), cam: s.cam.map(c => ({ ...c, at: at(c.at) })), layers: s.layers.map(l => { const f = at(l.from), t = end(l.to), to = t - f < .5 ? b + tail : t; return { ...l, from: f, to, ...(l.moves && { moves: l.moves.map(m => ({ ...m, at: at(m.at) })) }), ...(l.act && { act: l.act === 'start' ? f : clamp(when(l.act, f, b), f, b), over: l.over }), ...(l.marks && { marks: l.marks.map(m => ({ ...m, at: Math.max(f, at(m.at)) })) }) }; }) };
+    return { ...s, from: a, to: b, over: Math.min(s.over, (b - a) * .8), cam: s.cam.map(c => ({ ...c, at: at(c.at) })), layers: s.layers.map(l => { const f = at(l.from), t = end(l.to), to = t - f < .5 ? b + tail : t; return { ...l, from: f, to, ...(l.to === 'end' && { leave: 'cut' }), ...(l.moves && { moves: l.moves.map(m => ({ ...m, at: at(m.at) })) }), ...(l.act && { act: l.act === 'start' ? f : clamp(when(l.act, f, b), f, b), over: l.over }), ...(l.marks && { marks: l.marks.map(m => ({ ...m, at: Math.max(f, at(m.at)) })) }) }; }) };
   });
   return { dur, words, shots, leave: spec.leave, look: spec.look, beats: spec.beats.map(b => ({ ...b, at: when(b.at) })), sounds: spec.sounds.map(s => ({ ...s, at: +Math.min(when(s.on), dur - .05).toFixed(3) })) };
 }
 // The spec for one certain take: the seconds of the sounds are worked out, that is what the mix needs (spec.sounds[].at, spec.voice.at)
 const fit = (spec, o) => { const t = time(spec, o); return { spec: { ...spec, sounds: t.sounds, voice: { ...spec.voice, at: spec.lead || 0 } }, dur: t.dur }; };
 
-const SceneSpec = { FPS, GAP, LEAVE, ENTER, WRITE, LEAVES, OPEN, CLOSE, TONES, GROUNDS, DEPTH, MARKS, AIR, LIGHT, BEATS, SHAPES, LIMIT, clamp, plain, said, guess, follow, kept, moment, clean, time, fit };
+const SceneSpec = { FPS, GAP, LEAVE, ENTER, WRITE, LEAVES, OPEN, CLOSE, TONES, GROUNDS, DEPTH, MARKS, AIR, LIGHT, BEATS, SHAPES, LIMIT, clamp, plain, said, guess, follow, kept, moment, clean, read, write, time, fit };
 if (typeof module === 'object') module.exports = SceneSpec; else root.SceneSpec = SceneSpec;
 })(globalThis);

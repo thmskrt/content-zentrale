@@ -65,7 +65,7 @@ const Scene = (() => {
     const sharp = (a, l) => a.parts?.[l.depth + l.fx + l.fy] || ((a.parts ||= {})[l.depth + l.fx + l.fy] = slices(a.b, l.depth, l.fx, l.fy)), shade = a => a.shade ||= (() => { const c = paper(a.b.width, a.b.height), g = c.getContext('2d'); g.drawImage(a.b, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); return c; })(), blurred = b => b.soft ||= [soften(b, 4, 2.5), soften(b, 8, 5)];
     // Which colours a shot has: on ink everything turns around, so writing can always be read
     const colours = s => { const bg = s.ground === 'ink' ? L.ink : s.ground === 'grey' ? mix(L.paper, L.ink, light(L.paper) > .5 ? .22 : .16) : L.paper, fg = s.ground === 'ink' ? L.paper : L.ink, accent = Math.abs(light(L.accent) - light(bg)) < .12 ? fg : L.accent; return { bg, fg, accent, dark: light(bg) < .5, tone: t => ({ ink: fg, dim: mix(bg, fg, .56), faint: mix(bg, fg, .24), accent, paper: bg }[t] || fg) }; };
-    const shots = T.shots.map((s, n) => ({ ...s, n, c: colours(s), eye: track({ x: s.cam[0]?.x ?? 50, y: s.cam[0]?.y ?? 50, zoom: Math.log2(s.cam[0]?.zoom ?? 1), roll: s.cam[0]?.roll ?? 0 }, s.cam.slice(1).map(c => ({ ...c, zoom: Math.log2(c.zoom) })), ['x', 'y', 'zoom', 'roll'], s.from, s.to + .8), things: s.layers.map((l, k) => ({ ...l, seed: n * 31 + k * 7 + 3, way: track(l, l.moves || [], l.moves ? ['x', 'y', 'size', 'turn', 'alpha', 'blur'] : [], l.from, l.to), ...(l.kind === 'text' && lines(l)) })) }));
+    const shots = T.shots.map(s => ({ ...s, layers: s.layers.map(l => ({ ...l, ...(l.kind === 'text' && lines(l = { ...l })), ...(l.kind === 'text' && { x: l.x, y: l.y, half: l.half }) })) })).map(apart).map((s, n) => ({ ...s, n, c: colours(s), eye: track({ x: s.cam[0]?.x ?? 50, y: s.cam[0]?.y ?? 50, zoom: Math.log2(s.cam[0]?.zoom ?? 1), roll: s.cam[0]?.roll ?? 0 }, s.cam.slice(1).map(c => ({ ...c, zoom: Math.log2(c.zoom) })), ['x', 'y', 'zoom', 'roll'], s.from, s.to + .8), things: s.layers.map((l, k) => ({ ...l, seed: n * 31 + k * 7 + 3, way: track(l, l.moves || [], l.moves ? ['x', 'y', 'size', 'turn', 'alpha', 'blur'] : [], l.from, l.to) })) }));
 
     /* writing: broken into lines once, every word with its place and the moment it is spoken */
     function face(l, px) { const f = l.font === 'sans' ? L.second : L.font; return `${{ 'Playfair Display': 800, 'Cormorant Garamond': 600, 'Bodoni Moda': 700 }[f] || 400} ${px}px "${f}", ${l.font === 'sans' ? 'sans-serif' : 'serif'}`; }
@@ -73,12 +73,20 @@ const Scene = (() => {
       const g = paper(8, 8).getContext('2d'), px = 100; g.font = face(l, px); const tight = l.font === 'sans' ? -.02 : -.012; g.letterSpacing = tight * px + 'px'; const words = l.text.split(' ').map(w => l.caps ? w.toUpperCase() : w), gap = g.measureText(' ').width, wd = words.map(w => g.measureText(w).width), max = Math.max(W * l.width / 100 / (l.size * U / px), Math.max(...wd) * 1.001);
       const wrap = m => { const out = [[]]; let x = 0; words.forEach((w, k) => { if (x && x + gap + wd[k] > m) { out.push([]); x = 0; } out.at(-1).push(k); x += (x ? gap : 0) + wd[k]; }); return out; };
       let rows = wrap(max); if (rows.length > 1) { let a = max * .45, b = max; for (let k = 0; k < 9; k++) { const m = (a + b) / 2; wrap(Math.max(m, Math.max(...wd) * 1.001)).length > rows.length ? a = m : b = m; } rows = wrap(Math.max(b, Math.max(...wd) * 1.001)); } // lines of about the same length
-      const lh = l.font === 'sans' ? 1.04 : 1.12, wide = r => r.reduce((n, k) => n + wd[k], 0) + gap * (r.length - 1), full = Math.max(...rows.map(wide)), tall = rows.length * lh * px, fit = Math.min(1, W * .94 / (full * l.size * U / px), H * .86 / (tall * l.size * U / px));
+      const lh = l.font === 'sans' ? 1.04 : 1.12, long = r => r.reduce((n, k) => n + wd[k], 0) + gap * (r.length - 1), full = Math.max(...rows.map(long)), tall = rows.length * lh * px, fit = Math.min(1, W * .94 / (full * l.size * U / px), H * .86 / (tall * l.size * U / px));
       // when each word is spoken: the words of the line are looked for in what is said from now on
       const say = T.words.filter(w => w[1] > l.from - .6 && w[1] < l.to), map = new Map(); let from = 0; words.forEach((w, k) => { const n = say.slice(from).findIndex(x => plain(x[0]) === plain(w)); if (n >= 0 && plain(w)) { map.set(k, Math.max(l.from, say[from + n][1])); from += n + 1; } });
       const spoken = l.enter === 'words' && map.size >= Math.max(1, words.length * .5); let last = l.from; const when = words.map((_, k) => { if (spoken && map.has(k)) return last = map.get(k); const next = [...map].find(([q]) => q > k)?.[1]; return last = spoken ? Math.min(last + .14, next ?? 1e9) : l.from + k * .085; });
-      const box = []; rows.forEach((r, y) => { let x = l.align === 'left' ? 0 : l.align === 'right' ? -wide(r) : -wide(r) / 2; r.forEach(k => { box.push({ w: words[k], x, y: (y - (rows.length - 1) / 2) * lh * px, wide: wd[k], line: y, at: when[k], n: k }); x += wd[k] + gap; }); });
+      const box = []; rows.forEach((r, y) => { let x = l.align === 'left' ? 0 : l.align === 'right' ? -long(r) : -long(r) / 2; r.forEach(k => { box.push({ w: words[k], x, y: (y - (rows.length - 1) / 2) * lh * px, wide: wd[k], line: y, at: when[k], n: k }); x += wd[k] + gap; }); });
+      // Writing stays off the edges, unless it moves. On a phone the lowest sixth lies under buttons
+      if (!l.moves.length) { const s = l.size * U / px * fit, w = full * s / W * 100, h = tall * s / H * 100, side = wide ? 4 : 6, x = l.align === 'left' ? [side, 100 - side - w] : l.align === 'right' ? [side + w, 100 - side] : [side + w / 2, 100 - side - w / 2], y = wide ? [6 + h / 2, 94 - h / 2] : [9 + h / 2, 82 - h / 2], into = (v, [a, b]) => a > b ? (a + b) / 2 : clamp(v, a, b); l.x = into(l.x, x); l.y = into(l.y, y); l.half = [w / 2, h / 2, y]; }
       const mark = l.marks.map(m => { const l = said(m.word).map(plain); return { ...m, of: box.filter(b => l.includes(plain(b.w))) }; }); return { box, mark, fit, full, tall, tight, rows: rows.length };
+    }
+
+    // Two pieces of writing that are there at the same time do not lie on top of each other: the later one gives way, down or up
+    function apart(s) {
+      const done = [], mid = l => l.align === 'left' ? l.x + l.half[0] : l.align === 'right' ? l.x - l.half[0] : l.x;
+      for (const l of s.layers.filter(l => l.half)) { for (const o of done) { const need = l.half[1] + o.half[1] + 1.5; if (l.from >= o.to || o.from >= l.to || Math.abs(l.y - o.y) >= need || Math.abs(mid(l) - mid(o)) >= l.half[0] + o.half[0]) continue; const [a, b] = l.half[2], down = o.y + need, up = o.y - need, first = l.y >= o.y ? [down, up] : [up, down]; l.y = first.find(y => y >= a && y <= b) ?? l.y; } done.push(l); } return s;
     }
 
     /* the frame */
@@ -180,7 +188,12 @@ const Scene = (() => {
       if (old) { const f = Math.floor(t * 14), dirt = s.c.fg; g.globalAlpha = .05 + hash(f, 6) * .07; g.fillStyle = hash(f, 7) > .5 ? '#fff' : '#000'; g.fillRect(0, 0, W, H); for (let k = 0; k < 3; k++) if (hash(f, 10 + k) > .62) { g.globalAlpha = .28; g.fillStyle = dirt; const x = hash(Math.floor(t * 3), 20 + k) * W; g.fillRect(x + noise(t * 9, k) * 6, 0, 1.4, H); } for (let k = 0; k < 5; k++) if (hash(f, 30 + k) > .7) { g.globalAlpha = .5; g.beginPath(); g.ellipse(hash(f, 40 + k) * W, hash(f, 50 + k) * H, 2 + hash(f, 60 + k) * 6, 1.5 + hash(f, 70 + k) * 3, hash(f, k) * 3, 0, TAU); g.fill(); } g.globalAlpha = 1; }
     }
     const clips = [...art.values()].map(a => a.video).filter(Boolean);
-    return { W, H, dur: T.dur, time: T, missing, draw, clips, shots, seek: clips.length ? t => Promise.all(shots.flatMap(s => s.things.filter(l => l.kind === 'picture' && art.get(l.pic)?.video && t >= l.from - .1 && t <= l.to).map(l => art.get(l.pic).video.seek?.(Math.max(0, t - l.from))))) : null };
+    // Everything that has to be worked out once is worked out before it is seen, in small steps, so that nothing stands still in the middle
+    async function warm(stop = () => false) {
+      const g = paper(W / 8, H / 8).getContext('2d', { alpha: false }), at = shots.flatMap(s => [s.from + .02, (s.from + s.to) / 2, s.to - .05, ...s.things.filter(l => l.kind === 'draw' && l.shape === 'person' && l.l[0] === 'walk').flatMap(l => Array.from({ length: 24 }, (_, k) => l.from + (k + .5) / 24 / .78))]);
+      for (const t of at) { if (stop()) return; draw(g, t); await new Promise(ok => setTimeout(ok)); }
+    }
+    return { W, H, dur: T.dur, time: T, missing, draw, warm, clips, shots, seek: clips.length ? t => Promise.all(shots.flatMap(s => s.things.filter(l => l.kind === 'picture' && art.get(l.pic)?.video && t >= l.from - .1 && t <= l.to).map(l => art.get(l.pic).video.seek?.(Math.max(0, t - l.from))))) : null };
   }
   const grain = { t: null, p: new WeakMap() };
   // A moment that shows a scene well: late in its longest shot, when everything has arrived
