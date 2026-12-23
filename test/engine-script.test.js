@@ -14,6 +14,10 @@ test('numbers follow from the order, whatever is done to it', () => {
   assert.equal(nrs(Secs.add(five, sec('x'))), 'x1.1 a1.2 b1.3 c2.1 d2.2 e3.1'); assert.equal(nrs(Secs.add(five, sec('x'), 'c', 'before')), 'a1.1 b1.2 x2.1 c2.2 d2.3 e3.1'); assert.equal(ids(Secs.add([], sec('x'))), 'x'); assert.equal(JSON.stringify(five), was);
   for (const s of Secs.move(five, 'e', 'b')) if (!'e'.includes(s.id)) assert.equal(s, five.find(x => x.id === s.id)); // what was not touched is the very same
 });
+test('a deleted section comes back to its place, whatever happened since', () => {
+  for (const id of 'abcde') { const l = Secs.drop(five, id); assert.deepEqual(Secs.undrop(l, five, id), five, id); const typed = l.map(s => ({ ...s, text: s.text + '!' })), b = Secs.undrop(typed, five, id); assert.equal(nrs(b), nrs(five)); assert.ok(b.every(s => s.id === id || s.text.endsWith('!'))); }
+  const single = [sec('a'), sec('b', 'b', { chap: 'Zwei' }), sec('c', 'c', { chap: 'Drei' })]; for (const id of 'abc') assert.deepEqual(Secs.undrop(Secs.drop(single, id), single, id), single, id); assert.equal(Secs.undrop(five, five, 'a'), five); assert.equal(ids(Secs.undrop([], five, 'c')), 'c');
+});
 test('cutting and joining at the caret', () => {
   const l = [sec('a', 'One two three.', { bild: 'Ein Tor', ton: 'Wind' }), sec('b', 'Four.', { bild: 'Zu' })], c = Secs.cut(l, 'a', 7, 'n'); assert.deepEqual(c.map(s => s.text), ['One two', 'three.', 'Four.']); assert.equal(c[0].bild, 'Ein Tor'); assert.equal(c[1].bild, '');
   const j = Secs.join(c, 'n'); assert.equal(j.secs[0].text, 'One two three.'); assert.deepEqual([j.id, j.at], ['a', 8]); assert.equal(Secs.join(l, 'a'), null); const k = Secs.join(l, 'b'); assert.equal(k.secs[0].bild, 'Ein Tor\nZu'); assert.equal(k.secs[0].ton, 'Wind');

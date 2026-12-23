@@ -5,7 +5,7 @@
 //   plan: how the script in use is built (PLAN below),
 //   draft: { run, at, target, wish, plan, parts: [{ name, secs }], done },    a script that is being written or waits for a yes. parts: what is finished, in the order of the plan
 //   dropped: the last draft that was turned down,
-//   notes: [{ id, sec, kind, text?, wish?, quote?, with?, words?, print? }], checked: { at, print },    what the reading has found, see Secs.holds
+//   notes: [{ id, sec, kind, text?, wish?, quote?, with?, words?, print?, asked? }], checked: { at, print },    what the reading has found, see Secs.holds
 //   md: { file, print } }                                                    the script as a file
 const fs = require('node:fs'), crypto = require('node:crypto'), Secs = require('../../../app/js/secs.js'), { ADS } = require('../rules.js');
 const WPM = Secs.WPM, AT_ONCE = 700, REST = 150; // words that are written in one go, milliseconds between two looks at what is being written
@@ -158,7 +158,7 @@ module.exports = host => {
       const { plan: p, parts } = draft(), n = parts.length, done = flatten(draft()), count = Secs.words(done.map(s => s.text).join(' ')); if (round > p.parts.length + 2) throw fault('refused', 'Das Skript wurde nicht fertig. Versuche es noch einmal.');
       // Whatever is left of the length is shared out anew, so that a part that became too long does not make the whole video too long
       const rest = p.parts.slice(n), share = Math.max(rest.length * 15, total - count) / rest.reduce((a, x) => a + x.seconds, 0), size = rest.map(x => Math.max(12, Math.round(x.seconds * share))); let take = 1, sum = size[0]; while (take < rest.length && sum + size[take] <= AT_ONCE) sum += size[take++];
-      ctx.say(p.parts.length < 2 ? 'Schreibt' : take > 1 ? `Schreibt Teil ${n + 1} bis ${n + take} von ${p.parts.length}` : `Schreibt Teil ${n + 1} von ${p.parts.length}`, .08 + .9 * Math.min(1, count / total));
+      ctx.say(p.parts.length < 2 || take === p.parts.length ? 'Schreibt' : take > 1 ? `Schreibt Teil ${n + 1} bis ${n + take} von ${p.parts.length}` : `Schreibt Teil ${n + 1} von ${p.parts.length}`, .08 + .9 * Math.min(1, count / total));
       const ask = `Write ${p.parts.length < 2 ? 'the whole script' : take === p.parts.length ? 'the whole script, all its parts' : `${take > 1 ? `the parts ${n + 1} to ${n + take}` : `part ${n + 1}`} now`}, about ${sum} spoken words${take > 1 ? ` (${size.slice(0, take).map((w, k) => `part ${n + k + 1}: ${w}`).join(', ')})` : ''}.${n + take < p.parts.length ? ' The story goes on after that, so do not bring it to an end.' : ' With that it ends.'}`;
       const { value } = await host.think(i, { what: 'script:write', for: 'skript', system: [CRAFT, ADS, SECTION, WRITING], effort: 'high', max: 48000, ctx, schema: written(shape), onText: watch(ctx, v => ({ n, parts: v.parts })),
         messages: `${known}\n\nThe plan:\n${told(p)}\n\n${done.length ? `Written so far (${count} words):\n${shown(done)}\n\n` : ''}${ask}` });
@@ -265,6 +265,8 @@ module.exports = host => {
       },
       drop(id) { free(id); const d = of(id).draft; for (const j of host.jobs.list.filter(j => j.kind === 'script' && j.item === id)) host.jobs.stop(j.id); if (d) put(id, { draft: null, dropped: d }); }, undrop(id) { const s = of(id); if (s.dropped && !s.draft) put(id, { draft: s.dropped, dropped: null }); },
       check: id => host.item(id) && host.jobs.add({ kind: 'script-check', title: 'Prüfung', item: id, step: 'skript', quiet: true }),
+      // A note goes into the conversation. As soon as the section changes after that, it counts as settled
+      ask(id, note, text, about) { const i = host.item(id), s = i && Secs.secsOf(i).find(s => s.id === about?.id); if (!s) return; put(id, { notes: (of(id).notes || []).map(n => n.id === note ? { ...n, asked: Secs.print(s) } : n) }); host.chats.send(id, 'skript', text, about); },
       // The person has settled a note. Without an id the whole list goes
       settle(id, note) { const s = of(id); put(id, note ? { notes: (s.notes || []).filter(n => n.id !== note) } : { notes: [], checked: null }); },
     },

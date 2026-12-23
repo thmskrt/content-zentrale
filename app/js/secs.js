@@ -49,6 +49,12 @@ function add(secs, s, to = null, side = 'after') {
   if (at) at[0].secs.splice(at[1] + (side === 'after' ? 1 : 0), 0, s); else l[0].secs.unshift(s); return flat(l);
 }
 const drop = (secs, id) => { const l = parts(secs), at = find(l, id); if (!at) return secs; at[0].secs.splice(at[1], 1); return flat(l); };
+// Brings a deleted section back to where it stood in was, whatever has happened to the others since
+function undrop(secs, was, id) {
+  const k = was.findIndex(s => s.id === id), s = was[k]; if (!s || secs.some(x => x.id === id)) return secs; const here = x => x && secs.find(s => s.id === x.id), next = here(was[k + 1]), before = was.slice(0, k).reverse().find(here), { chap, ...bare } = s;
+  if (chap != null && next && was[k + 1].chap == null) return part(add(secs, bare, next.id, 'before'), id, next.chap ?? chap); // it had handed its part on to the next one
+  const l = before || !next ? add(secs, bare, before?.id) : part(add(secs, bare, next.id, 'before'), next.id, next.chap ?? null); return part(l, id, chap);
+}
 const move = (secs, id, to, side = 'after') => { const s = secs.find(s => s.id === id); return !s || id === to ? secs : add(drop(secs, id), s, to, side); };
 // One place up (-1) or down (1). At the edge of a part it goes over into the next one
 function step(secs, id, d) {
@@ -89,7 +95,7 @@ function change(secs, changes, order = []) {
   changes.forEach((c, n) => {
     const s = get(c.id);
     if (c.do === 'insert') { if (!s) { l = add(l, { id: c.id, ...c.s }, ...place(c)); if (c.chap != null) l = part(l, c.id, c.chap); } return; }
-    if (!s) { if (c.do !== 'delete') left.push(n); return; } const own = clash(c, s);
+    if (!s) { if (c.do !== 'delete') left.push(n); return; } const own = clash(c, secs.find(x => x.id === c.id) || s); // compared with how it stood before the steps above
     if (c.do === 'edit') { const now = Object.fromEntries(Object.entries(c.now).filter(([f]) => !own.includes(f))); if (own.length) left.push(n); if (Object.keys(now).length) l = l.map(x => x === s ? { ...s, ...now } : x); }
     else if (own.length) left.push(n);
     else if (c.do === 'delete') l = drop(l, c.id); else if (c.do === 'move') l = move(l, c.id, ...place(c)); else l = part(l, c.id, c.chap);
@@ -118,13 +124,13 @@ function flaws(secs) {
 const print = s => hash(FIELDS.map(f => s[f] || '').join('\n'));
 // Whether a note still holds. It is settled as soon as its passage has changed or its section is gone
 function holds(note, secs) {
-  const s = secs.find(s => s.id === note.sec); if (!s) return false;
+  const s = secs.find(s => s.id === note.sec); if (!s || (note.asked && print(s) !== note.asked)) return false; // once it went into the conversation, any change to the section settles it
   if (note.kind === 'laenge' && note.words) return words(s.text) > LONG;
   if (note.with) { const o = secs.find(s => s.id === note.with), q = tokens(note.quote).map(x => x.w).join(' '); return !!o && [s, o].every(x => tokens(x.text).map(x => x.w).join(' ').includes(q)); }
   return note.quote ? s.text.includes(note.quote) : print(s) === note.print;
 }
 
 const Secs = { words, newId, split, secsOf, put, scriptOf, numbered, takeOf, sceneOf, oldTake, clean, label, fileName };
-Object.assign(Secs, { WPM, FIELDS, LONG, blank, parts, add, drop, move, step, cut, join, part, timed, clash, change, flaws, holds, print });
+Object.assign(Secs, { WPM, FIELDS, LONG, blank, parts, add, drop, undrop, move, step, cut, join, part, timed, clash, change, flaws, holds, print });
 if (typeof module === 'object') module.exports = Secs; else root.Secs = Secs;
 })(globalThis);
