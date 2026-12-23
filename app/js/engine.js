@@ -54,7 +54,7 @@ function Rate({ i, step, id, what }) {
   const tell = e => { e.preventDefault(); setAsk(false); if (note.trim()) put(-1, note.trim()); };
   return html`<span class="rate"><button aria-label="Gefällt mir" title="Gefällt mir" aria-pressed=${r?.v === 1} onClick=${() => { setAsk(false); put(r?.v === 1 ? 0 : 1); }}><${Icon} n=${r?.v === 1 ? 'thumbs-up-fill' : 'thumbs-up'} s=${18} /></button>
     <button aria-label="Gefällt mir nicht" title="Gefällt mir nicht" aria-pressed=${r?.v === -1} onClick=${() => { setNote(r?.note || ''); setAsk(r?.v !== -1); put(r?.v === -1 ? 0 : -1); }}><${Icon} n=${r?.v === -1 ? 'thumbs-down-fill' : 'thumbs-down'} s=${18} /></button>
-    ${ask && html`<form onSubmit=${tell}><label class="sr" for=${'why-' + id}>Was stört dich?</label><input id=${'why-' + id} autocomplete="off" placeholder="Was stört dich?" value=${note} onInput=${e => setNote(e.currentTarget.value)} onBlur=${tell} ref=${e => e && !e.met && (e.met = true, e.focus())} /></form>`}</span>`;
+    ${ask && html`<form onSubmit=${tell}><label class="sr" for=${'why-' + id}>Was stört dich?</label><input id=${'why-' + id} autocomplete="off" placeholder="Was stört dich?" value=${note} onInput=${e => setNote(e.currentTarget.value)} onBlur=${tell} ref=${e => e && !e.met && (e.met = true, queueMicrotask(() => e.focus()))} /></form>`}</span>`;
 }
 
 // What the step looked like before. Going back is itself a version, so nothing is ever lost

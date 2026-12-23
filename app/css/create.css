@@ -6,11 +6,13 @@
 .mk-box::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 .5px rgb(255 255 255 / .14); pointer-events: none; transition: box-shadow .2s; }
 .mk-box:focus-within::after { box-shadow: inset 0 0 0 2px rgb(255 255 255 / .62); }
 .mk-box :focus-visible { outline-color: #fff; }
+.mk-top { display: flex; align-items: flex-start; gap: 14px; } .mk-top .mk-text { flex: 1; } .mk-top .pen { margin-top: clamp(2px, .5vw, 8px); }
 .mk-text { font-size: clamp(28px, 3.5vw, 52px); font-weight: 800; letter-spacing: -.045em; line-height: 1.08; } .mk-text > * { font-size: inherit; padding: 6px 0 12px; }
 .mk-text ::placeholder { color: #8f8f95; }
-.mk-form footer { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; margin-top: clamp(26px, 5vh, 56px); }
-.mk-form footer .pill { margin-left: auto; }
-.mk-to { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--soft); letter-spacing: -.01em; } .mk-to b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mk-form > footer { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; margin-top: clamp(26px, 5vh, 56px); }
+.mk-form > footer > .pill { margin-left: auto; }
+.mk-to { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--soft); letter-spacing: -.01em; } .mk-to p { display: flex; align-items: center; gap: 10px; }
+.mk-to .termin-b, .place .termin-b { min-height: 38px; padding: 0 15px; border-radius: 99px; background: var(--fill); color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; } @media (hover: hover) { .mk-to .termin-b:hover, .place .termin-b:hover { background: var(--fill-2); } }
 .mk-none { margin-top: 26px; color: var(--soft); font-size: 17px; font-weight: 550; }
 
 /* ---------- what is being made ---------- */
@@ -38,7 +40,7 @@
 
 /* ---------- the sheet ---------- */
 
-.create-sheet .mk-form footer { margin-top: 24px; } .create-sheet .mk-text { font-size: clamp(28px, 4vw, 44px); border-bottom: 3px solid var(--fill-2); transition: border-color .2s; } .create-sheet .mk-text:focus-within { border-color: var(--ink); } .create-sheet .mk-text ::placeholder { color: var(--faint); }
+.create-sheet .mk-form > footer { margin-top: 24px; } .create-sheet .mk-text { font-size: clamp(28px, 4vw, 44px); } .create-sheet .mk-top { border-bottom: 3px solid var(--fill-2); transition: border-color .2s; } .create-sheet .mk-top:has(textarea:focus) { border-color: var(--ink); } .create-sheet .mk-text ::placeholder { color: var(--faint); }
 .create-sheet .ref { margin: 0 0 14px; }
 .mk-one { margin: -2px 0 18px; font-size: 24px; line-height: 1.1; letter-spacing: -.035em; } .mk-one b { font-weight: 800; }
 .mk-for { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 20px; }
@@ -48,8 +50,8 @@
 /* ---------- iPhone ---------- */
 
 .phone .mk-box { margin: 0 -4px; padding: 18px 18px 16px; border-radius: 28px; } .phone .mk-text { font-size: 28px; }
-.phone .mk-form footer { gap: 14px; margin-top: 18px; } .phone .mk-form .seg-ctl { display: flex; width: 100%; } .phone .mk-form .seg-ctl button { flex: 1; min-height: 44px; font-size: 15px; text-align: center; }
-.phone .mk-to { flex: 1 0 100%; } .phone .mk-form .pill { width: 100%; min-height: 56px; font-size: 18px; }
+.phone .mk-form > footer { gap: 14px; margin-top: 18px; } .phone .mk-form .seg-ctl { display: flex; width: 100%; } .phone .mk-form .seg-ctl button { flex: 1; min-height: 44px; font-size: 15px; text-align: center; }
+.phone .mk-to { flex: 1 0 100%; } .phone .mk-form > footer > .pill { width: 100%; min-height: 56px; font-size: 18px; }
 .phone .mk-next:not(.clip) { grid-template-columns: minmax(0, 1fr); } .phone .mk-in h3:not(.sr) { font-size: 27px; } .phone .mk-in { padding: 18px 18px 8px; } .phone .mk-in .pill { width: 100%; }
 .phone .mk-next.clip .mk-pic { width: 124px; } .phone .mk-next.clip h3 { font-size: 23px; } .phone .mk-next.clip .pill { padding: 0 14px; font-size: 15px; } .phone .mk-in .scrub { padding-top: 12px; }
 .phone .mk-row { grid-template-columns: 112px minmax(0, 1fr); } .phone .mk-row.clip { grid-template-columns: 64px minmax(0, 1fr); } .phone .mk-row.clip .thumb { width: 64px; } .phone .mk-row > .pill { display: none; }

@@ -260,7 +260,7 @@ function offerInstall() {
 }
 
 const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|socialblade\.com|instagram\.com|tiktok\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com|platform\.claude\.com|elevenlabs\.io)\//;
-function openOutside(url) { if (OUTSIDE.test(url)) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
+function openOutside(url) { if (OUTSIDE.test(url) || (/^https:\/\//.test(url) && data.all.items.some(i => i.sources?.some(s => s.url === url)))) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
 
 function window() {
   const spot = path.join(dir, 'fenster.json'); let b = {}; try { b = JSON.parse(fs.readFileSync(spot, 'utf8')); } catch { /* first start */ }

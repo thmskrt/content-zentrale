@@ -185,26 +185,45 @@ const saveChannels = () => { if (S.mode === 'own') S.own.channels.forEach((c, k)
 
 /* ---------- actions on entries ---------- */
 
-// Next free release slot. What a channel lives on (videos, elsewhere clips) follows its rhythm, a Short beside the videos takes the next day without one.
-function freeSlot(ch, kind) {
-  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = D().items.filter(i => i.kind === k).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at).sort();
+// Every date on a channel, without the one (now) that the entry in question has itself
+function datesOn(ch, now, kind) { const l = D().items.filter(i => !kind || i.kind === kind).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at), k = l.indexOf(now); if (k >= 0) l.splice(k, 1); return l; }
+// Next free release slot, only ever offered, never set by itself. What a channel lives on (videos, elsewhere clips) follows its rhythm, a Short beside the videos takes the next day without one.
+// now: the date the entry has already, it is not in its own way
+function freeSlot(ch, kind, now) {
+  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = datesOn(ch, now, k).sort();
   if (k !== main) { const busy = new Set(planned.map(a => a.slice(0, 10))); let d = at(addDays(TODAY, 1), '18:00'); while (busy.has(iso(d).slice(0, 10))) d = addDays(d, 1); return iso(d); }
   const last = planned.at(-1); const gap = Math.max(1, Math.round(7 / (c?.takt || 1)));
   let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), main === 'long' ? '17:00' : '18:00');
+  if (last && last.slice(14, 16) % 15) d = at(d, hourOf(k)); // it went out when it was ready, that is nobody's hour
   while (d < new Date()) d = addDays(d, gap);
   return iso(d);
 }
+// The hour something comes out when nobody has said another one
+const hourOf = kind => kind === 'long' ? '17:00' : '18:00';
+// A place without a date is { ch, at: null }, for the person that is "TBD". Work has its place from the start, an idea only gets one with a date.
 function addItem({ title, kind = 'long', state = 'idea', ch, from, cover = null, date, parent }) {
   const o = { id: uid(), kind, title, topic: title, titles: [title], cover, state, posts: [], tasks: tasksFor(kind === 'clip' && !parent ? 'short' : kind), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: iso(new Date()), ...(from && { from }), ...(parent && { parent }), ...(ch && { home: ch }) };
-  if (date && ch) o.posts = [{ ch, at: date }];
+  if (ch && (date || state !== 'idea')) o.posts = [{ ch, at: date || null }];
   const r = from && D().radar.find(x => x.id === from); if (r?.auto && !r.kept) { r.kept = true; own.save('radar', r); }
   D().items.unshift(o); save(o); return o;
 }
 function beginItem(o) {
   const ch = o.home || (chan(S.tab)?.own ? S.tab : D().channels.find(c => c.own && PLATFORMS[c.p].wide)?.id) || D().channels.find(c => c.own)?.id;
   const before = { state: o.state, posts: o.posts };
-  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: freeSlot(ch, o.kind) }];
+  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: null }];
   save(o); return before;
+}
+// The places the current tab is about and that belong together: those of the next date, otherwise those without one.
+// An entry without any place has that of its channel
+function placesOf(i) {
+  const here = postsIn(i), l = here.length ? here : i.posts, at = l.reduce((a, p) => p.at && (!a || p.at < a) ? p.at : a, null), chs = l.filter(p => (p.at || null) === at).map(p => p.ch), home = homeOf(i);
+  return { at, chs: chs.length || !home ? chs : [home] };
+}
+// Gives places a date, or null for TBD. Answers how to take it back
+function setDate(i, chs, to) {
+  const was = chs.map(ch => { const p = i.posts.find(p => p.ch === ch); return [ch, p && (p.at || null)]; });
+  for (const ch of chs) { const p = i.posts.find(p => p.ch === ch); if (p) p.at = to; else if (to) i.posts.push({ ch, at: to }); }
+  save(i); return () => { for (const [ch, at] of was) { const k = i.posts.findIndex(p => p.ch === ch); if (k < 0) continue; if (at === undefined) i.posts.splice(k, 1); else i.posts[k].at = at; } save(i); };
 }
 function removeItem(o) {
   const list = D().items, k = list.indexOf(o); if (k < 0) return; list.splice(k, 1); own.drop('items', o.id);

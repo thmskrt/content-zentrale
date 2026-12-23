@@ -65,17 +65,18 @@ class Claude {
       messages: typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages,
       output_config: { effort, ...(schema && { format: { type: 'json_schema', schema } }) }, ...(search && { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: search }] }),
     };
-    let stream;
+    let stream; const found = new Map(); // what a search has found, also before it paused
     try {
       for (let k = 0; ; k++) {
         stream = this.client.beta.messages.stream(body, { signal }); if (onText) stream.on('text', (_, all) => onText(all));
         const m = await stream.finalMessage(), usd = this.note(m.usage, m.model); this.trouble = null;
         if (m.stop_reason === 'refusal') throw fault('refused', 'Claude möchte dazu nichts schreiben. Formuliere es anders.');
         if (m.stop_reason === 'max_tokens') throw fault('refused', 'Die Antwort wurde zu lang. Versuche es mit weniger auf einmal.');
+        for (const b of m.content) if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const r of b.content) found.set(r.url, { title: r.title, url: r.url });
         if (m.stop_reason === 'pause_turn' && k < 4) { body.messages = [...body.messages, { role: 'assistant', content: m.content }]; continue; }
         const texts = m.content.filter(b => b.type === 'text'), text = schema ? texts.at(-1)?.text || '' : texts.map(b => b.text).join('');
         let value = text; if (schema) try { if (m.stop_reason === 'schema_enforcement_failed') throw 0; value = JSON.parse(text); } catch { if (k < 1) continue; throw fault('later', 'Claude hat unlesbar geantwortet.'); }
-        const sources = m.content.filter(b => b.type === 'web_search_tool_result' && Array.isArray(b.content)).flatMap(b => b.content.map(r => ({ title: r.title, url: r.url })));
+        const sources = [...found.values()];
         return { value, text, usd, sources };
       }
     } catch (e) {
