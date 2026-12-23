@@ -161,5 +161,5 @@ function Home() {
     ${S.mode === 'demo' && html`<p class="foot">Alle Videos, Kanäle und Zahlen in diesem Bereich sind erfunden. Unter „Meins“ ist dein eigener Kanal.</p>`}
   </div>`;
 }
-return Object.assign(Home, { lately, growth, ratio, shelfOf, against, usually });
+return Object.assign(Home, { lately, growth, ratio, shelfOf, against, usually, standing });
 })();

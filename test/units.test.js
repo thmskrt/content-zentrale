@@ -44,7 +44,7 @@ test('sign-in, then a full fetch', async t => {
   const { f, g, tube, box } = await setup(); t.after(() => f.server.close());
   g.setClient(client); await g.signIn(); assert.equal(box().refresh, 'rt'); assert.ok(f.log.includes('consent S256'));
   const m = await tube.mine();
-  assert.equal(m.channel.fans, 412); assert.equal(m.days.length, 28); assert.equal(m.days[0].views, 600); assert.equal(m.days[27].short, 3000); assert.equal(m.days[27].views, 600 + 27 * 20); assert.equal(m.days[27].hours, 40); assert.equal(m.days[0].fans, 15);
+  assert.equal(m.channel.fans, 412); assert.equal(m.channel.bio, 'You are not the hero.\n\nA new video every week.'); assert.equal(m.channel.count, 31); assert.equal(m.days.length, 28); assert.equal(m.days[0].views, 600); assert.equal(m.days[27].short, 3000); assert.equal(m.days[27].views, 600 + 27 * 20); assert.equal(m.days[27].hours, 40); assert.equal(m.days[0].fans, 15);
   assert.equal(m.videos.length, 4); assert.equal(m.videos[3].clip, true); assert.equal(m.videos[0].clip, false); assert.ok(Math.abs(m.videos[0].ctr - 5.2) < 1e-9); assert.equal(m.videos[3].ctr, null);
   assert.ok(m.days.some(d => d.shown === 3000 && Math.abs(d.clicks - 167) < 1e-6));
   assert.equal(f.log.filter(x => /media/.test(x)).length, 1); assert.ok(!f.log.some(x => /evil/.test(x)));
@@ -69,14 +69,14 @@ async function net(Kind, opt) {
 test('TikTok: sign-in with a hex challenge, all pages, expired key', async t => {
   const { f, api, box } = await net(TikTok); t.after(() => f.server.close());
   await assert.rejects(api.connect({}), /fehlen/); await api.connect({ key: 'k', secret: 's' }); assert.equal(box().refresh, 'trt'); assert.ok(f.log.some(x => /^consent S256 tt [0-9a-f]{64}$/.test(x)));
-  const m = await api.read(); assert.equal(m.channel.fans, 1204); assert.match(m.channel.face, /ich\.jpg/); f.mode.face = false; assert.equal((await api.read()).channel.face, null); assert.equal(m.videos.length, 22); assert.equal(m.videos[0].title, 'One question.'); assert.equal(m.videos[1].title, 'You are the trolley'); assert.equal(m.videos[0].views, 88000);
+  const m = await api.read(); assert.equal(m.channel.fans, 1204); assert.equal(m.channel.count, 22); assert.match(m.channel.face, /ich\.jpg/); f.mode.face = false; assert.equal((await api.read()).channel.face, null); assert.equal(m.videos.length, 22); assert.equal(m.videos[0].title, 'One question.'); assert.equal(m.videos[1].title, 'You are the trolley'); assert.equal(m.videos[0].views, 88000);
   f.mode.tt = 'grant'; api.access = null; await assert.rejects(api.read(), e => e.kind === 'login'); assert.ok(box().client);
 });
 test('Instagram: both kinds of keys, reels only, missing metric', async t => {
   for (const [token, door] of [['IGold', 'ig'], [' EAA\nnew ', 'fb']]) {
     const { f, api, box } = await net(Instagram, { skip: door === 'ig' }); t.after(() => f.server.close());
     await assert.rejects(api.connect({ token: 'falsch' }), /kennt diesen/); await api.connect({ token }); assert.equal(box().door, door);
-    const m = await api.read(); assert.equal(m.channel.fans, 310); assert.equal(m.videos.length, 2); assert.equal(m.videos[0].views, 6200); assert.equal(m.videos[0].stay, door === 'ig' ? 61.5 : null); assert.equal(m.videos[1].title, '');
+    const m = await api.read(); assert.equal(m.channel.fans, 310); assert.equal(m.channel.bio, 'Du bist nicht der Held.'); assert.equal(m.channel.count, 9); f.mode.about = false; { const x = (await api.read()).channel; assert.equal(x.bio, null); assert.equal(x.fans, 310); } assert.equal(m.videos.length, 2); assert.equal(m.videos[0].views, 6200); assert.equal(m.videos[0].stay, door === 'ig' ? 61.5 : null); assert.equal(m.videos[1].title, '');
     f.mode.ig = 'out'; await assert.rejects(api.read(m), e => e.kind === 'login');
   }
   const { f, api } = await net(Instagram, { ig: 'none' }); t.after(() => f.server.close()); await assert.rejects(api.connect({ token: 'EAAnew' }), /Einladung/);

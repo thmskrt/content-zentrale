@@ -1,8 +1,8 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "gen": 1,
-  "sha256": "e6ba972ded57d865904979ebf158ae0bb6870f5a51df9b94d079561dc7dd5776",
+  "sha256": "3d9a8a3d8d82b748cf6e9903cf86366df1f3cfe109a5cd85b3c4a3226eabd5b5",
   "notes": [
-    "Einfache Tabs, eine Startseite zum Schauen, Create für jeden Kanal und ein neues Radar."
+    "Jeder Kanal zeigt oben seine Bio"
   ]
 }

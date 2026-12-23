@@ -59,12 +59,12 @@ function demoData() {
 
   const brands = [{ id: 'ant', name: 'The Antagonist', logo: 'img/logo.svg' }];
   const channels = [
-    { id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, fans0: 0, goals: { fans: 1000, hours: 8000 } },
-    { id: 'tt', p: 'tt', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: true, takt: 3, fans0: 0 },
-    { id: 'ig', p: 'ig', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: true, takt: 3, fans0: 0 },
+    { id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', bio: 'You are not the hero of this story.\nThought experiments and paradoxes, told to you. A new one every week.', own: true, open: true, takt: 1, fans0: 0, goals: { fans: 1000, hours: 8000 } },
+    { id: 'tt', p: 'tt', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', bio: 'You are not the hero of this story.', own: true, open: true, takt: 3, fans0: 0 },
+    { id: 'ig', p: 'ig', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', bio: 'You are not the hero of this story.\nFull videos on YouTube.', own: true, open: true, takt: 3, fans0: 0 },
     { id: 'sc', p: 'sc', brand: 'ant', name: 'The Antagonist', handle: '@an.tag.o.nist', own: true, open: false, closed: 1, takt: 2, fans0: 0 },
-    { id: 'qp', p: 'yt', name: 'Quiet Paradox', handle: '@quietparadox', cover: 'stairs', own: false, open: true, usual: 48200, fans: 412000, news: 1 },
-    { id: 'se', p: 'yt', name: 'Second Person', handle: '@secondperson', cover: 'taster', own: false, open: true, usual: 126000, fans: 1180000, news: 2 },
+    { id: 'qp', p: 'yt', name: 'Quiet Paradox', handle: '@quietparadox', bio: 'Paradoxes for people who cannot sleep.', cover: 'stairs', own: false, open: true, usual: 48200, fans: 412000, news: 1 },
+    { id: 'se', p: 'yt', name: 'Second Person', handle: '@secondperson', bio: 'Stories in which everything happens to you.', cover: 'taster', own: false, open: true, usual: 126000, fans: 1180000, news: 2 },
   ];
 
   const long = (id, title, extra) => ({ id, kind: 'long', title, titles: [title], cover: id, note: '', script: '', premise: '', why: '', desc: '', moments: [], ...extra });

@@ -37,24 +37,12 @@ function Composer({ c, id, h, from, date, focus }) {
 
 function Create({ c }) {
   const all = scoped(), work = byDate(all.filter(i => i.state === 'work')), on = work.slice(0, S.phone ? 5 : 7);
-  useEffect(() => { for (const x of ownOpen()) new Image().src = metalOf(x.p); }, []); // the marks of the other tabs are ready when one gets there
   return html`<div class="page start make">
-    <${Whose} c=${c} />
+    <${Bio} c=${c} />
     <section class="mk-box" aria-label="Neu"><${Composer} c=${c} id="make-in" h=${here().make ||= { kind: 'idea' }} /></section>
     ${on.length ? html`<${GoOn} list=${on} />` : all.length > 0 && html`<p class="mk-none">Gerade ist nichts in Arbeit.</p>`}
     <${Shelves} c=${c} not=${on} />
   </div>`;
-}
-
-// Name and platform are equally large, because all three channels carry the same name and picture
-const metalOf = p => `img/z/m-${p}.webp`, Metal = ({ p }) => html`<img class="mk-metal" src=${metalOf(p)} alt="" draggable=${false} />`; // made by build/marks.mjs
-function Whose({ c }) {
-  const src = faceOf(c, 480), n = (c.name || '').length;
-  return html`<header class=${'mk-head' + (n > 30 ? ' longer' : n > 17 ? ' long' : '')}>
-    <span class="mk-face">${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span>
-    <div class="mk-who"><h1><b>${c.name}</b> <span>auf ${PLATFORMS[c.p].name}</span></h1>${c.handle && html`<p>${c.handle}</p>`}</div>
-    <${Metal} p=${c.p} />
-  </header>`;
 }
 
 /* ---------- what is being made ---------- */
@@ -104,7 +92,7 @@ function CreateSheet() {
   const h = useState(() => ({ kind: s.kind || (s.date ? mainOf(c) : 'idea') }))[0];
   return html`<${Sheet} label="Erstellen" cls="create-sheet">
     ${list.length > 1 ? html`<div class="mk-for" role="group" aria-label="Für welchen Kanal">${list.map(x => html`<button type="button" key=${x.id} aria-pressed=${x === c} onClick=${() => { s.to = x.id; draw(); }}><${Face} c=${x} s=${44} /><span><b>${PLATFORMS[x.p].name}</b>${x.name}</span></button>`)}</div>`
-      : c && html`<div class="mk-one"><${Metal} p=${c.p} /><p><b>${c.name}</b><b>auf ${PLATFORMS[c.p].name}</b></p></div>`}
+      : c && html`<div class="mk-one"><b>${c.name}${'\u00a0'}<${Badge} p=${c.p} /></b></div>`}
     ${ref && html`<div class="ref"><span class="thumb"><${Pic} i=${ref} /></span><p>${ref.title}</p></div>`}
     <${Composer} c=${c} id="new-title" h=${h} from=${s.from} date=${s.date} focus />
   </${Sheet}>`;

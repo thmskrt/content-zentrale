@@ -38,12 +38,15 @@ function entryFor(c, v, kind, by) {
 }
 function fill(p, v, list) { p.vid = v.vid; p.at = iso(new Date(v.at)); p.auto = []; for (const [k, x] of list) if (x != null) { p[k] = Math.round(x * 100) / 100; p.auto.push(k); } }
 
+// Words and number of videos of a channel. An answer without them changes nothing.
+const told = ({ bio, count }) => ({ ...(bio != null && { bio }), ...(count != null && { count }) });
+
 // TikTok and Instagram: account and clips. Words and pictures the person chose stay as they are.
 function joinNet(p, m, keep) {
   const mine = S.own.channels.filter(c => c.own && c.p === p);
   let c = mine.find(x => x.net === m.channel.id) || mine.find(x => !x.net), was = JSON.stringify(c);
   if (!c) { const kin = S.own.channels.find(x => x.own && x.brand && !S.own.channels.some(y => y.own && y.brand === x.brand && y.p === p)); c = { id: 'k' + uid().slice(1), p, own: true, open: true, takt: 3, ...(kin && { brand: kin.brand }), n: S.own.channels.length + 1 }; S.own.channels.push(c); }
-  Object.assign(c, { net: m.channel.id, name: m.channel.name, handle: m.channel.handle || c.handle, fans: m.channel.fans, ...(m.channel.face?.id && { cover: m.channel.face.id }) }); keep('channels', c, was);
+  Object.assign(c, { net: m.channel.id, name: m.channel.name, handle: m.channel.handle || c.handle, fans: m.channel.fans, ...told(m.channel), ...(m.channel.face?.id && { cover: m.channel.face.id }) }); keep('channels', c, was);
   live.net[p] = m.days.map(r => ({ ...r, d: midnight(r.d + 'T00:00') }));
   const by = byVid(c);
   for (const v of m.videos) {
@@ -60,7 +63,7 @@ function joinOwn(m, keep) {
   const mine = S.own.channels.filter(c => c.own && c.p === 'yt');
   let c = mine.find(x => x.yt === m.channel.id) || mine.find(x => !x.yt), was = JSON.stringify(c);
   if (!c) { c = { id: 'k' + uid().slice(1), p: 'yt', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: S.own.channels.length + 1 }; S.own.channels.push(c); }
-  Object.assign(c, { yt: m.channel.id, name: m.channel.name, handle: m.channel.handle || c.handle, fans: m.channel.fans, ...(m.channel.face?.id && { cover: m.channel.face.id }) }); keep('channels', c, was);
+  Object.assign(c, { yt: m.channel.id, name: m.channel.name, handle: m.channel.handle || c.handle, fans: m.channel.fans, ...told(m.channel), ...(m.channel.face?.id && { cover: m.channel.face.id }) }); keep('channels', c, was);
   live.days = m.days.map(r => ({ ...r, d: midnight(r.d + 'T00:00') }));
 
   const by = byVid(c);
@@ -81,7 +84,7 @@ function joinOwn(m, keep) {
 function joinWatched(c, w, keep) {
   const was = JSON.stringify(c);
   if (w.missing) { c.missing = true; keep('channels', c, was); return; }
-  delete c.missing; Object.assign(c, { name: w.name, fans: w.fans, usual: w.usual, ...(w.face?.id && { cover: w.face.id }) }); keep('channels', c, was);
+  delete c.missing; Object.assign(c, { name: w.name, fans: w.fans, usual: w.usual, ...told(w), ...(w.face?.id && { cover: w.face.id }) }); keep('channels', c, was);
   const ids = new Set(w.videos.map(v => plainId('r', v.vid)));
   S.own.radar = S.own.radar.filter(r => r.ch !== c.id || !r.auto || r.kept || ids.has(r.id));
   for (const v of w.videos) {

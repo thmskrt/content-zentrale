@@ -38,7 +38,7 @@ class YouTube {
   async mine(old) {
     const ch = (await this.data('channels', { part: 'snippet,statistics,contentDetails', mine: 'true' })).items?.[0];
     if (!ch) throw Object.assign(new Error('Zu diesem Google-Konto gehört kein YouTube-Kanal. Wähle bei der Anmeldung den Kanal aus.'), { kind: 'nochannel' });
-    const channel = { id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || null, fans: +ch.statistics.subscriberCount || 0, views: +ch.statistics.viewCount || 0, face: picture(ch.snippet.thumbnails) };
+    const channel = { id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || null, fans: +ch.statistics.subscriberCount || 0, views: +ch.statistics.viewCount || 0, face: picture(ch.snippet.thumbnails), bio: ch.snippet.description || '', count: +ch.statistics.videoCount || 0 };
     const list = await this.videos(await this.uploads(ch.contentDetails.relatedPlaylists.uploads, 500));
     const range = { startDate: day(ch.snippet.publishedAt), endDate: day(Date.now()) };
     const [byType, byDay, byVideo] = await Promise.all([
@@ -87,7 +87,7 @@ class YouTube {
     const list = (await this.videos(await this.uploads(ch.contentDetails.relatedPlaylists.uploads, 50))).filter(v => v.open && !v.live);
     // Shorts and long videos draw very different numbers. Compare with the kind the channel mostly makes.
     const long = list.filter(v => v.dur > 180), pick = long.length >= 5 ? long : list, settled = pick.filter(v => Date.now() - new Date(v.at) > 7 * DAY);
-    return { id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || handle, face: picture(ch.snippet.thumbnails), fans: +ch.statistics.subscriberCount || 0, usual: median((settled.length >= 3 ? settled : pick).map(v => v.views)), videos: pick.slice(0, 30).map(({ vid, title, at, views, cover }) => ({ vid, title, at, views, cover })) };
+    return { id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || handle, face: picture(ch.snippet.thumbnails), bio: ch.snippet.description || '', count: +ch.statistics.videoCount || 0, fans: +ch.statistics.subscriberCount || 0, usual: median((settled.length >= 3 ? settled : pick).map(v => v.views)), videos: pick.slice(0, 30).map(({ vid, title, at, views, cover }) => ({ vid, title, at, views, cover })) };
   }
 }
 
