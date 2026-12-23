@@ -31,12 +31,19 @@ function merge(was, mine, theirs, name) {
   }
   if (Array.isArray(mine) && Array.isArray(theirs)) {
     const w = Array.isArray(was) ? was : [], key = mine.length + theirs.length > 0 && keyOf([w, mine, theirs]);
-    if (key) return joinLists(w, mine, theirs, key).list;
+    if (key) return inOrder(w, mine, theirs, joinLists(w, mine, theirs, key).list, key);
     if ([...w, ...mine, ...theirs].every(x => typeof x === 'string')) return [...mine.filter(x => theirs.includes(x) || !w.includes(x)), ...theirs.filter(x => !mine.includes(x) && !w.includes(x))];
     return mine;
   }
   if (TEXTS.includes(name) && typeof mine === 'string' && typeof theirs === 'string') return mine.includes(theirs) ? mine : theirs.includes(mine) ? theirs : mine + CUT + theirs;
   return mine;
+}
+// Where only the other side has changed the order, its order counts. What one side has added stands behind the same neighbour as over there
+function inOrder(was, mine, theirs, list, key) {
+  const ids = l => l.map(x => x[key]), all = [was, mine, theirs].map(ids), both = all[0].filter(id => all.every(l => l.includes(id))), seq = l => l.filter(id => both.includes(id)).join('\n'), by = new Map(list.map(x => [x[key], x]));
+  const [, m, t] = all, [lead, rest] = seq(m) === seq(all[0]) && seq(t) !== seq(m) ? [t, m] : [m, t], out = lead.filter(id => by.has(id));
+  rest.forEach((id, k) => { if (!by.has(id) || out.includes(id)) return; const near = rest.slice(0, k).reverse().find(x => out.includes(x)); out.splice(near === undefined ? 0 : out.indexOf(near) + 1, 0, id); });
+  return out.map(id => by.get(id));
 }
 // Entries that one side removed go, unless the other side has worked on them since
 function joinLists(was, mine, theirs, key = 'id') {

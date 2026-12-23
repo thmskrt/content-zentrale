@@ -65,6 +65,6 @@ class Jobs {
   // A key was renewed or a limit raised: whatever waited for that goes on
   wake(kinds) { for (const j of this.list.filter(j => j.state === 'needs' && kinds.includes(j.error?.kind))) this.again(j.id); }
   running(kind, item) { return this.list.some(j => j.kind === kind && (!item || j.item === item) && ['waiting', 'running'].includes(j.state)); }
-  end() { for (const t of this.timers.values()) clearTimeout(t); for (const s of this.stops.values()) s.abort(); }
+  end() { this.keep = () => {}; for (const t of this.timers.values()) clearTimeout(t); for (const s of this.stops.values()) s.abort(); } // what runs now stays on the list, it goes on after the next start
 }
 module.exports = { Jobs, LANES };
