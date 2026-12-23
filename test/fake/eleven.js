@@ -6,6 +6,7 @@ const frames = []; for (let k = 0; k + 4 < tone.length;) { const n = Math.floor(
 const mp3 = s => Buffer.concat(Array.from({ length: Math.max(1, Math.round(s * 44100 / 1152)) }, (_, k) => frames[2 + k % (frames.length - 4)]));
 const PER = .065; // seconds per character
 module.exports = (mode, spoken) => async (u, body, q) => {
+  if (u.host === 'storage.googleapis.com' && u.pathname.startsWith('/eleven-public-prod/')) return { status: 200, type: 'audio/mpeg', body: mp3(2) }; // how a voice sounds
   if (u.host !== 'api.elevenlabs.io') return null; const json = (status, d) => ({ status, type: 'application/json', body: JSON.stringify(d) }), no = (status, code, message) => json(status, { detail: { status: code, message } });
   if (q.headers['xi-api-key'] !== KEY || mode.eleven === 'login') return no(401, 'invalid_api_key', 'Invalid API key'); const p = u.pathname, d = body ? JSON.parse(body) : null;
   if (p === '/v2/voices') return json(200, { voices: [['v1', 'Adam', 'deep, calm'], ['v2', 'Clara', 'warm'], ['v3', 'Finn', 'young']].map(([voice_id, name, x]) => ({ voice_id, name, description: x, category: 'premade', labels: { accent: 'american', use_case: 'narration' }, preview_url: `https://storage.googleapis.com/eleven-public-prod/${voice_id}.mp3`, settings: null })), has_more: false, total_count: 3, next_page_token: null });
