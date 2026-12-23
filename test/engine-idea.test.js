@@ -73,3 +73,8 @@ test('a restart loses nothing and pays nothing twice, no connection waits', asyn
   const p = await setup(t, { dir: o.dir }), T = tools(p); p.e.start(); await T.idle(); await wait(30); assert.equal(p.f.asked.length, 0); assert.deepEqual(T.w().titles, before.titles); assert.equal(T.w().idea.took, before.idea.took); T.ask('take', 'a', T.w().titles[0].list[0].id); assert.equal(p.i('a').premise, before.titles[0].list[0].texts.premise, 'still known as the engine\'s own text');
   p.e.claude.disconnect(); T.ask('titles', 'a'); assert.ok(await until(() => p.e.jobs.list.some(j => j.kind === 'titles' && j.state === 'needs' && j.error.kind === 'login'))); await p.e.call('claude', 'connect', p.f.CLAUDE); assert.ok(await until(() => T.w().titles.length === 2), 'goes on by itself once connected');
 });
+
+test('quitting while it thinks: the search goes on after the next start', async t => {
+  const o = await setup(t, { items: [fresh('a')], mode: { claudeWait: 400 } }); o.e.call('idea', 'titles', 'a'); assert.ok(await until(() => o.f.asked.length)); o.e.end(); await wait(40);
+  const p = await setup(t, { dir: o.dir }), T = tools(p); assert.equal(p.e.jobs.list.length, 1); p.e.start(); assert.ok(await until(() => T.w().titles?.length === 1)); assert.equal(p.i('a').premise, T.w().titles[0].list[0].texts.premise);
+});
