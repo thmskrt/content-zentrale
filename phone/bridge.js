@@ -88,7 +88,7 @@ window.zentrale = {
   async save(kind, id, entry) { await zentrale.saveMany([[kind, id, entry]]); },
   async saveMany(list) { const p = change(list); if (link) soon(); await p; },
   async picture(bytes) { const id = crypto.randomUUID() + '.jpg', b = bytes.slice(0); await write('bild', id, b); urls.set(id, URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))); outbox = [...outbox, id]; await write('box', 'outbox', outbox); return id; },
-  pictureUrl, pair, sync: run, connect: mac, disconnect: mac, client: mac, signIn: mac, signOut: mac,
+  pictureUrl, pair, sync: run, connect: mac, disconnect: mac, client: mac, signIn: mac, signOut: mac, engine: mac,
   retention: async vid => figures?.curves?.[vid] || null,
   detail: async (vid, n) => figures?.details?.[vid || 'alle' + (+n || 0)] || null,
   copy: text => navigator.clipboard.writeText(text),

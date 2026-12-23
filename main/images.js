@@ -3,6 +3,8 @@
 // One picture after the other, never over one that exists. Knows nothing of Electron, so it can be tested.
 const crypto = require('node:crypto');
 const API = 'https://api.cloudflare.com/client/v4', MINUTE = 6e4, HOUR = 36e5, A_DAY = 40;
+// What a picture costs in neurons, per tile of 512 pixels: 26.05 for each it paints, 5.37 for each it is shown. Placeholders and the engine share the day's 10,000, a little stays free.
+const FREE = 9600, cost = (w, h, shown = 0) => Math.ceil(w / 512) * Math.ceil(h / 512) * 26.05 + shown * 5.37;
 // The second one is asked when Cloudflare no longer has the first. It only paints squares, the card crops them.
 const MODELS = ['@cf/black-forest-labs/flux-2-klein-4b', '@cf/black-forest-labs/flux-1-schnell'];
 const fault = (kind, message, more) => Object.assign(new Error(message), { kind, ...more });
@@ -26,9 +28,10 @@ function wish(i) {
     'Quiet, still, mysterious, dignified. Everyone is fully clothed, calm and unhurt, faces stay hidden in shadow. All surfaces are plain and unmarked.',
   ].filter(Boolean).join(' ');
 }
+// A field that is a Buffer goes along as a picture
 function form(fields) {
-  const b = 'zentrale' + crypto.randomBytes(12).toString('hex');
-  return { headers: { 'content-type': 'multipart/form-data; boundary=' + b }, body: Object.entries(fields).map(([k, v]) => `--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`).join('') + `--${b}--\r\n` };
+  const b = 'zentrale' + crypto.randomBytes(12).toString('hex'), parts = Object.entries(fields).flatMap(([k, v]) => [Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"${Buffer.isBuffer(v) ? `; filename="${k}.jpg"\r\nContent-Type: image/jpeg` : ''}\r\n\r\n`), Buffer.isBuffer(v) ? v : Buffer.from(String(v)), Buffer.from('\r\n')]);
+  return { headers: { 'content-type': 'multipart/form-data; boundary=' + b }, body: Buffer.concat([...parts, Buffer.from(`--${b}--\r\n`)]) };
 }
 const SHAPES = { long: [1280, 720], clip: [720, 1280] };
 const orders = [
@@ -57,11 +60,14 @@ class Images {
   get on() { const v = this.vault.get(); return !!(v.token && v.account); }
   note(more) { this.mem.set({ ...this.mem.get(), ...more }); }
   get painted() { const m = this.mem.get(); return m.day === utcDay(this.clock()) ? m.n || 0 : 0; }
+  get used() { const m = this.mem.get(); return m.day === utcDay(this.clock()) ? m.u ?? (m.n || 0) * 160 : 0; }
+  // How many pictures of the usual size are still free today
+  get left() { return this.until > this.clock() + HOUR ? 0 : Math.max(0, Math.floor((FREE - this.used) / cost(1280, 720))); }
   // Until when nothing is painted: the day's quota (kept, also over a restart) or a short breather
   get until() { const t = Math.max(this.mem.get().until || 0, this.rest); return t > this.clock() ? t : 0; }
   state() {
     const m = this.mem.get(), said = m.refused || {}, no = this.items().find(i => !i.cover && said[i.id] === i.title);
-    return { on: this.on, now: this.now, later: !!m.later, until: this.until, painted: this.painted, trouble: this.trouble || (no ? { kind: 'refused', text: `Zu „${no.title}“ malt Cloudflare kein Bild. Ein anderer Titel hilft.` } : null) };
+    return { on: this.on, now: this.now, later: !!m.later, until: this.until, painted: this.painted, left: this.left, trouble: this.trouble || (no ? { kind: 'refused', text: `Zu „${no.title}“ malt Cloudflare kein Bild. Ein anderer Titel hilft.` } : null) };
   }
 
   /* ---------- the key ---------- */
@@ -97,10 +103,10 @@ class Images {
     return this.busy = (async () => { let i; while (this.on && !this.until && this.trouble?.kind !== 'login' && (i = this.next())) await this.one(i); })().finally(() => { this.busy = null; if (this.now) { this.now = null; this.tell(this.state()); } });
   }
   async one(i) {
-    if (this.painted >= A_DAY) { this.trouble = { kind: 'quota', text: `Für heute sind ${A_DAY} Bilder gemalt.` }; this.note({ until: nextDay(this.clock()) + 2 * MINUTE }); this.tell(this.state()); return; }
+    if (this.painted >= A_DAY || this.used + cost(1280, 720) > FREE) { this.trouble = { kind: 'quota', text: this.painted >= A_DAY ? `Für heute sind ${A_DAY} Bilder gemalt.` : 'Das kostenlose Kontingent für Bilder ist für heute aufgebraucht.' }; this.note({ until: nextDay(this.clock()) + 2 * MINUTE }); this.tell(this.state()); return; }
     this.now = i.id; this.tell(this.state());
     try {
-      const bytes = await this.ask(i), is = this.items().find(x => x.id === i.id); this.fails = 0; this.trouble = null; this.note({ day: utcDay(this.clock()), n: this.painted + 1 });
+      const bytes = await this.ask(i), is = this.items().find(x => x.id === i.id); this.fails = 0; this.trouble = null; this.note({ day: utcDay(this.clock()), n: this.painted + 1, u: this.used + cost(1280, 720) });
       if (is && this.wants(is)) { const cover = 'asset:' + this.save(bytes), { paint, ...rest } = is; this.done(is, { ...rest, cover, drawn: cover }); } // else it is gone, or he was faster
     } catch (e) {
       if (!e.kind) console.error(e);
@@ -113,18 +119,28 @@ class Images {
     }
     this.now = null; this.tell(this.state());
   }
-  async ask(i) {
-    const { token, account } = this.vault.get();
+  // A picture for the engine, in any size and after any wish. refs: up to four pictures it shall go by, each smaller than 512 pixels.
+  // Answers the bytes, or throws: 'login' without a key, 'later' with `after` when the day's share is used up
+  async paint({ prompt, w = 1280, h = 720, seed, refs = [], signal }) {
+    if (!this.on) throw fault('login', 'Cloudflare ist noch nicht verbunden, von dort kommen die Bilder.', { service: 'bilder' });
+    const tomorrow = () => fault('later', 'Das kostenlose Kontingent für Bilder ist für heute aufgebraucht.', { after: nextDay(this.clock()) + 2 * MINUTE - this.clock() }), price = cost(w, h, refs.length); if (this.used + price > FREE) throw tomorrow();
+    try {
+      const b = await this.ask(null, () => form({ prompt: prompt.slice(0, 4000), width: w, height: h, seed: seed ?? crypto.randomInt(1, 2 ** 31), ...Object.fromEntries(refs.slice(0, 4).map((b, k) => [`input_image_${k}`, Buffer.from(b)])) }), signal);
+      this.note({ day: utcDay(this.clock()), n: this.painted, u: this.used + price }); this.tell(this.state()); return b;
+    } catch (e) { if (e.kind === 'login') { e.service = 'bilder'; this.trouble = { kind: 'login', text: e.message }; this.tell(this.state()); } throw e.kind === 'quota' ? tomorrow() : e.kind === 'model' ? fault('refused', e.message) : e; }
+  }
+  async ask(i, order, signal) {
+    const { token, account } = this.vault.get(), limit = AbortSignal.timeout(2 * MINUTE);
     for (;; this.model++) {
-      const { headers, body } = orders[this.model](i); let r;
-      try { r = await this.fetch(`${API}/accounts/${account}/ai/run/${MODELS[this.model]}`, { method: 'POST', headers: { ...headers, authorization: 'Bearer ' + token }, body, signal: AbortSignal.timeout(2 * MINUTE) }); }
-      catch { throw fault('later', 'Keine Verbindung zu Cloudflare.'); }
+      const { headers, body } = order ? order() : orders[this.model](i), model = order ? 0 : this.model; let r;
+      try { r = await this.fetch(`${API}/accounts/${account}/ai/run/${MODELS[model]}`, { method: 'POST', headers: { ...headers, authorization: 'Bearer ' + token }, body, signal: signal ? AbortSignal.any([signal, limit]) : limit }); }
+      catch { throw signal?.aborted ? fault('stopped', 'Angehalten.') : fault('later', 'Keine Verbindung zu Cloudflare.'); }
       const json = /json/.test(r.headers.get('content-type') || ''), d = json ? await r.json().catch(() => null) : null;
       if (r.ok && d?.success !== false) {
         const x = d?.result?.image || d?.image || d?.result, b = json ? Buffer.from(String(x || '').replace(/^data:[^,]*,/, ''), 'base64') : Buffer.from(await r.arrayBuffer());
         if (isPicture(b)) return b; throw fault('later', 'Cloudflare hat kein lesbares Bild geschickt.');
       }
-      const e = why(r.status, d, 1000 * (+r.headers.get('retry-after') || 0)); if (e.kind !== 'model' || !MODELS[this.model + 1]) throw e;
+      const e = why(r.status, d, 1000 * (+r.headers.get('retry-after') || 0)); if (order || e.kind !== 'model' || !MODELS[this.model + 1]) throw e;
     }
   }
 }

@@ -11,9 +11,19 @@
     "build": "node build/build.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electron/asar": "^4.0.0",
     "@electron/fuses": "^2.0.0",
     "@electron/packager": "^20.0.0",
-    "electron": "45.8.2"
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/bodoni-moda": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@mediabunny/aac-encoder": "^1.66.8",
+    "electron": "45.8.2",
+    "esbuild": "^0.28.2",
+    "mediabunny": "^1.66.8"
   }
 }

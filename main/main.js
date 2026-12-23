@@ -1,14 +1,14 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, protocol, safeStorage, shell, session } = require('electron');
-const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js');
+const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { Readable } = require('node:stream');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'zentrale', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit(); else app.whenReady().then(begin);
 
-let win, data, google, tube, dir, update, phone, images, scout;
+let win, data, google, tube, dir, update, phone, images, scout, engine;
 const say = (name, x) => { if (name === 'yt') phone?.soon(1500); if (win && !win.isDestroyed()) win.webContents.send(name, x); };
 
 /* ---------- what is kept beside the entries ---------- */
@@ -140,7 +140,7 @@ function adopt(patches) {
   if (watching() !== before) setTimeout(sync); if (watching('ig') !== ig) setTimeout(() => nets.ig.sync());
 }
 // Small copies of pictures, made once and kept. A card does not need the full size, a face even less
-const KNOWN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const KNOWN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
 let making = Promise.resolve(); const made = new Map();
 function tiny(name, file, w) {
   const key = w + '-' + path.basename(name), at = path.join(data.pictures, 'klein'), to = path.join(at, key); if (made.has(key)) return made.get(key);
@@ -159,6 +159,29 @@ function grey(bytes) {
 // A picture for a small screen
 function small(bytes) { const i = nativeImage.createFromBuffer(bytes), { width, height } = i.getSize(); if (!width) return null; const f = Math.min(1, 720 / Math.min(width, height)); return f < 1 ? i.resize({ width: Math.round(width * f), quality: 'best' }).toJPEG(78) : bytes; }
 
+/* ---------- the engine ---------- */
+
+// A file from the folder of a video: zentrale://werk/<entry>/Vocal/SEC. 1.1 ….mp3. In pieces, so that sound and film can be wound forwards and back
+const MEDIA = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.jpg': 'image/jpeg', '.png': 'image/png', '.srt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
+async function piece(q, u) {
+  const none = status => new Response('', { status }); let h;
+  try {
+    const [id, ...rest] = decodeURIComponent(u.pathname).slice(1).split('/'), i = engine.item(id), file = i && engine.folder.path(i, rest.join('/')), type = file && MEDIA[path.extname(file).toLowerCase()]; if (!type) return none(404);
+    h = await fs.promises.open(file); const { size } = await h.stat(), r = /^bytes=(\d*)-(\d*)$/.exec(q.headers.get('range') || ''), from = !r ? 0 : r[1] ? +r[1] : Math.max(0, size - r[2]), to = r && r[1] && r[2] ? Math.min(+r[2], size - 1) : size - 1;
+    if (r && (from > to || from >= size)) { await h.close(); return new Response('', { status: 416, headers: { 'content-range': `bytes */${size}` } }); }
+    const headers = { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': String(to - from + 1), 'access-control-allow-origin': 'zentrale://app', ...(r && { 'content-range': `bytes ${from}-${to}/${size}` }) };
+    if (!size) { await h.close(); return new Response('', { headers }); }
+    return new Response(Readable.toWeb(h.createReadStream({ start: from, end: to })), { status: r ? 206 : 200, headers });
+  } catch { h?.close().catch(() => {}); return none(404); }
+}
+// The window nobody sees in which pictures and films are put together (engine/studio.js)
+function room(slot) {
+  const w = new BrowserWindow({ show: false, width: 640, height: 360, skipTaskbar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } }), there = () => !w.isDestroyed();
+  w.webContents.on('will-navigate', e => e.preventDefault()); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); if (TEST) w.webContents.on('console-message', e => e.level === 'error' && console.error('studio:', e.message));
+  w.loadURL('zentrale://app/studio.html#' + slot);
+  return { send: (name, x) => there() && w.webContents.send(name, x), close: () => there() && w.destroy(), gone: f => { w.on('closed', f); w.webContents.on('render-process-gone', () => there() && w.destroy()); } };
+}
+
 /* ---------- start ---------- */
 
 function begin() {
@@ -170,17 +193,21 @@ function begin() {
   tube = new YouTube(google);
   scout = new Scout({ tube, box: shelf('radar'), entries: () => data.all, numbers: () => cache.get(), tell: x => { say('radar', x); if (!x.busy) phone?.soon(1500); } });
   phone = new Phone({ vault: vault('iphone'), mem: shelf('abgleich'), fetch: get, data, numbers, adopt, tell: say, small, ...(TEST && { pause: 20 }) });
-  images = new Images({ vault: vault('bilder'), mem: shelf('bilder'), fetch: get, items: () => data.all.items, save: b => data.addPicture(grey(b)), done: (was, now) => { adopt([['items', was.id, was, now]]); phone.soon(); }, tell: s => say('images', s), ...(TEST && { pause: 60 }) });
+  images = new Images({ vault: vault('bilder'), mem: shelf('bilder'), fetch: get, items: () => data.all.items.filter(i => !engine?.covers(i)), save: b => data.addPicture(grey(b)), done: (was, now) => { adopt([['items', was.id, was, now]]); phone.soon(); }, tell: s => say('images', s), ...(TEST && { pause: 60 }) });
   update = new Update({ Z, fetch: get, tell: n => say('update', n) });
+  engine = new Engine({ dir, base: path.join(TEST ? path.join(dir, 'Filme') : app.getPath('videos'), 'Content-Zentrale'), data, adopt: l => { adopt(l); phone.soon(); }, vault, shelf, fetch: get, images, room, picture: b => data.addPicture(b), grey, fit: (b, side) => { const i = nativeImage.createFromBuffer(b), { width, height } = i.getSize(), f = side / Math.max(width, height); return f < 1 ? i.resize(width > height ? { width: side } : { height: side }).toJPEG(86) : i.toJPEG(90); },
+    say, seen: () => ({ radar: data.all.radar, found: scout.box.get(), numbers: cache.get() }), show: (p, file) => TEST ? undefined : file ? shell.showItemInFolder(p) : shell.openPath(p), ...(TEST && { rest: [80, 80, 80, 80], retries: 0, calm: 60 }) });
+  data.after = (list, before) => engine.changed(list, before); if (TEST) globalThis.ENGINE = engine;
   app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
   { const i = nativeImage.createFromPath(path.join(PAGE, 'img/icon.png')); if (!i.isEmpty()) app.dock?.setIcon(i); } // so an update can bring a new icon too
 
   protocol.handle('zentrale', q => {
-    const u = new URL(q.url), rel = decodeURIComponent(u.pathname), [root, name] = u.host === 'bild' ? [data.pictures, rel] : [PAGE, rel === '/' ? '/index.html' : rel];
+    const u = new URL(q.url); if (u.host === 'werk') return piece(q, u); const rel = decodeURIComponent(u.pathname), [root, name] = u.host === 'bild' ? [data.pictures, rel] : [PAGE, rel === '/' ? '/index.html' : rel];
     const file = path.join(root, name);
     if (!['app', 'bild'].includes(u.host) || !file.startsWith(root + path.sep)) return new Response('', { status: 404 });
     if (u.host === 'app' && KNOWN[path.extname(file)]) return fs.promises.readFile(file).then(b => new Response(b, { headers: { 'content-type': KNOWN[path.extname(file)] } }), () => new Response('', { status: 404 }));
     const w = +u.searchParams.get('w'); if (u.host === 'bild' && [96, 480].includes(w)) return tiny(name, file, w).then(f => net.fetch(pathToFileURL(f).toString(), {})).catch(() => new Response('', { status: 404 }));
+    if (u.host === 'bild') return fs.promises.readFile(file).then(b => new Response(b, { headers: { 'content-type': b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image/webp' : 'image/jpeg', 'access-control-allow-origin': 'zentrale://app' } }), () => new Response('', { status: 404 }));
     return net.fetch(pathToFileURL(file).toString()).catch(() => new Response('', { status: 404 }));
   });
   session.defaultSession.setPermissionRequestHandler((_, __, ok) => ok(false));
@@ -190,7 +217,8 @@ function begin() {
     try { return { ok: true, v: await f(...a) }; } catch (x) { return { ok: false, message: x.message, kind: x.kind }; }
   });
   answer('restart', () => { app.relaunch(); app.quit(); });
-  answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), images: images.state(), full: win.isFullScreen() }));
+  answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), images: images.state(), engine: engine.state(), jobs: engine.jobs.state(), full: win.isFullScreen() }));
+  answer('engine', (part, what, ...a) => engine.call(part, what, ...a));
   answer('save', async (kind, id, entry) => { const chans = kind === 'channels', before = chans && watching(), ig = chans && watching('ig'), done = data.save(kind, id, entry); if (chans && watching() !== before) sync(); if (chans && watching('ig') !== ig && nets.ig.api.looks) nets.ig.sync(); phone.soon(); images.soon(); await done; });
   answer('saveMany', list => { phone.soon(); images.soon(); return data.saveMany(list); });
   answer('phone', async (what, x) => { if (what === 'connect') await phone.connect(x); else if (what === 'off') phone.disconnect(); else if (what === 'code') return phone.code(); else if (what === 'look') return phone.look(); else if (what === 'run') await phone.run(); return phone.state(); });
@@ -207,7 +235,7 @@ function begin() {
   answer('retention', retention); answer('detail', detail);
   answer('open', url => openOutside(url));
 
-  menu(); window(); data.backup();
+  menu(); window(); data.backup(); engine.start();
   if (data.restored) dialog.showMessageBox(win, { type: 'info', message: 'Deine Einträge wurden wiederhergestellt', detail: `Die gespeicherte Datei war nicht lesbar. Die Zentrale zeigt jetzt den Stand vom ${data.restored.split('-').reverse().join('.')}. Die alte Datei liegt noch im Datenordner.` });
   if (MAC && app.isPackaged && !app.isInApplicationsFolder()) offerInstall();
   syncIfOld(5 * 6e4); images.soon(TEST ? 60 : 5e3); setTimeout(lookQuietly, TEST ? 500 : 8e3);
@@ -231,7 +259,7 @@ function offerInstall() {
   if (k === 0) try { app.moveToApplicationsFolder(); } catch { dialog.showMessageBox(win, { type: 'warning', message: 'Das Verschieben hat nicht geklappt', detail: 'Zieh die App bitte im Finder selbst in den Ordner „Programme“.' }); }
 }
 
-const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|socialblade\.com|instagram\.com|tiktok\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com)\//;
+const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|socialblade\.com|instagram\.com|tiktok\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com|platform\.claude\.com|elevenlabs\.io)\//;
 function openOutside(url) { if (OUTSIDE.test(url)) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
 
 function window() {
@@ -245,6 +273,7 @@ function window() {
   win.webContents.setWindowOpenHandler(({ url }) => { try { openOutside(url); } catch { /* stays closed */ } return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('zentrale://app/')) e.preventDefault(); });
   win.on('enter-full-screen', () => say('full', true)); win.on('leave-full-screen', () => say('full', false));
+  if (!MAC) win.on('closed', () => app.quit()); // the studio's hidden windows do not keep it alive
   win.on('close', () => { try { fs.writeFileSync(spot, JSON.stringify(win.getNormalBounds())); } catch { /* next time in the middle */ } });
   win.on('focus', () => { syncIfOld(HOUR / 2); if (Date.now() - phone.at > 5e3) phone.run(); if (Date.now() - update.at > 10 * 6e4) update.look().catch(() => {}); });
   win.once('ready-to-show', () => win.show());
@@ -257,7 +286,7 @@ app.on('window-all-closed', () => { if (!MAC) app.quit(); }); // on the Mac it g
 
 // What was typed last still goes to the phone, but quitting never takes long
 let leaving = false;
-app.on('quit', () => { for (const p of [data?.pen, ...pens]) try { p?.end(); } catch (e) { console.error(e); } });
+app.on('quit', () => { try { engine?.end(); } catch (e) { console.error(e); } for (const p of [data?.pen, ...pens]) try { p?.end(); } catch (e) { console.error(e); } });
 app.on('will-quit', e => { if (leaving || !phone?.on || !(phone.waiting || phone.busy)) return; e.preventDefault(); leaving = true; Promise.race([phone.run(), new Promise(ok => setTimeout(ok, 4000))]).finally(() => app.quit()); });
 
 function menu() {
@@ -275,7 +304,7 @@ function menu() {
       { label: 'Tab schließen', accelerator: 'CmdOrCtrl+W', click: () => say('menu', 'close') }, { role: 'close', label: 'Fenster schließen', accelerator: 'CmdOrCtrl+Shift+W' }] },
     { label: 'Bearbeiten', submenu: [{ role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' }, { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' }, { role: 'selectAll', label: 'Alles auswählen' }, { type: 'separator' }, { label: 'Suchen', accelerator: 'CmdOrCtrl+K', click: tell('search') }] },
     { label: 'Darstellung', submenu: [
-      ...[['start', 'Start'], ['make', 'Create'], ['plan', 'Plan'], ['analyse', 'Analyse'], ['radar', 'Radar']].map(([id, label], k) => ({ label, accelerator: `CmdOrCtrl+${k + 1}`, click: tell(id) })), { type: 'separator' },
+      ...[['start', 'Start'], ['make', 'Create'], ['plan', 'Plan'], ['analyse', 'Analyse'], ['radar', 'Radar'], ['engine', 'Engine']].map(([id, label], k) => ({ label, accelerator: `CmdOrCtrl+${k + 1}`, click: tell(id) })), { type: 'separator' },
       { label: 'Beispiel ein- oder ausblenden', click: tell('demo') }, { type: 'separator' },
       { role: 'resetZoom', label: 'Originalgröße' }, { role: 'zoomIn', label: 'Vergrößern' }, { role: 'zoomOut', label: 'Verkleinern' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Vollbild' },
       ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },

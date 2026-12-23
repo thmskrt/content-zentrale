@@ -31,8 +31,12 @@ const sorted = (list, of, down) => list.map(i => [of(i), i]).sort(([a], [b]) => 
 
 /* ---------- production ---------- */
 
-const stepsOf = i => STEPS[i.kind];
-const share = (i, s) => { const l = i.tasks?.[s] || []; return l.length ? l.filter(t => t.done).length / l.length : 0; };
+// A Short that is not cut from a video goes the whole way, like a video. A clip from one, or one begun that way, starts with its moment
+const isShort = i => i.kind === 'clip' && !i.parent && !i.quote && !i.tasks?.moment?.some(t => t.done);
+const stepsOf = i => STEPS[isShort(i) ? 'short' : i.kind];
+// The tasks of a step. An older Short has none for the new steps yet, it gets the usual ones as soon as one is touched
+const tasksOf = (i, s) => i.tasks?.[s] || (isShort(i) ? tasksFor('short')[s] : null) || [];
+const share = (i, s) => { const l = tasksOf(i, s); return l.length ? l.filter(t => t.done).length / l.length : 0; };
 const stepNow = i => stepsOf(i).find(s => share(i, s.id) < 1) || null;
 
 const wordsIn = t => (t || '').trim() ? t.trim().split(/\s+/).length : 0;
@@ -78,7 +82,7 @@ function act(change, kind, after) {
   const run = () => { change(); draw(); after?.(); };
   // From tab to tab nothing is frozen: the next click counts even while things still move
   if (kind === 'tab' || kind === 'section') {
-    const l = kind === 'tab' ? ['alle', ...openTabs().map(c => c.id), 'neu'] : SECTIONS.map(s => s[0]), at = () => { const h = here(); return l.indexOf(kind === 'tab' ? S.tab : h.v === 'video' ? h.back || 'start' : h.v); };
+    const l = kind === 'tab' ? ['alle', ...openTabs().map(c => c.id), 'neu'] : [...SECTIONS.map(s => s[0]), 'engine'], at = () => { const h = here(); return l.indexOf(kind === 'tab' ? S.tab : h.v === 'video' ? h.back || 'start' : h.v); };
     const from = at(), turn = turnPage(); run(); turn?.(Math.sign(at() - from) || 1, kind === 'section'); return null;
   }
   if (kind === 'move' && document.startViewTransition && !calm.matches && document.visibilityState === 'visible') {
@@ -126,11 +130,12 @@ function closeVideo() {
 }
 
 function readHash() {
-  const m = /^#([A-Za-z0-9]+)-(start|plan|analyse|radar|video-([A-Za-z0-9]+))$/.exec(location.hash);
+  const m = /^#([A-Za-z0-9]+)-(start|plan|analyse|radar|engine|video-([A-Za-z0-9]+))$/.exec(location.hash);
   if (!m) return false;
   const [, tab, v, id] = m;
   if (tab !== 'alle' && tab !== 'neu' && !chan(tab)?.open) return false;
   if (id && !item(id)) return false;
+  if (v === 'engine' && !(canEngine() && chan(tab)?.own)) return false;
   S.tab = tab; const h = here(); h.v = id ? 'video' : v; if (id) h.id = id; else delete h.id;
   return true;
 }
@@ -155,7 +160,7 @@ const own = {
       // The real channel is offered from the start. It is stored with the first change to it.
       if (!S.own.channels.length) S.own.channels = [{ id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: 1 }];
       S.own.brands = [{ id: 'ant', name: 'The Antagonist', logo: 'img/logo.svg' }];
-      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.images = d.images || {}; S.gate = d.gate; takeYt(d.yt);
+      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.images = d.images || {}; takeEngine(d); S.gate = d.gate; takeYt(d.yt);
       if (d.waits) { S.waits = { version: d.waits }; draw(); } else if (d.news) toast(d.news.notes[0] ? `Neu: ${d.news.notes[0]}` : `Aktualisiert auf ${d.news.version}`);
     } catch { S.own.state = 'lost'; draw(); }
   },
@@ -189,8 +194,8 @@ function freeSlot(ch, kind) {
   while (d < new Date()) d = addDays(d, gap);
   return iso(d);
 }
-function addItem({ title, kind = 'long', state = 'idea', ch, from, cover = null, date }) {
-  const o = { id: uid(), kind, title, titles: [title], cover, state, posts: [], tasks: tasksFor(kind), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: iso(new Date()), ...(from && { from }), ...(ch && { home: ch }) };
+function addItem({ title, kind = 'long', state = 'idea', ch, from, cover = null, date, parent }) {
+  const o = { id: uid(), kind, title, topic: title, titles: [title], cover, state, posts: [], tasks: tasksFor(kind === 'clip' && !parent ? 'short' : kind), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: iso(new Date()), ...(from && { from }), ...(parent && { parent }), ...(ch && { home: ch }) };
   if (date && ch) o.posts = [{ ch, at: date }];
   const r = from && D().radar.find(x => x.id === from); if (r?.auto && !r.kept) { r.kept = true; own.save('radar', r); }
   D().items.unshift(o); save(o); return o;

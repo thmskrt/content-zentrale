@@ -5,6 +5,7 @@ const put = (name, b) => { files[name] = b; fs.mkdirSync(path.dirname(path.join(
 fs.rmSync(out, { recursive: true, force: true });
 let page = fs.readFileSync(at('app/index.html'), 'utf8'); const swap = (a, b) => { if (!page.includes(a)) throw new Error('index.html: ' + a); page = page.replace(a, b); };
 swap(/content="default-src[^"]*"/.exec(page)[0], `content="default-src 'self'; img-src 'self' data: blob: https://*.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"`);
+swap('<link rel="stylesheet" href="css/fonts.css">\n', '');
 swap('<html lang="de">', '<html lang="de" class="phone">');
 swap('<link rel="stylesheet" href="css/radar.css">', `<link rel="stylesheet" href="css/radar.css">
 <link rel="stylesheet" href="css/phone.css">
@@ -18,10 +19,11 @@ swap('<link rel="stylesheet" href="css/radar.css">', `<link rel="stylesheet" hre
 <meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
 <meta name="robots" content="noindex">`);
+page = page.replace(/<script src="js\/draw\/[^"]+"><\/script>\n/g, ''); // pictures and scenes are put together on the Mac
 swap('<script src="js/vendor/qrcode.js"></script>\n', ''); swap('<script src="js/sync.js"></script>', '<script src="js/sync.js"></script>\n<script src="js/bridge.js"></script>'); swap('<script src="js/iphone.js"></script>', '<script src="js/iphone.js"></script>\n<script src="js/start.js"></script>');
 swap('<script src="js/app.js"></script>', '<script src="js/shell.js"></script>\n<script src="js/app.js"></script>');
 for (const f of fs.readdirSync(at('app/img/z'))) put('img/z/' + f, fs.readFileSync(at('app/img/z', f)));
-put('index.html', page); for (const f of fs.readdirSync(at('app/css'))) put('css/' + f, fs.readFileSync(at('app/css', f))); put('css/phone.css', fs.readFileSync(at('phone/phone.css'))); put('img/logo.svg', fs.readFileSync(at('app/img/logo.svg')));
+put('index.html', page); for (const f of fs.readdirSync(at('app/css'))) if (f !== 'fonts.css') put('css/' + f, fs.readFileSync(at('app/css', f))); put('css/phone.css', fs.readFileSync(at('phone/phone.css'))); put('img/logo.svg', fs.readFileSync(at('app/img/logo.svg')));
 for (const m of page.matchAll(/<script src="(js\/[^"]+)"/g)) put(m[1], fs.readFileSync(fs.existsSync(at('app', m[1])) ? at('app', m[1]) : at('phone', path.basename(m[1])))); put('js/jsqr.js', fs.readFileSync(at('phone/jsqr.js')));
 for (const s of [180, 192, 512]) put(`img/icon-${s}.png`, fs.readFileSync(at(`phone/icon-${s}.png`)));
 put('manifest.webmanifest', JSON.stringify({ name: 'Content-Zentrale', short_name: 'Zentrale', lang: 'de', start_url: './', scope: './', display: 'standalone', background_color: '#000000', theme_color: '#000000', icons: [192, 512].map(s => ({ src: `img/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })) }, null, 2));

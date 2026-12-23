@@ -125,7 +125,8 @@ const Mode = () => html`<div class="mode" role="group" aria-label="Datenbestand"
 
 const SECTIONS = [['start', 'Start', 'house'], ['plan', 'Plan', 'calendar-blank'], ['analyse', 'Analyse', 'chart-line-up'], ['radar', 'Radar', 'binoculars']];
 // The first section has two names: the house tab starts with an overview, a channel with its Create page
-const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple'], ...SECTIONS.slice(1)];
+// What the engine is taught belongs to one channel, so its page only stands there (teach.js), and only on the Mac
+const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple'], ...SECTIONS.slice(1), ...(canEngine() ? [['engine', 'Engine', 'graduation-cap']] : [])];
 function Guide() {
   const c = chan(S.tab), foreign = c && !c.own;
   const list = foreign ? [['start', 'Videos', 'film-strip']] : sectionsFor(S.tab);
@@ -163,7 +164,7 @@ function SearchSheet() {
   const [q, setQ] = useState(''), [k, setK] = useState(0), t = q.trim().toLowerCase();
   const hit = s => s.toLowerCase().includes(t);
   const list = [
-    ...D().items.filter(i => t ? hit(i.title) || i.titles?.some(hit) || hit(i.script || '') : i.state === 'work').sort((a, b) => hit(b.title) - hit(a.title)).map(i => ({ key: i.id, i, run: () => openVideo(i.id) })),
+    ...D().items.filter(i => t ? hit(i.title) || i.titles?.some(hit) || hit(Secs.scriptOf(i)) : i.state === 'work').sort((a, b) => hit(b.title) - hit(a.title)).map(i => ({ key: i.id, i, run: () => openVideo(i.id) })),
     ...(t ? D().channels.filter(c => hit(c.name) || hit(PLATFORMS[c.p].name) || hit(c.handle || '')).map(c => ({ key: 'c' + c.id, c, run: () => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); } })) : []),
     ...(t ? sectionsFor(S.tab).filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
   ].slice(0, 8);

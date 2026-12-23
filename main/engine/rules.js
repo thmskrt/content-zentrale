@@ -1,0 +1,8 @@
+// What every part has to know about YouTube, whatever the channel. In English, because it goes to Claude as it is.
+// Sources: support.google.com/youtube/answer/6162278 (advertiser-friendly content), /answer/1311392 (monetisation policies), /answer/16391400 (title and thumbnail tests)
+module.exports.ADS = `YouTube's advertiser rules, for judging whether a video can earn money ("yes", "limited", "no"):
+Limited or no ads: strong profanity in the title, thumbnail or first seconds; graphic violence, gore or real deaths as the focus; sexual content or innuendo as the hook; shocking or disgusting images; drugs, weapons or crime shown as instructions or glorified; hateful or demeaning content about protected groups (no ads); harassment; sensational treatment of war, terror, disasters, suicide, self-harm, eating disorders or abuse; dangerous acts; medical or financial claims that contradict the evidence.
+Fine: the same subjects treated seriously, without graphic detail and without exploiting them, for example in history, philosophy, psychology or fiction.
+Judge title, thumbnail and first minute hardest, that is where the rules bite most.
+Channels lose monetisation altogether for mass-produced, interchangeable videos: the same template with little variation, readings of other people's texts, slideshows without a story of their own. Each video needs its own idea, its own structure and its own pictures.`;
+module.exports.WATCH = `YouTube recommends what people click AND keep watching. Its own test for titles and thumbnails picks the winner by share of watch time, not by click rate. So a title may promise only what the video keeps, and the first sentences have to pick up exactly the promise of title and thumbnail.`;

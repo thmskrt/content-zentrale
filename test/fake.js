@@ -81,21 +81,23 @@ module.exports = function fake(opt = {}) {
     const p = u.pathname.replace('/client/v4', ''), no = (status, code, message) => [status, { success: false, result: null, errors: [{ code, message }], messages: [] }], yes = result => [200, { success: true, result, errors: [], messages: [] }];
     if (q.headers.authorization !== 'Bearer ' + KEY || mode.cf === 'out') return no(401, 10000, 'Authentication error'); if (p === '/accounts') return yes(mode.cf === 'silent' ? [] : [{ id: ACCOUNT, name: 'Ich' }]);
     if (!p.startsWith(`/accounts/${ACCOUNT}/`)) return no(403, 10000, 'Authentication error'); if (p.endsWith('/ai/models/search')) return yes([]);
-    const model = p.split('/ai/run/')[1], field = n => new RegExp(`name="${n}"\\r\\n\\r\\n([^\\r]*)`).exec(body)?.[1], is = /multipart/.test(q.headers['content-type']) ? { prompt: field('prompt'), width: +field('width'), height: +field('height'), seed: +field('seed') } : JSON.parse(body); paint.push({ model, ...is });
+    const model = p.split('/ai/run/')[1], field = n => new RegExp(`name="${n}"\\r\\n\\r\\n([^\\r]*)`).exec(body)?.[1], is = /multipart/.test(q.headers['content-type']) ? { prompt: field('prompt'), width: +field('width'), height: +field('height'), seed: +field('seed'), refs: (body.match(/name="input_image_\d"/g) || []).length } : JSON.parse(body); paint.push({ model, ...is });
     if (mode.cf === 'quota') return no(429, 3036, 'You have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare\'s Workers Paid plan'); if (mode.cf === 'busy') { mode.cf = null; return no(429, 3040, 'Capacity temporarily exceeded'); }
     if (mode.cf === 'old' && /flux-2/.test(model)) return no(400, 5007, 'No such model'); if (mode.cf === 'nsfw' && /Villain/.test(is.prompt)) return no(400, 3030, 'Input prompt contains NSFW content.');
     const file = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/img', (is.height > is.width ? 'lighthouse' : ['boulder', 'pawn', 'doors', 'hotel'][paint.length % 4]) + '.jpg')); return mode.cf === 'raw' ? [200, file] : yes({ image: file.toString('base64') });
   }
+  const asked = [], spoken = [], more = [require('./fake/claude.js')(mode, asked), require('./fake/eleven.js')(mode, spoken)]; // everything the engine talks to
   const server = http.createServer((q, r) => {
-    let b = ''; q.on('data', x => b += x); q.on('end', () => {
+    let b = ''; q.on('data', x => b += x); q.on('end', async () => {
       if (q.url.startsWith('/consent?')) { const s = new URLSearchParams(q.url.slice(9)); log.push('consent ' + s.get('code_challenge_method') + (s.get('client_key') ? ' tt ' + s.get('code_challenge') : '')); r.writeHead(302, { location: `${s.get('redirect_uri').replace(/\/?$/, '/')}?code=c&state=${s.get('state')}` }); return r.end(); }
       const u = new URL(decodeURIComponent(q.url.slice(1))); log.push(u.href);
+      for (const m of more) { const a = await m(u, b, q); if (a) { r.writeHead(a.status, { ...a.headers, 'content-type': a.type }); r.end(a.body); return; } }
       if (u.host === 'api.cloudflare.com') { const [n, d] = cloudflare(u, b, q), pic = Buffer.isBuffer(d); return setTimeout(() => { r.writeHead(n, { 'content-type': pic ? 'image/jpeg' : 'application/json' }); r.end(pic ? d : JSON.stringify(d)); }, u.pathname.includes('/ai/run/') && mode.wait || 0); }
       if (mode.slow && u.pathname.endsWith('/search')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, mode.slow);
       const [n, d, h] = u.host === 'api.github.com' ? github(u, b, q) : api(u, b); r.writeHead(n, { ...h, 'content-type': Buffer.isBuffer(d) ? 'image/jpeg' : typeof d === 'string' ? 'text/csv' : 'application/json' }); r.end(typeof d === 'string' || Buffer.isBuffer(d) ? d : JSON.stringify(d));
     });
   });
-  return { server, log, mode, hub, paint, KEY, ACCOUNT, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
+  return { server, log, mode, hub, paint, asked, spoken, KEY, ACCOUNT, CLAUDE: require('./fake/claude.js').KEY, ELEVEN: require('./fake/eleven.js').KEY, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
 };
 
 /* ---------- the radar: search, recommended channels, and channels nobody watches yet ---------- */

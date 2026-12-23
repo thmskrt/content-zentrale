@@ -13,7 +13,7 @@ function same(a, b) {
   if (!isObj(a) || !isObj(b)) return false;
   const keys = o => Object.keys(o).filter(k => o[k] !== undefined), x = keys(a); return x.length === keys(b).length && x.every(k => same(a[k], b[k]));
 }
-const TEXTS = ['premise', 'why', 'script', 'note', 'desc'], CUT = '\n\n– – – vom anderen Gerät – – –\n\n';
+const TEXTS = ['premise', 'why', 'script', 'text', 'bild', 'ton', 'note', 'desc'], CUT = '\n\n– – – vom anderen Gerät – – –\n\n';
 // What makes an entry of a list recognisable, if anything does
 const keyOf = lists => ['id', 'ch', 't'].find(k => lists.every(l => l.every(x => isObj(x) && typeof x[k] === 'string') && new Set(l.map(x => x[k])).size === l.length));
 

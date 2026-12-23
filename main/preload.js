@@ -18,7 +18,8 @@ contextBridge.exposeInMainWorld('zentrale', {
   detail: (vid, days) => ask('detail', vid, days),
   images: (what, x) => ask('images', what, x),
   phone: (what, x) => ask('phone', what, x),
+  engine: (part, what, ...a) => ask('engine', part, what, ...a),
   restart: () => ask('restart'),
   open: url => ask('open', url),
-  on: (name, f) => { if (['yt', 'radar', 'menu', 'full', 'update', 'adopt', 'phone', 'picture', 'images'].includes(name)) ipc.on(name, (_, x) => f(x)); },
+  on: (name, f) => { if (['yt', 'radar', 'menu', 'full', 'update', 'adopt', 'phone', 'picture', 'images', 'engine', 'jobs', 'work', 'live', 'style', 'studio'].includes(name)) ipc.on(name, (_, x) => f(x)); },
 });

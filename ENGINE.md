@@ -1,0 +1,85 @@
+# The engine
+
+From an idea to a finished video, led by the person. The engine proposes, the person takes, changes or drops. This file is for whoever builds a part of it.
+
+## The rules
+
+- **The person leads.** Nothing the person wrote or chose is ever overwritten. A change by the engine is a proposal (`Übernehmen` / `Verwerfen`), or fills a field that is empty.
+- **Everything can be rated** (`Rate`), and earlier versions stay (`Versions`, `host.work.keep`). Files are never deleted, they move to `Frühere`.
+- **Several videos at once.** Work is a job (`host.jobs.add`), never an `await` that the page has to sit out. After a restart a running job starts again, so it skips what it has already done.
+- **Three approvals**: `idee` (idea, title, thumbnail), `skript`, `schnitt`. A step that costs money begins with `host.need(i, gate)`, so that the job waits for the approval before it.
+- **The style of a channel comes from the Engine page** (`host.teach`), never from the code.
+- **Private things stay private.** This repository is public: no keys, no strategy, no texts of the person. Keys live only in `vault`. Audio, video, chats and takes stay on the Mac (`work.js`, project folder). The iPhone gets only the entry itself.
+- Updates carry `app/`, `main/` and `package.json`. A library has to be bundled into `main/vendor` or `app/js/vendor` (`build/vendor.mjs`). No programs besides.
+- Tests use stand-ins (`test/fake/`), never a paid service.
+
+## Style of the code
+
+As in the rest of the app: no build step, dense lines, short names, comments in English that say why. Everything the person reads is German: plain, short, no exclamation marks, no English loanwords where a German word exists, `„…“` for quotes. What the audience gets is in the language of the channel. Look: black, white, grey (the variables of `app.css`), colour only from content, every piece of information once, no wall of tiles. Use what there is: `.pill`, `.round`, `.quiet`, `.sub`, `.hint`, `.fields`, `Grow`, `Icon`, `toast(text, undo)`, `openSheet`. Everything works with the keyboard, has a label, and holds at a width of 760 px and in the dark (`data-theme`). Respect `prefers-reduced-motion`.
+
+All scripts of the page share one global scope. Give names that nobody else has, or wrap private ones in a block. Load order: `app/index.html`. More icons (Phosphor, `viewBox 0 0 256 256`): see `icons.js`, add yours in your own file with `Object.assign(ICONS, { … })`.
+
+## The entry (`data.js`, travels to the iPhone)
+
+`{ id, kind: 'long'|'clip', title, topic?, titles, cover, base?, drawn?, paint?, state: 'idea'|'work'|'online', posts: [{ ch, at }], tasks, premise, why, secs?, script, desc, note, moments, target?, sources?, ok?, home, parent? }`. Old entries lack the newer fields, so read them with care. A clip with a `parent` is cut from a long video and has only the steps `moment`, `schnitt`, `upload`; a Short of its own has all of them.
+
+- `topic`: what the person typed first ("Law of Attraction"). Gives files their name. `title`: the chosen title.
+- `secs: [{ id, chap?, text, bild, ton }]`: the script in sections, only through `Secs` (`app/js/secs.js`): `Secs.secsOf(i)` to read (turns an old `script` into sections), `Secs.put(i, secs)` to write, `Secs.numbered(secs)` for `nr` ('1.4') and `name` ('SEC. 1.4'), `Secs.scriptOf(i)` for what is spoken. Numbers are never stored, everything refers to the `id`.
+- `sources: [{ claim, title, url }]`, `target`: wanted length in seconds, `ok: { idee, skript, schnitt }`: time of the approval or null.
+- Page: change the object, then `save(i)` (`save(i, true)` while typing). Mac: `host.change(id, i => { … })`.
+
+## The record (`main/engine/work.js`, stays on the Mac)
+
+Its shape is described at the top of `work.js`. `host.work.get(id)`, `host.work.change(id, w => { … })`, `host.work.keep(id, step, why, data)`. A `file` is a path below the folder of the video. On the page `workOf(i)`, there every object with `file` also has `url`.
+
+## Files (`main/engine/folder.js`)
+
+`<Filme>/Content-Zentrale/<channel>/<title>/` with `Thumbnail`, `Skript`, `Vocal`, `Szenen`, `Ton`, `Fertig`. Names: `Secs.fileName(i, '1.4', 'SKRIPT', 'mp3')` → `SEC. 1.4 LAW OF ATTRACTION SKRIPT.mp3`. `await host.folder.write(i, 'Vocal', name, bytes)` answers the relative path; what was there moves to `Frühere`. When title, topic or order change, `follow()` renames folder and files, also in the record.
+
+## A part on the Mac (`main/engine/parts/<part>.js`)
+
+```js
+module.exports = host => ({
+  jobs: { voice: { lane: 'stimme', run: async (job, ctx) => { … } } },   // kinds of work, lanes: ki 3, bild 1, stimme 2, ton 1, film 1 at a time
+  asks: { start: (id, …) => { … } },                                     // page: engine('voice', 'start', id, …)
+  chat: { stimme: { system, schema, context, offer, apply, snapshot, restore } }, // see chat.js
+  changed(was, now) { … },                                                // an entry has changed, whoever did it. was: null when it is new
+  start() { … },                                                          // once, when the app is up
+});
+```
+
+- `host.jobs.add({ kind, title, item, step, about, input, key, quiet })`. `title` is what the person reads, `step` one of `idee verpackung skript stimme schnitt upload`, `about` the id of a section. Input small and plain.
+- `ctx`: `signal`, `say(text, done)` progress, `live(x)` something half done for the page (`S.live[job.id]`), `check()` throws when stopped.
+- `host.think(i, { what, for, system, messages, schema, effort, search, max, ctx, onText })` asks Claude and answers `{ value, text, sources, usd }`. `what` is the name of the task (`'titles'`, the stand-in answers by it). `for` is one of `titel verpackung skript stimme schnitt`: which part of the style goes along. `system`: your craft, steady text first (it is cached). Shapes: `const { obj, list, str, int, bool, one, or } = host.shape`, no minimum or maximum, say it in the description. Check what comes back, a model can answer nonsense within the shape.
+- `host.facts(i, { script: true })`: what is known about a video as text. `require('../rules.js')`: `ADS`, `WATCH`.
+- `host.teach`: `brief(channelId, for)`, `look(channelId)` → `{ font, second, paper, ink, accent, bw }`, `voice(channelId)`, `setVoice`, `pictures(channelId, like)` → bytes, `propose(i, rule, from)`, `rated(i, rate)`.
+- `host.paint({ prompt, w, h, refs, seed, signal })` → bytes (jpeg or png). `host.savePicture(bytes)` → `'asset:…'`, `host.readPicture(cover)`, `host.pictureUrl(cover)`, `host.grey(bytes)`.
+- `host.eleven`: `speak`, `sound`, `music`, `voices`. `host.studio.run(what, x, { slot: 'bild'|'film', signal, say, write })`.
+- `host.need(i, gate)`, `host.allowed(i, gate)`, `host.tick(id, step, taskName)`, `host.channelOf(i)`, `host.seen()` → `{ radar, found, numbers }` (watched videos of the person, what the radar search has found with its potential, numbers of the own channels: see `radar.js`, `main/scout.js`, `main/youtube.js`).
+- Something went wrong: `throw host.fault(kind, 'deutscher Satz')`. `login money limit quota ok` wait for the person, `later offline` try again by themselves, `refused gone broken` are final. The services throw these already.
+
+### What the parts promise each other
+
+- `idea`: `pitch(i)` on the page starts the titles, also from the Create page. Sources go to `i.sources`.
+- `teach`: `host.teach` as above. On the page `styleOf(channel)` → `{ look, voice, … }`, `engine('teach', 'voice', channelId, { id, name, settings })`.
+- `voice`: `VoicePick({ c })` chooses the voice of a channel, stands on the Engine page and in the step while there is none. A take: `{ id, at, file, text, how, dur, words: [[word, from, to]], own? }`, `text` is what the section said then. `Secs.takeOf(w, s)`, `Secs.oldTake(w, s)`.
+- `scenes`: a scene is `{ id, at, spec, take, dur, file? }`. `take`: id of the take it was made for. `dur` is a whole number of frames at 30 per second and covers the take and the pause behind it. `spec.sounds: [{ file, at, gain }]` in seconds from the beginning of the scene, `spec.voice: { at, gain }` where the voice begins. `file`: `Szenen/SEC. … SZENE.mp4`, H.264, 30 frames, 1920×1080 or 1080×1920, always written by `kit.film` with the same settings, with voice and sounds but without music. Transitions lie within the scenes. `host.parts.scenes.film(i, sectionId, ctx)` makes sure the file is there and up to date, and answers it. `w.sound.music: [{ file, from, to, gain }]`, `from` and `to` are ids of sections, without them the music runs through.
+- `film`: puts the files of the scenes together without painting them again, mixes the sound from the takes, the sounds and the music.
+- `pack`: `Describe({ i })` is the text below the video, stands in the step "Upload".
+
+## The studio (`app/studio.html`)
+
+A window nobody sees. `Studio.can.<what> = async (x, kit) => result` in `app/js/draw/*.js`, with `kit.picture(url)` → ImageBitmap, `kit.sound(url)` → AudioBuffer (48 kHz), `kit.paper(w, h)` → canvas, `kit.jpeg(canvas)` → bytes, `kit.film({ w, h, fps, dur, draw(g, t), sound, rate, signal, say, write })` writes an MP4. All typefaces of `css/fonts.css` are loaded. In it stand only `secs.js`, `studio.js` and the files of `draw/`; a drawing function that the page needs as well (a live preview) goes into `draw/` and is also loaded in `index.html`.
+
+## The page
+
+`engine(part, what, …)` asks, `please(…)` asks and shows an error. `workOf(i)`, `jobsOf(i, step, about)`, `jobFor(i, kind, about)`, `isWorking(j)`, `isStuck(j)`, `S.live[job.id]`, `canEngine()` (own entries, on the Mac), `S.engine.claude.on`. Building blocks: `Pen`, `JobLine`, `JobLines`, `Rate`, `Versions`, `Approve`, `Chat`, `Quotas` (stands beside every step by itself). A step registers itself: `DESKS.stimme = { Panel, Stage, Pick, Aside }`. Without the engine (iPhone, example entries, nothing connected) every step works as it did before.
+
+The conversation: `Aside: ({ i }) => html\`<${Chat} i=${i} step="stimme" about=${…} onAbout=${…} Offer=${VoiceOffer} hints=${['ruhiger']} />\``. What one could be talking about right now is kept in `here()`, so that it survives a redraw.
+
+## Tests
+
+`test/engine-<part>.test.js` (node, no window, with `const { setup, item, until, wait } = require('./mac.js')`) and `test/<part>.e2e.js` (real app, `test/help.js`). Answers of the stand-in for Claude: `test/fake/answers/<part>.js`, by `what`. `t.f.asked` holds every request to Claude, `t.f.spoken` every one to ElevenLabs.
+
+    npm test
+    NODE_PATH=<global node_modules with playwright> xvfb-run -a node test/<part>.e2e.js node_modules/electron/dist/electron <folder for pictures>

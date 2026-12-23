@@ -57,14 +57,14 @@ class Data {
   // Entries in, one file out. They count at once, the promise is kept when they lie on the disk. When it refuses, the page says so.
   save(kind, id, entry) { return this.saveMany([[kind, id, entry]]); }
   saveMany(list) {
-    const all = { ...this.all };
+    const all = { ...this.all }, before = this.all;
     for (const [kind, id, entry] of list) {
       if (!KINDS.includes(kind) || typeof id !== 'string' || !id) throw new Error('Unbekannter Eintrag');
       const at = all[kind].findIndex(x => x.id === id), next = all[kind].filter(x => x.id !== id);
       if (entry) next.splice(at < 0 ? next.length : at, 0, { ...entry, id });
       all[kind] = next;
     }
-    this.backup(); this.all = all; return this.pen.write();
+    this.backup(); this.all = all; this.after?.(list, before); return this.pen.write(); // after(list, all before): somebody who wants to know what has changed
   }
   addPicture(bytes) {
     const id = crypto.randomUUID() + '.jpg'; fs.writeFileSync(path.join(this.pictures, id), Buffer.from(bytes)); return id;
