@@ -98,12 +98,12 @@ const picturesIn = e => [...e.dataTransfer?.files || []].filter(f => f.type.star
 
 /* ---------- the stage ---------- */
 
-// A canvas that shows what a player is showing. Paints only while something moves or has changed
+// A canvas that shows what a player is showing. Paints only while something moves or has changed. If the computer cannot keep up, the picture gets coarser rather than jerky
 function Screen({ roll, wide = true, sig, max = 1600, ...more }) {
-  const ref = useRef(), [size, setSize] = useState(0);
-  useLayoutEffect(() => { const e = ref.current, fit = () => { const long = Math.max(e.clientWidth, e.clientHeight) * Math.min(2, devicePixelRatio), n = Math.min(max, Math.max(320, Math.ceil(long / 160) * 160)); setSize(n); }; fit(); const o = new ResizeObserver(fit); o.observe(e); return () => o.disconnect(); }, []);
+  const ref = useRef(), cap = useRef(max), [size, setSize] = useState(0);
+  useLayoutEffect(() => { const e = ref.current, fit = () => { const long = Math.max(e.clientWidth, e.clientHeight) * Math.min(2, devicePixelRatio), n = Math.min(cap.current, Math.max(320, Math.ceil(long / 160) * 160)); setSize(n); }; fit(); const o = new ResizeObserver(fit); o.observe(e); return () => o.disconnect(); }, []);
   const paint = () => { const e = ref.current; if (e && size) e.classList.toggle('blank', !roll.paint(e.getContext('2d', { alpha: false }))); };
-  useLayoutEffect(() => { if (!roll.on) paint(); }); useEffect(() => { if (!roll.on) return; let raf; const go = () => { paint(); raf = requestAnimationFrame(go); }; go(); return () => cancelAnimationFrame(raf); }, [roll.on, size, sig]);
+  useLayoutEffect(() => { if (!roll.on) paint(); }); useEffect(() => { if (!roll.on) return; let raf, from = 0, n = -12; const go = now => { paint(); if (now && !roll.busy && ++n > 0) { from ||= now; if (n === 40) { if (now - from > 40 * 24 && size > 640) setSize(cap.current = Math.max(640, Math.round(size * .75 / 160) * 160)); from = n = 0; } } raf = requestAnimationFrame(go); }; go(); return () => cancelAnimationFrame(raf); }, [roll.on, size, sig]);
   const a = size, b = Math.round(size * 9 / 16); return html`<canvas ref=${ref} class="blank" width=${wide ? a : b} height=${wide ? b : a} ...${more} />`;
 }
 const flipRoll = () => Roll.on ? Roll.halt() : Roll.play();
