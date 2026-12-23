@@ -48,11 +48,11 @@ const Glyphs = ({ posts }) => html`<span class="glyphs">${posts.map(p => { const
 // What stands under a picture. In progress: next step and date. Online: views and age.
 function Meta({ i, brief }) {
   if (i.state === 'online') {
-    const v = viewsOf(i), first = [...postsIn(i)].sort((a, b) => a.at < b.at ? -1 : 1)[0];
+    const v = viewsOf(i), first = nextPost(i);
     return html`<p class="meta">${v ? `${i.kind === 'clip' ? short(v) : num(v)} Aufrufe` : 'Online'}${i.kind === 'long' && first && !brief ? ` · ${ago(first.at)}` : ''}</p>`;
   }
   const p = nextPost(i), st = stepNow(i);
-  return html`<p class="meta">${[st ? st.name : 'Bereit', p && (i.kind === 'clip' ? `${when(p.at)}, ${fTime(p.at)}` : when(p.at))].filter(Boolean).join(' · ')}</p>`;
+  return html`<p class="meta">${[st ? st.name : 'Bereit', !p ? i.state === 'work' && 'TBD' : (i.kind === 'clip' ? `${when(p.at)}, ${fTime(p.at)}` : when(p.at))].filter(Boolean).join(' · ')}</p>`;
 }
 
 function Card({ i, tall }) {
@@ -121,6 +121,89 @@ const Mode = () => html`<div class="mode" role="group" aria-label="Datenbestand"
   <button aria-pressed=${S.mode === 'own'} onClick=${() => setMode('own')}>Meins</button>
 </div>`;
 
+/* ---------- something small beside a button ---------- */
+
+// Lies above everything, next to the button it belongs to (by), and never leaves the window. A click elsewhere closes it, so does a finger that scrolls the page
+function Pop({ by, side, label, cls = '', onClose, children }) {
+  const ref = useRef(), shut = useRef(); shut.current = onClose;
+  useLayoutEffect(() => {
+    const e = ref.current, gap = 10; e.showPopover?.();
+    const place = () => {
+      const b = by.current?.getBoundingClientRect(); if (!b) return; const w = e.offsetWidth, h = e.offsetHeight, fit = (v, n, all) => Math.max(gap, Math.min(v, all - n - gap)) + 'px';
+      e.style.left = fit(side === 'right' ? b.right + 6 : b.left, w, innerWidth); e.style.top = fit(side === 'right' ? b.bottom - h : b.bottom + 8 + h > innerHeight - gap && b.top - 8 - h > gap ? b.top - 8 - h : b.bottom + 8, h, innerHeight);
+    };
+    const out = x => { if (!e.contains(x.target) && !by.current?.contains(x.target)) shut.current(); }, o = new ResizeObserver(place); place(); o.observe(e);
+    addEventListener('pointerdown', out, true); addEventListener('resize', place); addEventListener('scroll', place, true); e.querySelector('[data-first]')?.focus({ preventScroll: true });
+    return () => { o.disconnect(); removeEventListener('pointerdown', out, true); removeEventListener('resize', place); removeEventListener('scroll', place, true); };
+  }, []);
+  // on the iPhone the pages behind follow the finger, but not one that is in here
+  return html`<div class=${'pop ' + cls} popover="manual" role="dialog" aria-label=${label} ref=${ref} onTouchStart=${e => e.stopPropagation()}>${children}</div>`;
+}
+// What button and small window have in common: Escape and tabbing away close it, the focus goes back
+function usePop(before) {
+  const [open, set] = useState(false), by = useRef(), close = back => { before?.current?.(); set(false); if (back) by.current?.focus({ preventScroll: true }); };
+  return { open, by, close, flip: () => open ? close() : set(true), room: { onKeyDown: e => { if (open && e.key === 'Escape') { e.stopPropagation(); close(true); } }, onFocusOut: e => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); } } };
+}
+
+/* ---------- when something comes out ---------- */
+
+// A date or "TBD". The button says it, a small month opens beside it. Nothing is set here by itself, the next free day is only offered.
+// at: the date or null. ch, kind: whose days are looked at. like: { name, at }, the date of another place of the same video. onPick gets a date or null
+function Termin({ at: now, ch, kind, like, onPick, label = 'Termin', cls = '', children }) {
+  const late = useRef(), { open, by, close, flip, room } = usePop(late), pick = to => { late.current = null; close(true); onPick(to); };
+  return html`<span class=${'termin ' + cls} ...${room}><button type="button" ref=${by} class="termin-b" aria-haspopup="dialog" aria-expanded=${open} aria-label=${`${label}: ${now ? `${fFull(now)}, ${fTime(now)}` : 'TBD'}`} onClick=${flip}>${children || (now ? when(now, true) : 'TBD')}</button>
+    ${open && html`<${Pop} by=${by} label=${label} cls="month-pop" onClose=${() => close()}><${Month} now=${now} ch=${ch} kind=${kind} like=${like} late=${late} onPick=${pick} onTime=${onPick} onEnter=${() => close(true)} /></${Pop}>`}</span>`;
+}
+const fMonthYear = df({ month: 'long', year: 'numeric' });
+function Month({ now, ch, kind, like, late, onPick, onTime, onEnter }) {
+  const [day, setDay] = useState(() => midnight(now || TODAY)), [off, setOff] = useState(0), [hm, setHm] = useState(now ? now.slice(11, 16) : hourOf(kind)), grid = useRef(), byKey = useRef(false);
+  const first = new Date(day.getFullYear(), day.getMonth() + off, 1), from = addDays(first, -((first.getDay() + 6) % 7)), days = [...Array(42)].map((_, k) => addDays(from, k)), chosen = now && +midnight(now);
+  const busy = new Set(datesOn(ch, now).map(a => a.slice(0, 10))), free = ch && freeSlot(ch, kind, now), lit = days.some(d => +d === +day) ? +day : +first;
+  // Another hour counts when the window closes, not with every digit
+  late.current = () => { if (now && hm && hm !== now.slice(11, 16)) onTime(now.slice(0, 11) + hm); };
+  useLayoutEffect(() => { if (byKey.current) { byKey.current = false; grid.current.querySelector('[tabindex="0"]')?.focus(); } });
+  const keys = e => {
+    const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], m = { PageUp: -1, PageDown: 1 }[e.key]; if (!n && !m) return; e.preventDefault(); byKey.current = true;
+    const d = new Date(lit), last = m && new Date(d.getFullYear(), d.getMonth() + m + 1, 0).getDate(); setOff(0); setDay(n ? addDays(d, n) : new Date(d.getFullYear(), d.getMonth() + m, Math.min(d.getDate(), last)));
+  };
+  const offer = (name, to) => to && to.slice(0, now && 10) !== now?.slice(0, 10) && html`<button type="button" class="mo-offer" onClick=${() => onPick(to)}><b>${name}</b><span>${when(to, true)}</span></button>`;
+  return html`<header><h3 aria-live="polite">${fMonthYear(first)}</h3><button type="button" aria-label="Voriger Monat" onClick=${() => setOff(off - 1)}><${Icon} n="caret-left" s=${18} /></button><button type="button" aria-label="Nächster Monat" onClick=${() => setOff(off + 1)}><${Icon} n="caret-right" s=${18} /></button></header>
+    <div class="mo-days" role="group" aria-label="Tag" ref=${grid} onKeyDown=${keys}>${days.slice(0, 7).map(d => html`<span aria-hidden="true">${fWd(d)}</span>`)}
+      ${days.map(d => { const taken = busy.has(iso(d).slice(0, 10)); return html`<button type="button" key=${+d} data-day=${iso(d).slice(0, 10)} data-first=${+d === lit} tabindex=${+d === lit ? 0 : -1} class=${(d.getMonth() !== first.getMonth() ? 'other ' : '') + (d < TODAY ? 'past ' : '') + (+d === +TODAY ? 'today' : '')} aria-pressed=${+d === chosen} aria-label=${fFull(d) + (taken ? ', hier kommt schon etwas' : '')} onClick=${() => onPick(iso(at(d, hm || hourOf(kind))))}>${d.getDate()}${taken && html`<i />`}</button>`; })}</div>
+    ${like && offer(`Wie auf ${like.name}`, like.at)}${like?.at !== free && offer('Nächster freier Platz', free)}
+    <footer><label>Uhrzeit<input type="time" value=${hm} onInput=${e => setHm(e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } }} /></label>${now && html`<button type="button" class="pill small ghost" onClick=${() => onPick(null)}>Auf TBD setzen</button>`}</footer>`;
+}
+
+/* ---------- what the engine is doing, for all videos ---------- */
+
+// One line per video and step, however many jobs that is. you: it waits for the person, because it is stuck or because it is done
+function errands() {
+  const by = new Map(); if (!canEngine()) return [];
+  for (const j of S.jobs) { if (j.item && !item(j.item)) continue; const key = `${j.item} ${j.step}`; if (!by.has(key)) by.set(key, { key, i: j.item && item(j.item), step: j.step, jobs: [] }); by.get(key).jobs.push(j); }
+  return [...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; });
+}
+function openErrand({ i, step, jobs }) {
+  if (jobs.some(j => j.state === 'ready')) please('jobs', 'seen', i ? i.id : null, step);
+  if (!i) { const c = chan(jobs[0].about) || chan(S.tab), own = c?.own ? c : ownOpen()[0]; if (own) go({ v: 'engine' }, own.id); return; }
+  const home = chan(homeOf(i)), tab = S.tab !== 'neu' && scoped().includes(i) ? S.tab : home?.open ? home.id : 'alle'; if (tab === S.tab) { openVideo(i.id, step); return; }
+  const h = S.at[tab] ||= { v: 'start' }; if (h.v !== 'video') { h.back = h.v; h.backScroll = h.scroll; } go({ v: 'video', id: i.id, step: step || null }, tab);
+}
+function Errand({ g, onGo }) {
+  const { i, now, bad, ready, jobs } = g, j = bad || now || ready.at(-1), step = i && stepsOf(i).find(s => s.id === g.step)?.name, what = i ? step && !j.title.toLowerCase().includes(step.toLowerCase()) ? `${step}: ${j.title}` : j.title : '';
+  const more = bad ? bad.error.text : now ? now.state === 'waiting' ? now.error?.text || 'Kommt gleich dran' : now.text : 'Fertig', many = jobs.length > 1 && !bad && (now ? `${ready.length} von ${jobs.length}` : `${jobs.length}\u00a0mal`);
+  return html`<li><button class="er" onClick=${() => { onGo(); openErrand(g); }}>${bad ? html`<${Icon} n="warning-circle" s=${20} />` : !now ? html`<${Icon} n="check-circle-fill" s=${20} />` : html`<i class=${now.state === 'running' ? 'job-spin' : 'job-dot'} />`}
+    <span class="er-t"><b>${i ? i.title : j.title}</b>${what && html`<span>${what}</span>`}<span>${[more, many].filter(Boolean).join(', ')}</span></span>${now && !bad && g.done > 0 && html`<span class="er-bar" role="progressbar" aria-label="Fortschritt" aria-valuenow=${Math.round(g.done * 100)}><b style=${`width:${g.done * 100}%`} /></span>`}</button></li>`;
+}
+// Stands above "Verbinden" only while there is something. The number is what waits for the person, or else what is being worked on, the ring turns as long as something is
+function Errands() {
+  const l = errands(), you = sorted(l.filter(g => g.you), g => g.bad ? 0 : 1), busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
+  const loose = here().v === 'engine' && l.some(g => !g.i && g.ready.length); useEffect(() => { if (loose) please('jobs', 'seen', null); }, [loose]);
+  useEffect(() => { if (!l.length && open) close(); }, [!l.length]); if (!l.length) return null;
+  const says = [you.length && `${you.length} ${you.length > 1 ? 'warten' : 'wartet'} auf dich`, busy.length && `${busy.length} in Arbeit`].filter(Boolean).join(', ');
+  return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${`Die Engine: ${says}`} title=${says} onClick=${flip}><span class=${'er-n' + (you.length ? ' you' : '') + (busy.length ? ' busy' : '')}>${you.length || busy.length}</span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
+    ${open && html`<${Pop} by=${by} side="right" label="Was die Engine macht" cls="er-pop" onClose=${() => close()}>${[['Wartet auf dich', you], ['In Arbeit', busy]].map(([t, l]) => l.length > 0 && html`<section key=${t}><h3>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
+}
+
 /* ---------- guide ---------- */
 
 const SECTIONS = [['start', 'Start', 'house'], ['plan', 'Plan', 'calendar-blank'], ['analyse', 'Analyse', 'chart-line-up'], ['radar', 'Radar', 'binoculars']];
@@ -137,8 +220,8 @@ function Guide() {
     <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${list.map(btn)}
-    <button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="link" s=${24} /><span>Verbinden</span></button>
-    ${S.mode === 'demo' && html`<${Mode} />`}
+    <div class="g-end"><${Errands} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="link" s=${24} /><span>Verbinden</span></button>
+    ${S.mode === 'demo' && html`<${Mode} />`}</div>
   </nav>`;
 }
 
@@ -146,7 +229,8 @@ function Guide() {
 
 let sheetFrom = null;
 function openSheet(s) { sheetFrom = document.activeElement; S.sheet = s; draw(); }
-function closeSheet() { S.sheet = null; draw(); sheetFrom?.isConnected && sheetFrom.focus?.(); }
+// back: the sheet one came from and returns to, with what was typed there
+function closeSheet() { S.sheet = S.sheet?.back || null; draw(); if (!S.sheet && sheetFrom?.isConnected) sheetFrom.focus?.(); }
 
 function Sheet({ label, children, cls = '' }) {
   const ref = useRef();

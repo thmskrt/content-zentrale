@@ -1,10 +1,11 @@
 // The page of one video. Before release it is the workbench, afterwards it shows how the video did.
 
 function Video() {
-  const h = here(), i = item(h.id);
+  const h = here(), i = item(h.id), online = i?.state === 'online', steps = i ? stepsOf(i) : [], step = i && (steps.some(s => s.id === h.step) ? h.step : (stepNow(i) || steps.at(-1)).id);
+  // Whoever is at a step has seen what is done there
+  const done = !!i && canEngine() && S.jobs.some(j => j.state === 'ready' && j.item === i.id && (online || j.step === step)); useEffect(() => { if (done) please('jobs', 'seen', h.id, online ? null : step); }, [done, h.id, step]);
   if (!i) { queueMicrotask(() => { delete h.id; h.v = 'start'; draw(); }); return null; }
-  const online = i.state === 'online', steps = stepsOf(i);
-  const step = steps.some(s => s.id === h.step) ? h.step : (stepNow(i) || steps.at(-1)).id; h.step = step;
+  h.step = step;
   const near = scoped().filter(x => x !== i && x.state === (online ? 'online' : 'work') && (!online || x.kind === i.kind)), others = (online ? byNew : byDate)(near).slice(0, 8);
   const drop = () => { closeVideo(); removeItem(i); }, desk = online ? {} : DESKS[step], Aside = canEngine() && desk.Aside;
   return html`<div class="page video">
@@ -52,7 +53,7 @@ function Watch({ i }) {
   const p = i.posts.find(q => q.hold), real = useCurve(i), curve = real && i.dur ? real : S.mode === 'demo' && i.kind === 'long' && p && i.dur ? retention(i) : null, [ref, w] = useWidth(), [k, setK] = useState(null), clip = i.kind === 'clip', H = w < 560 ? 130 : 190;
   const X = n => n / (curve.length - 1) * w, Y = v => 8 + (1 - v) * (H - 8), pts = curve?.map((v, n) => [X(n), Y(v)]);
   const move = e => { const b = ref.current.getBoundingClientRect(); setK(Math.min(curve.length - 1, Math.max(0, Math.round((e.clientX - b.left) / w * (curve.length - 1))))); };
-  const first = [...postsIn(i)].sort((a, b) => a.at < b.at ? -1 : 1)[0];
+  const first = nextPost(i);
   return html`<section class=${`stage work online${clip ? ' clip' : ''}${i.cover ? '' : ' bare'}`} data-id=${i.id}>
     ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(i.cover, false, 480)} />`}<${Pic} i=${i} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
     <div class="stage-in"><p class="stage-when">${first ? `Seit ${fDate(first.at)} online` : 'Online'}</p><h1>${i.title}</h1></div>
