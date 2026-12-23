@@ -4,13 +4,13 @@
 // A take: { id, at, file, text, dur, words, gap, how, own?, guess? }
 //   dur: length of the file in seconds. words: [[word, from, to]], exactly the words of the text without directions. guess: the times are only estimated
 //   gap: silence after it in seconds, always there. how.gap only when the person has wished for one, otherwise it follows from the text (Spoken.gapAfter)
-//   how: the recipe { text with directions, tune: { speed, mood } where the section differs from the channel, settings as sent, seed, gap, voice: { id, name } }
+//   how: the recipe { text with directions, tune: { speed, mood } where the section differs from the channel, settings as sent, seed, gap, voice: { id, name, by?, model? } }
 // w.voice: { todo: [{ sec, seed, again?, text?, of?, tune?, gap? }], of, gap: { [section]: seconds } }: what is still to be recorded, survives a restart
 const crypto = require('node:crypto'), fs = require('node:fs'), path = require('node:path');
-const { lengthOf, kindOf, framesOf } = require('../eleven.js'), { BEFORE } = require('../folder.js'), Secs = require('../../../app/js/secs.js'), Spoken = require('../../../app/js/voice.js');
+const { lengthOf, kindOf, framesOf } = require('../eleven.js'), Pcm = require('../pcm.js'), { VOICES, sampleOf } = require('../gemini.js'), { BEFORE } = require('../folder.js'), Secs = require('../../../app/js/secs.js'), Spoken = require('../../../app/js/voice.js');
 const { bare, flat, same, size, lead, relead, pace } = Spoken, LONG = 2800, AROUND = 400, OLD = 14 * 864e5, NONE = 'Such zuerst eine Stimme für diesen Kanal aus.', MOODS = Object.keys(Spoken.MOODS);
 
-const DIRECT = `You direct the voice of a narrated video. A synthetic voice (ElevenLabs v4) speaks the script section by section, every section is a recording of its own. The person tells you how it should sound, you turn that into directions for the voice, the way a good audiobook director would.
+const DIRECT = `You direct the voice of a narrated video. A synthetic voice speaks the script section by section, every section is a recording of its own. The person tells you how it should sound, you turn that into directions for the voice, the way a good audiobook director would.
 
 What you can work with:
 - Directions in square brackets inside the text of a section, in English whatever language the script is in. They are not spoken. They colour what comes after them, until the next direction or the end of the section. Good ones name a state or a manner an actor can play: [calm], [quietly], [whispers], [serious], [warmly], [curious], [tense], [resigned], [dryly], [amused], [slowly], [sighs], [exhales], [short pause], [pause], [long pause]. Vague or technical ones ([good], [professional voice], [volume 50%]) do nothing.
@@ -60,6 +60,31 @@ module.exports = host => {
     if (!asked.has(key)) asked.set(key, host.eleven.speak(q).then(async r => { await fs.promises.mkdir(stash, { recursive: true }); await fs.promises.writeFile(file, JSON.stringify({ ...r, bytes: r.bytes.toString('base64') })); return { ...r, file }; }).finally(() => asked.delete(key)));
     return asked.get(key);
   }
+  // Google allows few requests a day, so what stands next to each other in the script and still waits is spoken in one go and cut apart afterwards.
+  // Every piece lies on the disk like one that was asked for alone, and its section finds it there when its turn comes
+  const keyOf = q => crypto.createHash('sha256').update(JSON.stringify(q)).digest('hex').slice(0, 24), fileOf = q => path.join(stash, keyOf(q) + '.wav'), found = q => fs.promises.readFile(fileOf(q)).catch(() => null);
+  const order = (i, s, x, voice) => { const r = Spoken.recipe(host.work.get(i.id), s, x), settings = Spoken.settings(voice, r.tune); return { s, r, settings, q: { by: 'gemini', voice: voice.id, model: Spoken.modelOf(voice), text: r.text, settings, seed: x.seed } }; };
+  async function sayAll(l) {
+    const { voice, model } = l[0].q, own = o => Spoken.parts(o.r.text, o.settings), store = async (o, pcm, rate) => { await fs.promises.mkdir(stash, { recursive: true }); const f = fileOf(o.q); await fs.promises.writeFile(f + '.neu', Pcm.wav(pcm, rate)); await fs.promises.rename(f + '.neu', f); };
+    if (l.length === 1) {
+      const o = l[0], got = []; for (const t of Spoken.pieces(o.r.text, Spoken.AT_ONCE)) { const g = await host.gemini.speak({ voice, model, parts: Spoken.parts(t, o.settings) }); got.push({ ...g, pcm: Pcm.trim(g.pcm, g.rate) }); }
+      return store(o, got.length > 1 ? Buffer.concat(got.flatMap((g, k) => k ? [Buffer.alloc(Math.round(g.rate * .3) * 2), g.pcm] : [g.pcm])) : got[0].pcm, got[0].rate);
+    }
+    const parts = l.flatMap((o, k) => { const p = own(o); if (k < l.length - 1) p.at(-1).text += ' <long pause>'; return p; }), { pcm, rate } = await host.gemini.speak({ voice, model, parts }), cut = Pcm.cut(pcm, rate, l.map(o => bare(o.r.text)));
+    if (cut) { for (const [k, o] of l.entries()) await store(o, cut[k], rate); return; } const half = Math.ceil(l.length / 2); await sayAll(l.slice(0, half)); await sayAll(l.slice(half)); // not clear where one ends: fewer at a time
+  }
+  async function google(i, s, x, voice) {
+    const me = order(i, s, x, voice), key = keyOf(me.q); let b = await found(me.q);
+    if (!b) {
+      if (!asked.has(key)) {
+        const l = spoken(i), wait = new Map(todo(i.id).map(y => [y.sec, y])), with_ = [me]; let n = size(me.r.text);
+        for (let k = l.findIndex(y => y.id === s.id) + 1; k > 0 && k < l.length; k++) { const y = wait.get(l[k].id), o = y && !y.bad && y.seed !== x.seed && order(i, l[k], y, voice); if (!o || (n += size(o.r.text)) > Spoken.AT_ONCE || asked.has(keyOf(o.q)) || await found(o.q)) break; with_.push(o); }
+        if (!asked.has(key)) { const p = sayAll(with_).finally(() => { for (const o of with_) if (asked.get(keyOf(o.q)) === p) asked.delete(keyOf(o.q)); }); for (const o of with_) asked.set(keyOf(o.q), p); }
+      }
+      try { await asked.get(key); } catch (e) { if (!(b = await found(me.q))) throw e; } b ||= await found(me.q); if (!b) throw fault('later', 'Google hat keinen Ton geschickt.', { service: 'gemini' });
+    }
+    const { pcm, rate } = Pcm.unwav(b); return { ...me, bytes: b, dur: Pcm.lasts(pcm, rate), words: Pcm.times(bare(s.text), pcm, rate), files: [fileOf(me.q)] };
+  }
   async function buy({ text, before, after, ...q }) {
     const parts = Spoken.pieces(text, LONG), got = []; for (const [k, p] of parts.entries()) got.push(await once({ ...q, text: p, before: k ? tail(bare(parts[k - 1])) : before, after: k < parts.length - 1 ? bare(parts[k + 1]).slice(0, AROUND) : after }));
     const files = got.map(g => g.file); if (got.length === 1) return { ...got[0], files };
@@ -69,6 +94,11 @@ module.exports = host => {
   // Records one section and keeps it. This is never broken off: what has been asked for is paid for, so it is kept even when the person stops meanwhile
   async function record(id, s, x) {
     const i = host.item(id), voice = voiceOf(i); if (!voice) throw fault('gone', NONE);
+    if (Spoken.byOf(voice) === 'gemini') {
+      const g = await google(i, s, x, voice); if (!host.item(id)) return;
+      await keep(id, s, { bytes: g.bytes, ext: 'wav', seed: x.seed, dur: g.dur, words: g.words || Spoken.guess(s.text, g.dur), guess: true, how: { text: g.r.text, tune: g.r.tune, settings: g.settings, seed: x.seed, ...(g.r.gap != null && { gap: g.r.gap }), voice: { id: voice.id, name: voice.name, by: 'gemini', model: Spoken.modelOf(voice) } } });
+      host.work.pens.get(id)?.write().then(() => { for (const f of g.files) fs.promises.unlink(f).catch(() => {}); }, () => {}); return;
+    }
     const l = spoken(i), k = l.findIndex(y => y.id === s.id), text = y => bare(y.text), r = Spoken.recipe(host.work.get(id), s, x), settings = Spoken.settings(voice, r.tune);
     const got = await buy({ voice: voice.id, text: r.text, before: tail(l.slice(0, k).map(text).join(' ')) || undefined, after: l.slice(k + 1).map(text).join(' ').slice(0, AROUND) || undefined, settings, seed: x.seed });
     if (!host.item(id)) return; const words = Spoken.align(s.text, got.words);
@@ -115,7 +145,7 @@ module.exports = host => {
         const t = Secs.takeOf(w, s), r = Spoken.recipe(w, s), rate = t && rates.get(t.id), is = !t ? 'not recorded yet' : `${t.own ? 'spoken by the person' : 'recorded'}, ${t.dur.toFixed(1)} s, gap ${t.gap} s${Secs.oldTake(w, s) ? ', its text has changed since' : ''}`;
         return [`${s.first && s.chap ? `## ${s.chap}\n` : ''}[${s.name}, id ${s.id}] (${is})`, `Words: ${flat(s.text)}`, flat(r.text) !== flat(s.text) && `Recipe: ${flat(r.text)}`, (r.tune.speed || r.tune.mood) && `Set for this section: ${[r.tune.speed && `speed ${r.tune.speed}`, r.tune.mood && `mood ${r.tune.mood}`].filter(Boolean).join(', ')}`, rate && `The person ${rate.v > 0 ? 'likes' : 'dislikes'} this recording${rate.note ? `: ${rate.note}` : ''}`].filter(Boolean).join('\n');
       };
-      return [host.facts(i), v ? `Voice of the channel: ${v.name}, speed ${v.settings?.speed ?? 1}, mood ${Spoken.moodOf(v.settings)}` : 'No voice has been chosen yet.', `The script as it is spoken:\n\n${l.map(line).join('\n\n') || 'There is no script yet.'}`, about && `The person speaks only about ${about.label} (id ${about.id}). Everything else is there so that you know what surrounds it, nothing in it may be changed.`].filter(Boolean).join('\n\n');
+      return [host.facts(i), v ? `Voice of the channel: ${v.name}, speed ${v.settings?.speed ?? 1}, mood ${Spoken.moodOf(v.settings)}${v.settings?.manner ? `, manner of the whole channel: ${v.settings.manner}` : ''}` : 'No voice has been chosen yet.', v && Spoken.byOf(v) === 'gemini' && 'This voice is Google Gemini. It knows no exact speeds, only very slow (0.75), slow (0.9), normal (1) and brisk (1.1). A direction holds until the next one and is best a short manner in two to five words ([quiet and serious]). Sounds and pauses it can do: [short pause], [long pause], [sighs], [exhales], [chuckles], [gasps].', `The script as it is spoken:\n\n${l.map(line).join('\n\n') || 'There is no script yet.'}`, about && `The person speaks only about ${about.label} (id ${about.id}). Everything else is there so that you know what surrounds it, nothing in it may be changed.`].filter(Boolean).join('\n\n');
     },
     // Turns the wish into recipes per section, checks that no word has moved, and counts what it costs
     async offer(i, v, ctx, about) {
@@ -129,7 +159,7 @@ module.exports = host => {
         const x = of.get(s.id), a = v.all, mine = his(i, w, s), had = Spoken.recipe(w, s), t = Secs.takeOf(w, s), tune = { ...had.tune }; if (!x && !a) continue; if (x?.lost && !mine) lost.push(s.name);
         for (const c of [a, x]) { if (c?.speed != null) tune.speed = pace(c.speed); if (c?.mood) tune.mood = c.mood; }
         const text = x?.text || (a?.lead != null ? relead(had.text, bare(a.lead) ? `[${a.lead.replace(/[[\]]/g, ' ').replace(/\s+/g, ' ').trim()}]` : a.lead.trim()) : had.text), gap = x?.gap != null ? Math.round(Math.min(10, Math.max(0, x.gap)) * 100) / 100 : had.gap, was = Spoken.settings(voiceOf(i), had.tune), is = Spoken.settings(voiceOf(i), tune);
-        const says = !mine && (flat(text) !== flat(had.text) || was.speed !== is.speed || was.stability !== is.stability || (x?.again && !!t)), rests = x?.gap != null && gap !== (t ? t.gap : had.gap); if (!says && !rests) continue;
+        const says = !mine && (flat(text) !== flat(had.text) || (Spoken.byOf(voiceOf(i)) === 'gemini' ? Spoken.slowly(was.speed) !== Spoken.slowly(is.speed) : was.speed !== is.speed) || was.stability !== is.stability || (x?.again && !!t)), rests = x?.gap != null && gap !== (t ? t.gap : had.gap); if (!says && !rests) continue;
         secs.push({ id: s.id, change: x?.change || '', ...(rests && { gap }), ...(says && { seed: seed(), text, of: s.text, tune, chars: size(text) }) });
       }
       if (!secs.length) { if (lost.length) throw fault('refused', `Dabei hätte sich der Wortlaut von ${lost.join(' und ')} geändert. Das geht nur im Skript.`); return null; }
@@ -151,6 +181,12 @@ module.exports = host => {
   /* ---------- the page ---------- */
 
   function use(id, sec, take) { const i = host.item(id), t = host.work.get(id).takes[sec]?.find(t => t.id === take); if (!i || !t) return; if (!there(i, t)) throw fault('gone', 'Diese Aufnahme liegt nicht mehr im Projektordner.'); prune(id, x => x.sec !== sec); host.work.change(id, w => { w.take[sec] = take; }); host.folder.follow(i); settle(id); }
+  // How a voice of Google sounds: the thirty have a recording that Google shows itself, one from the library speaks a sentence once, and that is kept
+  async function proof(id) {
+    if (VOICES.some(v => v.id === id)) { const r = await host.fetch(sampleOf(id)).catch(() => null); if (!r?.ok) throw fault('offline', 'Das Beispiel ließ sich nicht laden.'); return new Uint8Array(await r.arrayBuffer()); }
+    const dir = path.join(host.dir, 'Werkstatt', 'proben'), file = path.join(dir, crypto.createHash('sha256').update(id).digest('hex').slice(0, 24) + '.wav'), had = await fs.promises.readFile(file).catch(() => null); if (had) return new Uint8Array(had);
+    const lang = /^[a-z]{2,3}(?=-)/i.exec(id)?.[0].toLowerCase(), { pcm, rate } = await host.gemini.speak({ voice: id, parts: [{ text: lang === 'de' ? 'Du stehst schon die ganze Zeit hier. Sieh noch einmal genau hin.' : 'You have been standing here the whole time. Now look again.' }] }), b = Pcm.wav(Pcm.trim(pcm, rate), rate); await fs.promises.mkdir(dir, { recursive: true }); await fs.promises.writeFile(file, b); return new Uint8Array(b);
+  }
   const asks = {
     // Records what is missing or out of date, or exactly the given sections once more
     start: (id, secs = null) => {
@@ -165,11 +201,12 @@ module.exports = host => {
       const s = all(host.item(id) || {}).find(s => s.id === sec); if (!s) throw fault('gone', 'Diesen Abschnitt gibt es nicht mehr.');
       prune(id, x => x.sec !== sec); return keep(id, s, { bytes: b, ext: kind, dur, words: Spoken.guess(s.text, dur), guess: true, own: true, how: { ...(host.work.get(id).voice?.gap?.[sec] != null && { gap: host.work.get(id).voice.gap[sec] }) } });
     },
-    voices: async (search = '') => { const l = await host.eleven.voices(String(search).trim().slice(0, 80)); for (const v of l) if (v.sample?.startsWith('https://')) samples.set(v.id, v.sample); return l.map(({ sample, ...v }) => ({ ...v, sample: !!sample })); },
+    // Answers { list, … }. sample: true when there is one, 'made' when it has to be spoken first
+    voices: async (search = '', by = 'eleven', f = {}) => { if (by === 'gemini') { const got = await host.gemini.voices({ q: String(search).trim().slice(0, 80), sex: String(f.sex || ''), pitch: String(f.pitch || ''), lang: String(f.lang || '') }); return { ...got, list: got.list.map(v => ({ ...v, sample: v.base ? true : 'made' })) }; } const l = await host.eleven.voices(String(search).trim().slice(0, 80)); for (const v of l) if (v.sample?.startsWith('https://')) samples.set(v.id, v.sample); return { list: l.map(({ sample, ...v }) => ({ ...v, sample: !!sample })), more: 0 }; },
     // How a voice sounds, as bytes. The page may not load from elsewhere, and only addresses that ElevenLabs has named are fetched
-    sample: async voice => { if (!samples.has(voice)) await asks.voices(); const u = samples.get(voice); if (!u) throw fault('gone', 'Zu dieser Stimme gibt es kein Beispiel.'); const r = await host.fetch(u).catch(() => null); if (!r?.ok) throw fault('offline', 'Das Beispiel ließ sich nicht laden.'); return new Uint8Array(await r.arrayBuffer()); },
+    sample: async (voice, by = 'eleven') => { if (by === 'gemini') return proof(String(voice)); if (!samples.has(voice)) await asks.voices(); const u = samples.get(voice); if (!u) throw fault('gone', 'Zu dieser Stimme gibt es kein Beispiel.'); const r = await host.fetch(u).catch(() => null); if (!r?.ok) throw fault('offline', 'Das Beispiel ließ sich nicht laden.'); return new Uint8Array(await r.arrayBuffer()); },
     // One sentence spoken by a voice as it is set right now. The same again costs nothing
-    try: async (voice, settings, text) => { const t = String(text || '').trim().slice(0, 300), q = { voice: String(voice), text: t, settings: Spoken.settings({ settings }) }, key = JSON.stringify(q); if (!t) return null; if (!heard.has(key)) { const p = host.eleven.speak(q).then(r => new Uint8Array(r.bytes)); heard.set(key, p); p.catch(() => heard.delete(key)); if (heard.size > 12) heard.delete(heard.keys().next().value); } return heard.get(key); },
+    try: async (voice, settings, text) => { const by = Spoken.byOf(voice), t = String(text || '').trim().slice(0, 300), q = { voice: String(voice?.id), text: t, settings: Spoken.settings({ by, settings }), ...(by === 'gemini' && { model: Spoken.modelOf(voice) }) }, key = JSON.stringify(q); if (!t) return null; if (!heard.has(key)) { const p = by === 'gemini' ? host.gemini.speak({ voice: q.voice, model: q.model, parts: Spoken.parts(t, q.settings) }).then(r => new Uint8Array(Pcm.wav(Pcm.trim(r.pcm, r.rate), r.rate))) : host.eleven.speak(q).then(r => new Uint8Array(r.bytes)); heard.set(key, p); p.catch(() => heard.delete(key)); if (heard.size > 12) heard.delete(heard.keys().next().value); } return heard.get(key); },
   };
 
   const jobs = {
@@ -190,7 +227,7 @@ module.exports = host => {
           } catch (e) { if (had && !ctx.signal.aborted) continue; if (e.kind !== 'refused' || ++no > 1) throw e; host.work.change(id, w => { const y = w.voice.todo.find(y => y.seed === x.seed); if (y) y.bad = e.message; }); } // the others are not held up by one that is refused
           finally { held.delete(id); }
         }
-        const bad = todo(id); if (bad.length) { const l = spoken(host.item(id)); throw fault('refused', `${bad.map(x => l.find(s => s.id === x.sec)?.name).filter(Boolean).join(' und ')}: ${bad[0].bad}`, { service: 'eleven' }); }
+        const bad = todo(id); if (bad.length) { const l = spoken(host.item(id)); throw fault('refused', `${bad.map(x => l.find(s => s.id === x.sec)?.name).filter(Boolean).join(' und ')}: ${bad[0].bad}`, { service: Spoken.byOf(voiceOf(host.item(id)) || {}) }); }
         settle(id);
       },
     },

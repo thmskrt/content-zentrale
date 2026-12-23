@@ -262,7 +262,7 @@ function offerInstall() {
   if (k === 0) try { app.moveToApplicationsFolder(); } catch { dialog.showMessageBox(win, { type: 'warning', message: 'Das Verschieben hat nicht geklappt', detail: 'Zieh die App bitte im Finder selbst in den Ordner „Programme“.' }); }
 }
 
-const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|socialblade\.com|instagram\.com|tiktok\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com|platform\.claude\.com|elevenlabs\.io)\//;
+const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|socialblade\.com|instagram\.com|tiktok\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com|platform\.claude\.com|elevenlabs\.io|aistudio\.google\.com)\//;
 function openOutside(url) { if (OUTSIDE.test(url) || (/^https:\/\//.test(url) && data.all.items.some(i => i.sources?.some(s => s.url === url)))) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
 
 function window() {

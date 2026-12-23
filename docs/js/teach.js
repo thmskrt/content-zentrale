@@ -223,7 +223,7 @@ return function EnginePage() {
     <${Part} id="rules" title="Regeln"><${Rules} c=${c} l=${s.rules} /></${Part}>
     <${Part} id="probe" title="Probe" side=${html`<${Quotas} uses=${['claude']} />`}><${Probe} c=${c} s=${s} /></${Part}>
     <${Part} id="look" title="Aussehen"><${Look} c=${c} s=${s} /><${Word} c=${c} k="thumb" /><${Word} c=${c} k="motion" /></${Part}>
-    <${Part} id="voice" title="Stimme" side=${html`<${Quotas} uses=${['eleven']} />`}><${VoicePick} c=${c} /><${Word} c=${c} k="speak" /></${Part}>
+    <${Part} id="voice" title="Stimme" side=${html`<${Quotas} uses=${['gemini', 'eleven']} />`}><${VoicePick} c=${c} /><${Word} c=${c} k="speak" /></${Part}>
     ${over && html`<div class="t-over" style=${`left:${over[0]}px;top:${over[1]}px;width:${over[2]}px;height:${over[3]}px`} aria-hidden="true"><p>Loslassen, dann sieht es die Engine</p></div>`}
   </div>`;
 };

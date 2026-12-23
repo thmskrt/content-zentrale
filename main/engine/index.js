@@ -1,7 +1,7 @@
 // The engine: from an idea to a finished video, led by the person. This file is the host. It holds what all parts share
 // and hands every question of the page to the part it is meant for. See ENGINE.md for how a part is built.
 const fs = require('node:fs'), path = require('node:path');
-const { fault } = require('./fault.js'), { Claude, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), Secs = require('../../app/js/secs.js');
+const { fault } = require('./fault.js'), { Claude, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Gemini } = require('./gemini.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), Secs = require('../../app/js/secs.js');
 const PARTS = ['teach', 'idea', 'pack', 'script', 'voice', 'scenes', 'film'];
 const GATES = { idee: 'Gib zuerst Idee, Titel und Thumbnail frei.', skript: 'Gib zuerst das Skript frei.', schnitt: 'Gib zuerst den Rohschnitt frei.' };
 const WHO = `You are the content engine inside a private app in which one person makes videos. That person leads: you propose, they take, change or drop. Everything you write for the audience (titles, scripts, writing in pictures) is in the language of the channel, everything you say to the person is in German.
@@ -16,6 +16,7 @@ class Engine {
     const tell = () => this.tell();
     this.claude = new Claude({ vault: vault('claude'), mem: shelf('claude'), fetch, tell, clock, retries });
     this.eleven = new Eleven({ vault: vault('elevenlabs'), fetch, tell });
+    this.gemini = new Gemini({ vault: vault('gemini'), mem: shelf('gemini'), fetch, tell, clock });
     this.work = new Work({ dir, clock, tell: w => say('work', this.shown(w)) });
     this.folder = new Folder({ base, work: this.work, channel: i => this.channelOf(i)?.name || '' });
     this.studio = new Studio({ open: room });
@@ -55,6 +56,9 @@ class Engine {
     }
   }
 
+  // Another voice, model or key: a recording that waits for tomorrow or has failed may work now
+  voiceChanged(ch) { for (const j of this.jobs.list.filter(j => j.kind === 'voice' && j.error && ['waiting', 'needs', 'error'].includes(j.state))) { const i = this.item(j.item); if (i && (!ch || this.channelOf(i)?.id === ch)) this.jobs.again(j.id); } }
+
   /* ---------- asking Claude ---------- */
 
   // A question about a video (i) or a channel (channel: id). for: which part of the style matters, see teach.brief.
@@ -81,7 +85,7 @@ class Engine {
 
   /* ---------- the page ---------- */
 
-  state() { return { claude: this.claude.state(), eleven: this.eleven.state(), painter: { on: this.images.on, trouble: this.images.trouble } }; }
+  state() { return { claude: this.claude.state(), eleven: this.eleven.state(), gemini: this.gemini.state(), painter: { on: this.images.on, trouble: this.images.trouble } }; }
   tell() { clearTimeout(this.told); this.told = setTimeout(() => this.say('engine', this.state()), 30); }
   // The record as the page gets it: with an address beside every file that is there
   shown(w) {
@@ -91,6 +95,7 @@ class Engine {
   asks = {
     claude: { connect: async key => { await this.claude.connect(key); this.jobs.wake(['login', 'money']); }, off: () => this.claude.disconnect(), limit: n => { this.claude.setLimit(n); this.jobs.wake(['limit']); } },
     eleven: { connect: async key => { await this.eleven.connect(key); this.jobs.wake(['login', 'money', 'quota']); }, off: () => this.eleven.disconnect(), look: () => this.eleven.look(), voices: q => this.eleven.voices(q) },
+    gemini: { connect: async key => { await this.gemini.connect(key); this.jobs.wake(['login', 'money']); this.voiceChanged(); }, off: () => this.gemini.disconnect() },
     jobs: { stop: id => this.jobs.stop(id), again: id => this.jobs.again(id), seen: (item, step) => this.jobs.seen(item, step) },
     work: {
       get: id => this.shown(this.work.get(id)),

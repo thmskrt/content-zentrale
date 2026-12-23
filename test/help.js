@@ -14,7 +14,7 @@ module.exports = async function help(name, { items = [], channels = [channel('yt
     t.app.process().stderr.on('data', d => { for (const l of String(d).split('\n')) if (/^studio:|^\w*Error\b/.test(l)) errs.push(l); });
     const own = w => /^zentrale:\/\/app\/(index\.html)?$/.test(w.url().split(/[?#]/)[0]), p = t.p = await (async () => { for (;;) { const w = t.app.windows().find(own); if (w) return w; await new Promise(ok => setTimeout(ok, 50)); } })(); p.setDefaultTimeout(8000); if (size) await p.setViewportSize(size);
     p.on('pageerror', e => errs.push(e.message + (e.stack || '').split('\n')[1])); p.on('console', m => m.type() === 'error' && errs.push('console ' + m.text())); await p.waitForFunction(() => typeof S !== 'undefined' && S.own?.state === 'ok');
-    for (const [k, key] of [['claude', f.CLAUDE], ['eleven', f.ELEVEN]]) if (on.includes(k)) await p.evaluate(([k, key]) => S.engine[k].on || zentrale.engine(k, 'connect', key), [k, key]);
+    for (const [k, key] of [['claude', f.CLAUDE], ['eleven', f.ELEVEN], ['gemini', f.GEMINI]]) if (on.includes(k)) await p.evaluate(([k, key]) => S.engine[k].on || zentrale.engine(k, 'connect', key), [k, key]);
     if (on.includes('bilder')) await p.evaluate(x => S.images.on || zentrale.images('connect', x).then(s => { S.images = s; }), { token: f.KEY, account: f.ACCOUNT });
   };
   await open();

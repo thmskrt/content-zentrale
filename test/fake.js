@@ -86,7 +86,7 @@ module.exports = function fake(opt = {}) {
     if (mode.cf === 'old' && /flux-2/.test(model)) return no(400, 5007, 'No such model'); if (mode.cf === 'nsfw' && /Villain/.test(is.prompt)) return no(400, 3030, 'Input prompt contains NSFW content.');
     const file = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/img', (is.height > is.width ? 'lighthouse' : ['boulder', 'pawn', 'doors', 'hotel'][paint.length % 4]) + '.jpg')); return mode.cf === 'raw' ? [200, file] : yes({ image: file.toString('base64') });
   }
-  const asked = [], spoken = [], more = [require('./fake/claude.js')(mode, asked), require('./fake/eleven.js')(mode, spoken), u => mode.web?.(u)]; // everything the engine talks to. mode.web(url): any other place on the net, { status, type, body } or nothing
+  const asked = [], spoken = [], more = [require('./fake/claude.js')(mode, asked), require('./fake/eleven.js')(mode, spoken), require('./fake/gemini.js')(mode, spoken), u => mode.web?.(u)]; // everything the engine talks to. mode.web(url): any other place on the net, { status, type, body } or nothing
   const server = http.createServer((q, r) => {
     let b = ''; q.on('data', x => b += x); q.on('end', async () => {
       if (q.url.startsWith('/consent?')) { const s = new URLSearchParams(q.url.slice(9)); log.push('consent ' + s.get('code_challenge_method') + (s.get('client_key') ? ' tt ' + s.get('code_challenge') : '')); r.writeHead(302, { location: `${s.get('redirect_uri').replace(/\/?$/, '/')}?code=c&state=${s.get('state')}` }); return r.end(); }
@@ -97,7 +97,7 @@ module.exports = function fake(opt = {}) {
       const [n, d, h] = u.host === 'api.github.com' ? github(u, b, q) : api(u, b); r.writeHead(n, { ...h, 'content-type': Buffer.isBuffer(d) ? 'image/jpeg' : typeof d === 'string' ? 'text/csv' : 'application/json' }); r.end(typeof d === 'string' || Buffer.isBuffer(d) ? d : JSON.stringify(d));
     });
   });
-  return { server, log, mode, hub, paint, asked, spoken, KEY, ACCOUNT, CLAUDE: require('./fake/claude.js').KEY, ELEVEN: require('./fake/eleven.js').KEY, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
+  return { server, log, mode, hub, paint, asked, spoken, KEY, ACCOUNT, CLAUDE: require('./fake/claude.js').KEY, ELEVEN: require('./fake/eleven.js').KEY, GEMINI: require('./fake/gemini.js').KEY, grow: () => grown++, listen: () => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}`))) };
 };
 
 /* ---------- the radar: search, recommended channels, and channels nobody watches yet ---------- */

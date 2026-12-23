@@ -54,7 +54,7 @@ module.exports = host => ({
 - `host.facts(i, { script: true })`: what is known about a video as text. `require('../rules.js')`: `ADS`, `WATCH`.
 - `host.teach`: `brief(channelId, for)`, `look(channelId)` → `{ font, second, paper, ink, accent, bw }`, `voice(channelId)`, `setVoice`, `pictures(channelId, like)` → bytes, `propose(i, rule, from)`, `rated(i, rate)`.
 - `host.paint({ prompt, w, h, refs, seed, signal })` → bytes (jpeg or png). `host.savePicture(bytes)` → `'asset:…'`, `host.readPicture(cover)`, `host.pictureUrl(cover)`, `host.grey(bytes)`.
-- `host.eleven`: `speak`, `sound`, `music`, `voices`. `host.studio.run(what, x, { slot: 'bild'|'film', signal, say, write })`.
+- `host.eleven`: `sound`, `music`, and `speak`, `voices` for whoever wants a voice from there. `host.gemini`: `speak`, `voices`, the usual voice. `host.studio.run(what, x, { slot: 'bild'|'film', signal, say, write })`.
 - `host.need(i, gate)`, `host.allowed(i, gate)`, `host.tick(id, step, taskName)`, `host.channelOf(i)`, `host.seen()` → `{ radar, found, numbers }` (watched videos of the person, what the radar search has found with its potential, numbers of the own channels: see `radar.js`, `main/scout.js`, `main/youtube.js`). `host.youtube(id)` → title, channel and description of a single YouTube video.
 - Something went wrong: `throw host.fault(kind, 'deutscher Satz')`. `login money limit quota ok` wait for the person, `later offline` try again by themselves, `refused gone broken` are final. The services throw these already.
 
@@ -62,7 +62,7 @@ module.exports = host => ({
 
 - `idea`: `pitch(i)` on the page starts the titles, also from the Create page. Sources go to `i.sources`.
 - `teach`: `host.teach` as above. On the page `styleOf(channel)` → `{ look, voice, … }`, `engine('teach', 'voice', channelId, { id, name, settings })`.
-- `voice`: `VoicePick({ c })` chooses the voice of a channel, stands on the Engine page and in the step while there is none. A take: `{ id, at, file, text, how, dur, words: [[word, from, to]], guess?, gap, own? }`, `text` is what the section said then, `gap` the silence behind it in seconds, `guess`: the times of the words are estimated. `Spoken` in `voice.js` plays them on the page. `Secs.takeOf(w, s)`, `Secs.oldTake(w, s)`.
+- `voice`: `VoicePick({ c })` chooses the voice of a channel, stands on the Engine page and in the step while there is none. A take: `{ id, at, file, text, how, dur, words: [[word, from, to]], guess?, gap, own? }`, `text` is what the section said then, `gap` the silence behind it in seconds, `guess`: the times of the words are estimated. A voice is `{ id, name, by: 'gemini' | 'eleven', model?, settings: { speed, stability, manner? } }`, without `by` it is ElevenLabs. Google counts requests per day and tells no times: sections that wait side by side are spoken in one request and cut apart by their silences (`main/engine/pcm.js`), when that is not clear with fewer at a time. When the day is used up, the job waits for the next one. `Spoken` in `voice.js` plays them on the page. `Secs.takeOf(w, s)`, `Secs.oldTake(w, s)`.
 - `scenes`: a scene is `{ id, at, spec, take, dur, file? }`. `take`: id of the take it was made for. `dur` is a whole number of frames at 30 per second and covers the take and the pause behind it. `spec.sounds: [{ file, at, gain }]` in seconds from the beginning of the scene, `spec.voice: { at, gain }` where the voice begins. `file`: `Szenen/SEC. … SZENE.mp4`, H.264, 30 frames, 1920×1080 or 1080×1920, always written by `kit.film` with the same settings, with voice and sounds but without music. Transitions lie within the scenes. `host.parts.scenes.film(i, sectionId, ctx)` makes sure the file is there and up to date, and answers it. The plan of the pictures, what is still to be made and the pictures themselves stand in `w.cut`, see the top of `scenes.js`. `print` says of what the file was made. `w.sound.music: [{ file, from, to, gain }]`, `from` and `to` are ids of sections, without them the music runs through.
 - `film`: puts the files of the scenes together without painting them again, mixes the sound from the takes, the sounds and the music. A film also has `loud` (LUFS) and `marks: [{ id, nr, at, chap?, says }]`, where every section begins in it.
 - `pack`: `Describe({ i })` is the text below the video, stands in the step "Upload".
@@ -79,7 +79,7 @@ The conversation: `Aside: ({ i }) => html\`<${Chat} i=${i} step="stimme" about=$
 
 ## Tests
 
-`test/engine-<part>.test.js` (node, no window, with `const { setup, item, until, wait } = require('./mac.js')`) and `test/<part>.e2e.js` (real app, `test/help.js`). Answers of the stand-in for Claude: `test/fake/answers/<part>.js`, by `what`. `t.f.asked` holds every request to Claude, `t.f.spoken` every one to ElevenLabs.
+`test/engine-<part>.test.js` (node, no window, with `const { setup, item, until, wait } = require('./mac.js')`) and `test/<part>.e2e.js` (real app, `test/help.js`). Answers of the stand-in for Claude: `test/fake/answers/<part>.js`, by `what`. `t.f.asked` holds every request to Claude, `t.f.spoken` every one to ElevenLabs and Google (`kind: 'google'`).
 
     npm test
     NODE_PATH=<global node_modules with playwright> xvfb-run -a node test/<part>.e2e.js node_modules/electron/dist/electron <folder for pictures>

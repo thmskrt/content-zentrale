@@ -100,6 +100,6 @@ const probe = file => { const p = JSON.parse(read('ffprobe', ['-show_streams', '
   /* how it looks elsewhere */
   await t.video('a', 'upload'); await t.run(() => { const i = item('a'); i.secs[1].text = 'So who moves you?'; save(i); draw(); }); await w(300); ok('a recording of an older text is named', (await T('.film-old').innerText()) === 'Die Aufnahme von SEC. 1.2 spricht noch den früheren Text. Zur Stimme'); await T('.film-old').scrollIntoViewIfNeeded(); await t.shot('9b-alter-text');
   await t.video('a', 'upload'); await t.run(() => { document.documentElement.dataset.theme = 'dark'; }); await change(`w.scenes.s2[0].spec.shade = 60; delete w.scene.s3;`); await p.setViewportSize({ width: 820, height: 900 }); await w(900); await T('.film').scrollIntoViewIfNeeded(); await t.shot('10-dunkel-schmal'); ok('a scene is missing now', /Es fehlt noch die Szene von SEC\. 1\.4\./.test(await T('.film-note').innerText()) && (await T('.film-note .pill').innerText()) === 'Zum Schnitt'); ok('nothing sticks out', await t.run(() => document.documentElement.scrollWidth <= innerWidth));
-  await t.run(() => { S.engine = { claude: {}, eleven: {}, painter: {} }; draw(); }); await t.video('n', 'upload'); ok('without the engine nothing of it is there', await T('.film').count() === 0);
+  await t.run(() => { S.engine = { claude: {}, eleven: {}, gemini: {}, painter: {} }; draw(); }); await t.video('n', 'upload'); ok('without the engine nothing of it is there', await T('.film').count() === 0);
   await t.end();
 })();

@@ -1,10 +1,10 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "gen": 1,
-  "sha256": "7a3178e9c59d9f324c060b988c159058b3537f6e3d18109d9fa21d59e350275e",
+  "sha256": "54140e2b12c9140b7c83bdd1a30b2f03a73aa56df1a77a6287e2d34fb98aaf8d",
   "notes": [
-    "Die Engine ist da: Titel, Thumbnail, Skript, Stimme, Szenen und das fertige Video. Du gibst frei, bewertest und änderst im Gespräch.",
-    "Neue Seite „Engine“ in jedem Kanal: Hier bringst du ihr deinen Stil bei.",
-    "Termine sind TBD, bis du selbst einen wählst."
+    "Google spricht jetzt deine Videos, kostenlos: Verbinde Google AI Studio einmal unter „Verbinden“.",
+    "Such dir im Schritt „Stimme“ oder auf der Seite „Engine“ eine Stimme aus und stell Stil, Tempo, Ausdruck und Modell ein.",
+    "Ist die Tagesmenge von Google aufgebraucht, geht die Aufnahme am nächsten Tag von selbst weiter. ElevenLabs bleibt für Musik und Geräusche."
   ]
 }

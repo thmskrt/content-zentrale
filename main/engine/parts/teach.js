@@ -173,7 +173,7 @@ module.exports = host => {
     return { words: Object.fromEntries(Object.entries(s.words).filter(([k]) => !x.words[k]?.trim())), kept: Object.keys(s.words).filter(k => x.words[k]?.trim() && x.words[k].trim() !== s.words[k]), rules, lang: lang && !x.lang && lang !== langOf(x) ? lang : null, look: Object.fromEntries(Object.entries(look).filter(([k, v]) => !(k in x.look) && v !== LOOK[k])), other: s.other };
   }
   const asks = {
-    get: ch => part.state(ch), voice: (ch, voice) => part.setVoice(ch, voice),
+    get: ch => part.state(ch), voice: (ch, voice) => { part.setVoice(ch, voice); host.voiceChanged(ch); },
     words: (ch, w) => change(ch, x => { Object.assign(x.words, clean.words(w)); }), look: (ch, l) => change(ch, x => { Object.assign(x.look, clean.look(l)); }), lang: (ch, l) => { if (LANGS[l]) change(ch, x => { x.lang = l; }); },
     // Changes a rule, or adds one. at: its place, when it comes back. Answers { id }, or { same } when it is there already
     rule: (ch, r, at) => {

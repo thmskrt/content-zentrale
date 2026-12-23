@@ -24,7 +24,26 @@ const Spoken = (() => {
   const MOODS = { steady: { stability: 1, style: 0 }, natural: { stability: .5, style: 0 }, lively: { stability: 0, style: .4 } }, BASE = { ...MOODS.natural, similarity_boost: .75, speed: 1 }, SPEED = [.7, 1.2];
   const moodOf = s => { const n = s?.stability ?? .5; return n > .75 ? 'steady' : n < .25 ? 'lively' : 'natural'; }, pace = n => Math.round(Math.min(SPEED[1], Math.max(SPEED[0], n)) * 100) / 100;
   // What a section wants differently (tune: { speed, mood }) goes on top of how the voice of the channel is set
-  const settings = (voice, tune = {}) => ({ ...BASE, ...voice?.settings, ...MOODS[tune.mood], speed: pace(tune.speed || voice?.settings?.speed || 1) });
+  const settings = (voice, tune = {}) => { const { manner, ...s } = voice?.settings || {}; return { ...BASE, ...s, ...MOODS[tune.mood], speed: pace(tune.speed || s.speed || 1), ...(byOf(voice) === 'gemini' && manner?.trim() && { manner: flat(manner).slice(0, MANNER) }) }; };
+
+  /* two services speak: Google ('gemini'), and ElevenLabs ('eleven'), the first one there was. A voice says by itself whose it is */
+  const MANNER = 200, byOf = v => v?.by || 'eleven', modelOf = v => v?.model || 'gemini-3.8-flash-tts';
+  // Whether a recording was made with the voice as it is set now
+  const asSet = (v, how) => { const s = how?.settings && settings(v, how.tune), h = how?.settings, u = how?.voice; return !!s && u?.id === v.id && byOf(u) === byOf(v) && (byOf(v) === 'eleven' || modelOf(u) === modelOf(v)) && s.speed === h.speed && s.stability === h.stability && (s.manner || '') === (h.manner || ''); };
+  // Google knows no numbers, it is told in words. Three speeds are what one really hears
+  const slowly = n => n < .8 ? 'speaking very slowly' : n < .97 ? 'speaking slowly' : n > 1.12 ? 'speaking rapidly' : n > 1.03 ? 'speaking briskly' : '', ACTS = { steady: 'even and restrained', natural: '', lively: 'expressive' };
+  const SOUNDS = { 'short pause': 'short pause', pause: 'short pause', 'long pause': 'long pause', sighs: 'sighs', sigh: 'sigh', exhales: 'exhales', 'exhales deeply': 'exhales', inhales: 'breath', breathes: 'breath', laughs: 'laugh', chuckles: 'chuckles', gasps: 'gasp', 'clears throat': 'throat-clearing' };
+  // A text with [directions] as Google wants it: [{ text, style }]. A pause or a sigh becomes a <tag> at its place, every other direction is the manner of what follows
+  function parts(text, set) {
+    const base = [set?.manner, ACTS[moodOf(set)], slowly(set?.speed ?? 1)].filter(Boolean), out = []; let dirs = [], fresh = false, now = null;
+    for (const x of (text || '').replace(/[<>|]/g, ' ').split(/(\[[^\]]*\])/)) {
+      const d = /^\[(.*)\]$/s.exec(x)?.[1].trim().toLowerCase(); if (d == null) { if (!x.trim()) continue; if (!now || fresh) { now = { text: '', style: [...base, ...dirs].join(', ') }; out.push(now); } now.text += ` ${x} `; fresh = false; continue; }
+      if (SOUNDS[d]) { if (!now || fresh) { now = { text: '', style: [...base, ...dirs].join(', ') }; out.push(now); fresh = false; } now.text += ` <${SOUNDS[d]}> `; } else if (d) { dirs = fresh ? [...dirs, d] : [d]; fresh = true; }
+    }
+    const l = []; for (const p of out) { p.text = flat(p.text); if (l.length && !flat(l.at(-1).text.replace(/<[^>]*>/g, ''))) { p.text = `${l.pop().text} ${p.text}`; } l.push(p); } return l;
+  }
+  // How many sections one request to Google holds: so many characters, longer ones break off now and then
+  const AT_ONCE = 800, rounds = sizes => { let n = 0, left = 0; for (const s of sizes) { if (s > left) { n += Math.max(1, Math.ceil(s / AT_ONCE)); left = Math.max(0, AT_ONCE - s); } else left -= s; } return n; };
 
   // What a section will be spoken with: the wish that waits (x), else the last recipe, else the bare text
   function recipe(w, s, x) {
@@ -52,7 +71,7 @@ const Spoken = (() => {
     const l = bare(text).split(' ').filter(Boolean).map(w => [w, size(w), /[.!?…]["'”’»)]*$/.test(w) ? 6 : /[,;:–—]$/.test(w) ? 3 : 1]), all = l.reduce((n, x) => n + x[1] + x[2], 0) - (l.at(-1)?.[2] || 0); let at = 0;
     return l.map(([w, n, rest]) => { const from = at; at += n + rest; return [w, ms(from / all * dur), ms((from + n) / all * dur)]; });
   }
-  return { flat, blank, bare, size, tokens, same, sentences, lead, relead, carry, pieces, MOODS, BASE, SPEED, moodOf, pace, settings, recipe, gapAfter, align, guess };
+  return { flat, blank, bare, size, tokens, same, sentences, lead, relead, carry, pieces, MOODS, BASE, SPEED, moodOf, pace, settings, byOf, modelOf, asSet, slowly, MANNER, parts, AT_ONCE, rounds, recipe, gapAfter, align, guess };
 })();
 if (typeof module === 'object') module.exports = Spoken;
 
@@ -115,11 +134,13 @@ const heardOf = i => { const w = workOf(i); return Secs.numbered(Secs.secsOf(i))
 function voiceRows(i) {
   const w = workOf(i), j = jobFor(i, 'voice'), wait = new Set(j ? w.voice?.todo?.map(x => x.sec) : []), now = j?.state === 'running' && S.live[j.id]?.sec, v = styleOf(voiceHome(i)).voice;
   return Secs.numbered(Secs.secsOf(i)).filter(s => Spoken.bare(s.text)).map(s => {
-    const t = Secs.takeOf(w, s), there = !!t?.url, r = Spoken.recipe(w, s), old = there && Secs.oldTake(w, s), set = v && t?.how?.settings && Spoken.settings(v, t.how.tune);
-    return { s, t: there ? t : null, text: r.text, gap: r.gap, says: s.id === now ? 'now' : wait.has(s.id) ? 'next' : !there ? 'none' : old ? 'old' : 'ok', size: Spoken.size(r.text), other: there && !t.own && v && (t.how.voice?.id !== v.id || set.speed !== t.how.settings.speed || set.stability !== t.how.settings.stability) };
+    const t = Secs.takeOf(w, s), there = !!t?.url, r = Spoken.recipe(w, s), old = there && Secs.oldTake(w, s);
+    return { s, t: there ? t : null, text: r.text, gap: r.gap, says: s.id === now ? 'now' : wait.has(s.id) ? 'next' : !there ? 'none' : old ? 'old' : 'ok', size: Spoken.size(r.text), other: there && !t.own && v && !Spoken.asSet(v, t.how) };
   });
 }
-const signCount = n => `${num(n)} Zeichen`, voiceSize = l => l.reduce((n, x) => n + x.size, 0), signsLeft = () => { const p = S.engine.eleven.plan; return p?.of > 0 ? Math.max(0, p.of - p.used) : null; };
+// Whether the service of a voice is connected, any of them as long as there is no voice yet
+const voiceOn = v => v ? !!S.engine[Spoken.byOf(v)]?.on : !!(S.engine.gemini?.on || S.engine.eleven.on);
+const signCount = n => `${num(n)} Zeichen`, voiceSize = l => l.reduce((n, x) => n + x.size, 0), signsLeft = v => { if (v && Spoken.byOf(v) !== 'eleven') return null; const p = S.engine.eleven.plan; return p?.of > 0 ? Math.max(0, p.of - p.used) : null; };
 const stillFor = n => `${nfs.format(n)} s`;
 // Text with its directions, so that one sees what the voice is told
 const VoiceCues = ({ text }) => (text || '').split(/(\[[^\]]*\])/).map(t => /^\[/.test(t) ? html`<i class="cue">${t.slice(1, -1)}</i>` : t);
@@ -164,7 +185,8 @@ function Hear({ i, l }) {
       <div class="reel" ref=${line}><span>${segs()}</span><span class="done">${segs()}</span><input type="range" aria-label="Stelle in der Aufnahme" aria-valuetext=${`${clock(Reel.pos())} von ${clock(all)}, ${c?.name}`} min="0" max=${all} step="0.05" onInput=${e => { hands.current = 0; Reel.seek(+e.currentTarget.value); }} onKeyDown=${keys} /></div><b class="reel-name">${c?.name}</b></div></${Stage}>`;
 }
 // Whether the text stands ready to be read aloud: as long as nothing speaks here, or when he wants it that way
-const promptsNow = (i, l) => !canEngine() || (here().prompt ?? (!l.length && !(S.engine.eleven.on && styleOf(voiceHome(i)).voice)));
+const spokenFor = i => { const v = styleOf(voiceHome(i)).voice; return !!v && voiceOn(v); };
+const promptsNow = (i, l) => !canEngine() || (here().prompt ?? (!l.length && !spokenFor(i)));
 function VoiceStage({ i }) {
   const l = canEngine() ? heardOf(i) : []; if (canEngine()) Reel.set(i.id, l); useEffect(() => () => { Reel.halt(); Reel.hush(); }, []); const prompt = promptsNow(i, l);
   useEffect(() => { if (prompt) Reel.halt(); }, [prompt]);
@@ -172,7 +194,7 @@ function VoiceStage({ i }) {
   return html`<div class="hear-drop" onDrop=${e => { if (soundsIn(e).length) { e.preventDefault(); e.stopPropagation(); bringSounds(i, soundsIn(e)); } }}>${prompt ? html`<${Prompter} i=${i} />` : l.length ? html`<${Hear} i=${i} l=${l} />` : html`<${Stage} i=${i} work />`}</div>`;
 }
 function VoiceSwitch({ i }) {
-  if (!canEngine() || !wordsIn(Secs.scriptOf(i))) return null; const l = heardOf(i), on = promptsNow(i, l); if (on && !l.length && !(S.engine.eleven.on && styleOf(voiceHome(i)).voice)) return null;
+  if (!canEngine() || !wordsIn(Secs.scriptOf(i))) return null; const l = heardOf(i), on = promptsNow(i, l); if (on && !l.length && !spokenFor(i)) return null;
   return html`<span class="pick"><button class="pill small glass" aria-pressed=${on} onClick=${() => { here().prompt = !on; draw(); }}><${Icon} n=${on ? 'headphones' : 'text-align-left'} s=${18} />${on ? l.length ? 'Zum Mithören' : 'Zum Bild' : 'Teleprompter'}</button></span>`;
 }
 
@@ -209,23 +231,35 @@ function SoundPick({ i, sec, children, cls }) { const ref = useRef(); return htm
 // The voice of a channel: which one, how fast, how lively. Stands on the Engine page (teach.js) and in the step, as long as there is none
 const VOICE_MOODS = { steady: 'Gleichmäßig', natural: 'Natürlich', lively: 'Lebendig' }, voicePace = n => Math.abs(n - 1) < .01 ? 'normal' : `${Math.round(Math.abs(n - 1) * 100)} % ${n < 1 ? 'langsamer' : 'schneller'}`;
 const EarButton = ({ k, label, get, cls = 'ear', s = 16 }) => { const me = Reel.solo?.key === k; return html`<button type="button" class=${cls + (me && !Reel.solo.on ? ' loads' : '')} aria-label=${me ? 'Anhalten' : label} title=${me ? 'Anhalten' : label} onClick=${e => { e.preventDefault(); e.stopPropagation(); Reel.one(k, get); }}><${Icon} n=${me ? 'stop-fill' : 'play-fill'} s=${s} /></button>`; };
+const VOICE_SEX = { f: 'Höher', m: 'Tiefer' }, VOICE_PITCH = { low: 'Tief', medium: 'Mittel', high: 'Hoch' }, VOICE_MODEL = { 'gemini-3.8-flash-tts': 'Beste Qualität', 'gemini-3.8-flash-lite-tts': 'Einfacher' }, VOICE_PACE = [[.75, 'Sehr langsam'], [.9, 'Langsam'], [1, 'Normal'], [1.1, 'Zügig']];
+const langName = l => { try { return new Intl.DisplayNames('de', { type: 'language' }).of(l); } catch { return l; } };
 function VoicePick({ c }) {
-  const v = styleOf(c).voice, on = S.engine.eleven.on, [q, setQ] = useState(''), [list, setList] = useState(null), [bad, setBad] = useState(null), [open, setOpen] = useState(false), [pace, setPace] = useState(null), [line, setLine] = useState(null), show = on && c && canEngine() && (!v || open);
+  const v = styleOf(c).voice, [to, setTo] = useState(null), by = to || (v ? Spoken.byOf(v) : 'gemini'), google = by === 'gemini', on = !!S.engine[by]?.on, other = !!v && Spoken.byOf(v) !== by, [q, setQ] = useState(''), [f, setF] = useState({ sex: '', pitch: '', lang: '' }), [got, setGot] = useState(null), [bad, setBad] = useState(null), [open, setOpen] = useState(false), [pace, setPace] = useState(null), [manner, setManner] = useState(null), [line, setLine] = useState(null), show = on && c && canEngine() && (!v || open || other), list = got?.by === by ? got.list : null;
   useEffect(() => () => Reel.hush(), []);
-  useEffect(() => { if (!show) return; let off = false; const t = setTimeout(() => engine('voice', 'voices', q).then(l => { if (!off) { setList(l); setBad(null); } }, e => { if (!off) { setList([]); setBad(e.message.replace(/^Error invoking.*?Error: /, '')); } }), q ? 350 : 0); return () => { off = true; clearTimeout(t); }; }, [show, q]);
+  useEffect(() => { if (!show) return; let off = false; const t = setTimeout(() => engine('voice', 'voices', q, by, f).then(l => { if (!off) { setGot({ by, ...l }); setBad(null); } }, e => { if (!off) { setGot({ by, list: [], more: 0, langs: [] }); setBad(e.message.replace(/^Error invoking.*?Error: /, '')); } }), q ? 350 : 0); return () => { off = true; clearTimeout(t); }; }, [show, q, by, f.sex, f.pitch, f.lang]);
   if (!c || !canEngine()) return null;
-  if (!on) return html`<div class="vox-off"><p>Verbinde ElevenLabs, dann kannst du hier eine Stimme aussuchen.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'eleven' })}>Verbinden</button></div>`;
-  const put = x => engine('teach', 'voice', c.id, x).catch(say), set = Spoken.settings(v), tune = s => put({ ...v, settings: { ...set, ...s } }), speed = pace ?? set.speed;
-  const take = x => { const was = v; put({ id: x.id, name: x.name, settings: set }); setOpen(false); setQ(''); if (was && was.id !== x.id) toast(`${x.name} spricht ab jetzt`, () => put(was)); };
+  const whose = (S.engine.eleven.on || (v && Spoken.byOf(v) === 'eleven')) && html`<div class="voice-by"><${Seg} label="Wer die Stimme macht" value=${by} options=${[['gemini', 'Google'], ['eleven', 'ElevenLabs']]} onPick=${k => { Reel.hush(); setTo(k); setQ(''); }} /></div>`;
+  if (!on) return html`<div class="voice">${whose}<div class="vox-off"><p>${google ? 'Verbinde Google, dann kannst du hier kostenlos eine Stimme aussuchen.' : 'Verbinde ElevenLabs, dann kannst du hier eine Stimme aussuchen.'}</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: by })}>Verbinden</button></div></div>`;
+  const put = x => engine('teach', 'voice', c.id, x).catch(say), set = Spoken.settings(v), tune = s => put({ ...v, settings: { ...set, ...s } }), speed = pace ?? set.speed, model = Spoken.modelOf(v), near = VOICE_PACE.reduce((a, b) => Math.abs(b[0] - speed) < Math.abs(a[0] - speed) ? b : a)[0];
+  const take = x => { const was = v; put({ id: x.id, name: x.name, by, ...(google && { model }), settings: set }); setTo(null); setOpen(false); setQ(''); if (was && (was.id !== x.id || other)) toast(`${x.name} spricht ab jetzt`, () => put(was)); };
   const some = D().items.find(i => voiceHome(i)?.id === c.id && Secs.scriptOf(i)), first = some ? Spoken.sentences(Spoken.bare(Secs.scriptOf(some)))[0].slice(0, 200) : '', text = line ?? first, about = x => x.about || Object.values(x.labels || {}).filter(t => typeof t === 'string').slice(0, 3).join(', ').replaceAll('_', ' ');
-  return html`<div class="voice">
-    ${v && html`<div class="voice-is"><${EarButton} k=${'voice ' + v.id} label=${`${v.name} anhören`} get=${() => engine('voice', 'sample', v.id)} /><h3>${v.name}</h3><button class="quiet" aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Doch nicht' : 'Andere Stimme'}</button></div>`}
-    ${show && html`<label class="voice-find"><${Icon} n="magnifying-glass" s=${18} /><span class="sr">Stimme suchen</span><input id=${'voice-q-' + c.id} type="search" autocomplete="off" placeholder="Stimme suchen, zum Beispiel deep oder calm" value=${q} onInput=${e => setQ(e.currentTarget.value)} /></label>
-      <ul class="voice-list" role="radiogroup" aria-label="Stimme" aria-busy=${!list}>${(list || []).map(x => html`<li key=${x.id} class=${x.id === v?.id ? 'on' : null}>${x.sample ? html`<${EarButton} k=${'voice ' + x.id} label=${`${x.name} anhören`} get=${() => engine('voice', 'sample', x.id)} />` : html`<span />`}<button role="radio" aria-checked=${x.id === v?.id} onClick=${() => take(x)}><b>${x.name}</b><span>${about(x)}</span></button></li>`)}</ul>
-      ${list && !list.length && html`<p class="hint">${bad || (q ? `Zu „${q}“ gibt es bei ElevenLabs keine Stimme in deiner Sammlung.` : 'In deiner Sammlung bei ElevenLabs liegt noch keine Stimme.')}</p>`}`}
-    ${v && !open && html`<div class="voice-set"><label for=${'pace-' + c.id}>Tempo</label><input id=${'pace-' + c.id} type="range" min="0.7" max="1.2" step="0.05" value=${speed} onInput=${e => setPace(+e.currentTarget.value)} onChange=${e => tune({ speed: +e.currentTarget.value }).then(() => setPace(null))} /><output for=${'pace-' + c.id}>${voicePace(speed)}</output>
-        <span aria-hidden="true">Ausdruck</span><${Seg} label="Ausdruck" value=${Spoken.moodOf(set)} options=${Object.entries(VOICE_MOODS)} onPick=${k => tune(Spoken.MOODS[k])} /></div>
-      <form class="voice-try" onSubmit=${e => { e.preventDefault(); if (text.trim()) Reel.one('try', () => engine('voice', 'try', v.id, set, text)); }}><label class="sr" for=${'try-' + c.id}>Satz zum Ausprobieren</label><input id=${'try-' + c.id} autocomplete="off" maxlength="300" placeholder="Ein Satz zum Ausprobieren" value=${text} onInput=${e => setLine(e.currentTarget.value)} /><button class="pill small ghost" disabled=${!text.trim()}>${Reel.solo?.key === 'try' ? Reel.solo.on ? 'Anhalten' : 'Spricht gleich' : `Anhören, ${signCount(Spoken.size(text.trim()))}`}</button></form>`}
+  const hear = x => () => engine('voice', 'sample', x.id, by), pick = (k, x) => setF({ ...f, [k]: x }), says = m => m.trim() !== (set.manner || '') ? tune({ manner: m.trim() }).then(() => setManner(null)) : setManner(null), cost = Spoken.size(text.trim());
+  return html`<div class="voice">${whose}
+    ${v && !other && html`<div class="voice-is"><${EarButton} k=${'voice ' + v.id} label=${`${v.name} anhören`} get=${hear(v)} /><h3>${v.name}</h3><button class="quiet" aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Doch nicht' : 'Andere Stimme'}</button></div>`}
+    ${show && html`<label class="voice-find"><${Icon} n="magnifying-glass" s=${18} /><span class="sr">Stimme suchen</span><input id=${'voice-q-' + c.id} type="search" autocomplete="off" placeholder=${google ? 'Stimme suchen, zum Beispiel ruhig oder narrator' : 'Stimme suchen, zum Beispiel deep oder calm'} value=${q} onInput=${e => setQ(e.currentTarget.value)} /></label>
+      ${google && html`<div class="voice-by"><${Seg} label="Höhere oder tiefere Stimmen" value=${f.sex} options=${[['', 'Alle'], ...Object.entries(VOICE_SEX)]} onPick=${k => pick('sex', k)} />
+        ${got?.langs?.length > 0 && html`<label><span class="sr">Sprache der Stimme</span><select value=${f.lang} onChange=${e => pick('lang', e.currentTarget.value)}><option value="">Alle Sprachen</option><option value="all">Spricht jede Sprache</option>${got.langs.map(l => [langName(l), l]).sort((a, b) => a[0].localeCompare(b[0], 'de')).map(([n, l]) => html`<option value=${l}>${n}</option>`)}</select></label>
+        <label><span class="sr">Tonlage</span><select value=${f.pitch} onChange=${e => pick('pitch', e.currentTarget.value)}><option value="">Jede Tonlage</option>${Object.entries(VOICE_PITCH).map(([k, n]) => html`<option value=${k}>${n}</option>`)}</select></label>`}</div>`}
+      <ul class="voice-list" role="radiogroup" aria-label="Stimme" aria-busy=${!list}>${(list || []).map(x => html`<li key=${x.id} class=${x.id === v?.id && !other ? 'on' : null}>${x.sample ? html`<${EarButton} k=${'voice ' + x.id} label=${x.sample === 'made' ? `${x.name} anhören, braucht beim ersten Mal eine Anfrage` : `${x.name} anhören`} get=${hear(x)} />` : html`<span />`}<button role="radio" aria-checked=${x.id === v?.id && !other} onClick=${() => take(x)}><b>${x.name}</b><span>${about(x)}</span></button></li>`)}</ul>
+      ${got?.more > 0 && list && html`<p class="hint">Und ${num(got.more)} weitere, such oder wähle genauer.</p>`}${got?.bad && list && html`<p class="hint">${got.bad} Deshalb stehen hier nur die Grundstimmen.</p>`}
+      ${list && !list.length && html`<p class="hint">${bad || (google ? 'Dazu gibt es bei Google keine Stimme.' : q ? `Zu „${q}“ gibt es bei ElevenLabs keine Stimme in deiner Sammlung.` : 'In deiner Sammlung bei ElevenLabs liegt noch keine Stimme.')}</p>`}`}
+    ${v && !open && !other && html`${google ? html`<div class="voice-set voice-lines"><label for=${'manner-' + c.id}>Stil</label><input id=${'manner-' + c.id} class="voice-manner" autocomplete="off" maxlength=${Spoken.MANNER} placeholder="Auf Englisch, zum Beispiel calm, dark, intimate" value=${manner ?? set.manner ?? ''} onInput=${e => setManner(e.currentTarget.value)} onChange=${e => says(e.currentTarget.value)} />
+        <span aria-hidden="true">Tempo</span><${Seg} label="Tempo" value=${near} options=${VOICE_PACE} onPick=${k => tune({ speed: k })} />
+        <span aria-hidden="true">Ausdruck</span><${Seg} label="Ausdruck" value=${Spoken.moodOf(set)} options=${Object.entries(VOICE_MOODS)} onPick=${k => tune(Spoken.MOODS[k])} />
+        <span aria-hidden="true">Modell</span><div><${Seg} label="Modell" value=${model} options=${Object.entries(VOICE_MODEL)} onPick=${k => put({ ...v, model: k })} /><p class="hint">Jedes Modell hat bei Google seine eigene Tagesmenge.</p></div></div>`
+      : html`<div class="voice-set"><label for=${'pace-' + c.id}>Tempo</label><input id=${'pace-' + c.id} type="range" min="0.7" max="1.2" step="0.05" value=${speed} onInput=${e => setPace(+e.currentTarget.value)} onChange=${e => tune({ speed: +e.currentTarget.value }).then(() => setPace(null))} /><output for=${'pace-' + c.id}>${voicePace(speed)}</output>
+        <span aria-hidden="true">Ausdruck</span><${Seg} label="Ausdruck" value=${Spoken.moodOf(set)} options=${Object.entries(VOICE_MOODS)} onPick=${k => tune(Spoken.MOODS[k])} /></div>`}
+      <form class="voice-try" onSubmit=${e => { e.preventDefault(); if (text.trim()) Reel.one('try', () => engine('voice', 'try', v, { ...set, ...(manner != null && { manner }) }, text)); }}><label class="sr" for=${'try-' + c.id}>Satz zum Ausprobieren</label><input id=${'try-' + c.id} autocomplete="off" maxlength="300" placeholder="Ein Satz zum Ausprobieren" value=${text} onInput=${e => setLine(e.currentTarget.value)} /><button class="pill small ghost" disabled=${!text.trim()}>${Reel.solo?.key === 'try' ? Reel.solo.on ? 'Anhalten' : 'Spricht gleich' : google ? 'Anhören, eine Anfrage' : `Anhören, ${signCount(cost)}`}</button></form>`}
   </div>`;
 }
 
@@ -243,18 +277,21 @@ function VoiceStep({ i }) {
 }
 // Who speaks: one line, once it is settled
 function VoiceWho({ i }) {
-  const c = voiceHome(i), v = styleOf(c).voice, [open, setOpen] = useState(false); if (!S.style[c?.id]) return null; if (!S.engine.eleven.on) return html`<div class="vox-who vox-off"><p>Verbinde ElevenLabs, dann spricht eine Stimme dein Skript ein. Was du selbst aufnimmst, kannst du auch so in die Abschnitte ziehen.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'eleven' })}>Verbinden</button></div>`;
+  const c = voiceHome(i), v = styleOf(c).voice, [open, setOpen] = useState(false); if (!S.style[c?.id]) return null; if (!voiceOn(v)) return html`<div class="vox-who vox-off"><p>Verbinde Google, dann spricht eine Stimme dein Skript ein. Was du selbst aufnimmst, kannst du auch so in die Abschnitte ziehen.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'gemini' })}>Verbinden</button></div>`;
   if (!v) return html`<div class="vox-who"><h3 class="sub">Wer soll sprechen?</h3><${VoicePick} c=${c} /></div>`;
   return html`<div class="vox-who">${open ? html`<${VoicePick} c=${c} />` : null}<button class="quiet" aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Fertig' : html`<${Icon} n="user-sound" s=${20} />Es spricht ${v.name}<${Icon} n="caret-down" s=${14} />`}</button></div>`;
 }
+// What a list of sections takes at Google, which counts requests and not characters. How many a day it allows is known only once they were used up
+const geminiLeft = m => { const g = S.engine.gemini, of = g?.limit?.[m]; return of ? Math.max(0, of - (g.used?.[m] || 0)) : null; };
+const byWhom = (v, l) => { if (Spoken.byOf(v) !== 'gemini') return ''; const n = Spoken.rounds(l.map(r => r.size)), left = geminiLeft(Spoken.modelOf(v)); return `, ungefähr ${n === 1 ? 'eine Anfrage' : `${n} Anfragen`} an Google${left != null && left < n ? `. Heute ${left === 1 ? 'ist noch eine' : left ? `sind noch ${left}` : 'ist keine mehr'} frei, der Rest folgt von selbst am nächsten Tag.` : ''}`; };
 // What is still to be recorded, how many characters it takes, and the button
 function VoiceGo({ i, rows }) {
-  const v = styleOf(voiceHome(i)).voice; if (!S.engine.eleven.on || !v) return null;
-  const none = rows.filter(r => r.says === 'none'), old = rows.filter(r => r.says === 'old' && !r.t.own), need = [...none, ...old], stale = rows.filter(r => r.says === 'old' && r.t.own), other = rows.filter(r => r.says === 'ok' && r.other), n = voiceSize(need), left = signsLeft(), of = (n, one, many) => n === 1 ? one : many.replace('#', n);
+  const v = styleOf(voiceHome(i)).voice; if (!v || !voiceOn(v)) return null;
+  const none = rows.filter(r => r.says === 'none'), old = rows.filter(r => r.says === 'old' && !r.t.own), need = [...none, ...old], stale = rows.filter(r => r.says === 'old' && r.t.own), other = rows.filter(r => r.says === 'ok' && r.other), n = voiceSize(need), left = signsLeft(v), of = (n, one, many) => n === 1 ? one : many.replace('#', n);
   const what = none.length === rows.length ? 'Das ganze Skript' : !none.length ? of(old.length, 'Ein Abschnitt hat sich seit der Aufnahme geändert', '# Abschnitte haben sich seit der Aufnahme geändert') : `${of(none.length, 'Noch ein Abschnitt', 'Noch # Abschnitte')}${old.length ? `, dazu ${of(old.length, 'ein geänderter', '# geänderte')}` : ''}`;
-  const short = n => left != null && left < n ? `. Dir fehlen dafür ${signCount(n - left)}, dann hält die Aufnahme an und wartet.` : '', skript = () => { here().step = 'skript'; draw(); };
-  return html`${need.length > 0 && html`<div class="vox-go"><p><b>${what}</b><span>${signCount(n)}${short(n)}</span></p>${approved(i, 'skript') ? html`<button class="pill" onClick=${() => please('voice', 'start', i.id)}>${none.length ? 'Aufnehmen' : 'Neu aufnehmen'}</button>` : html`<button class="pill ghost" onClick=${skript}>Zuerst das Skript freigeben</button>`}</div>`}
-    ${other.length > 0 && !need.length && html`<div class="vox-go calm"><p><b>${of(other.length, 'Ein Abschnitt klingt', '# Abschnitte klingen')} noch wie vor der Änderung an der Stimme</b><span>${signCount(voiceSize(other))}${short(voiceSize(other))}</span></p><button class="pill ghost" disabled=${!approved(i, 'skript')} onClick=${() => please('voice', 'start', i.id, other.map(r => r.s.id))}>Neu aufnehmen</button></div>`}
+  const short = n => left != null && left < n ? `. Dir fehlen dafür ${signCount(n - left)}, dann hält die Aufnahme an und wartet.` : '', takes = l => byWhom(v, l), skript = () => { here().step = 'skript'; draw(); };
+  return html`${need.length > 0 && html`<div class="vox-go"><p><b>${what}</b><span>${signCount(n)}${takes(need)}${short(n)}</span></p>${approved(i, 'skript') ? html`<button class="pill" onClick=${() => please('voice', 'start', i.id)}>${none.length ? 'Aufnehmen' : 'Neu aufnehmen'}</button>` : html`<button class="pill ghost" onClick=${skript}>Zuerst das Skript freigeben</button>`}</div>`}
+    ${other.length > 0 && !need.length && html`<div class="vox-go calm"><p><b>${of(other.length, 'Ein Abschnitt klingt', '# Abschnitte klingen')} noch wie vor der Änderung an der Stimme</b><span>${signCount(voiceSize(other))}${takes(other)}${short(voiceSize(other))}</span></p><button class="pill ghost" disabled=${!approved(i, 'skript')} onClick=${() => please('voice', 'start', i.id, other.map(r => r.s.id))}>Neu aufnehmen</button></div>`}
     ${stale.length > 0 && html`<p class="vox-note">${stale.map(r => r.s.name).join(', ')}: Der Text hat sich geändert, seit du ihn gesprochen hast.</p>`}`;
 }
 const VOX = { now: 'spricht gerade', next: 'wartet', old: 'Text geändert' };
@@ -267,7 +304,7 @@ function VoiceRow({ i, r, some, open, over }) {
     <button class="vox-text" aria-expanded=${open} aria-label=${open ? `${s.name} zuklappen` : null} onClick=${more}><b>${s.name}</b><span>${open ? html`<${VoiceCues} text=${t?.own ? s.text : r.text} />` : text}</span></button>
     <span class="vox-end">${t?.own && html`<${Icon} n="microphone" s=${15} /><span class="sr">Deine Aufnahme</span>`}${VOX[says] ? html`<em>${VOX[says]}</em>` : t ? clock(t.dur) : some ? html`<em>fehlt</em>` : ''}</span>
     ${open && html`<div class="vox-more"><div class="vox-acts">
-        ${says === 'now' || says === 'next' ? html`<button class="pill small ghost" onClick=${() => please('voice', 'skip', i.id, s.id)}>Doch nicht aufnehmen</button>` : S.engine.eleven.on && styleOf(voiceHome(i)).voice && approved(i, 'skript') && html`<button class="pill small ghost" title=${signCount(r.size)} onClick=${() => please('voice', 'start', i.id, [s.id])}>${!t ? 'Aufnehmen' : t.own ? 'Von der Stimme sprechen lassen' : says === 'old' ? 'Neu aufnehmen' : 'Noch einmal'}</button>`}
+        ${says === 'now' || says === 'next' ? html`<button class="pill small ghost" onClick=${() => please('voice', 'skip', i.id, s.id)}>Doch nicht aufnehmen</button>` : spokenFor(i) && approved(i, 'skript') && html`<button class="pill small ghost" title=${signCount(r.size)} onClick=${() => please('voice', 'start', i.id, [s.id])}>${!t ? 'Aufnehmen' : t.own ? 'Von der Stimme sprechen lassen' : says === 'old' ? 'Neu aufnehmen' : 'Noch einmal'}</button>`}
         ${!t?.own && html`<button class="pill small ghost" onClick=${talk}>Im Gespräch ändern</button>`}<${SoundPick} i=${i} sec=${s.id} cls="pill small ghost">Eigene Aufnahme</${SoundPick}>${t && !t.own && html`<${Rate} key=${t.id} i=${i} step="stimme" id=${t.id} what=${`${s.name}, spoken by ${t.how?.voice?.name || 'the voice'}: ${t.how?.text || t.text}`} />`}</div>
       ${t && html`<p class="vox-gap"><label for=${'gap-' + s.id}>Stille danach</label><input id=${'gap-' + s.id} type="range" min="0" max="4" step="0.1" value=${hold} onInput=${e => setGap(+e.currentTarget.value)} onChange=${e => please('voice', 'gap', i.id, s.id, +e.currentTarget.value).then(() => setGap(null))} /><output for=${'gap-' + s.id}>${stillFor(hold)}</output>${t.how?.gap != null && html`<button class="quiet" onClick=${() => please('voice', 'gap', i.id, s.id, null)}>Wieder wie von selbst</button>`}</p>`}
       ${before.length > 0 && html`<h4>Frühere Aufnahmen</h4><ul class="vox-past">${before.map(x => html`<li key=${x.id}>${x.url ? html`<${EarButton} k=${x.id} label="Anhören" get=${() => x.url} s=${14} />` : html`<span />`}<p><b>${dayDiff(x.at) === 0 ? fTime(x.at) : fShort(x.at)}</b><span>${kind(x)}</span></p><span>${clock(x.dur)}</span><button class="pill small ghost" disabled=${!x.url} onClick=${() => please('voice', 'use', i.id, s.id, x.id)}>Diese nehmen</button></li>`)}</ul>`}</div>`}</li>`;
@@ -276,7 +313,7 @@ function VoiceRow({ i, r, some, open, over }) {
 /* ---------- the conversation ---------- */
 
 function VoiceOffer({ i, offer }) {
-  const by = new Map(Secs.numbered(Secs.secsOf(i)).map(s => [s.id, s])), l = offer.secs || [], few = l.length <= 3, own = few ? l : l.filter(x => x.change), left = signsLeft(), n = offer.chars || 0, made = l.filter(x => x.seed).length;
+  const by = new Map(Secs.numbered(Secs.secsOf(i)).map(s => [s.id, s])), l = offer.secs || [], few = l.length <= 3, own = few ? l : l.filter(x => x.change), left = signsLeft(styleOf(voiceHome(i)).voice), n = offer.chars || 0, made = l.filter(x => x.seed).length;
   return html`<p><b>${offer.label}</b></p><ul class="vox-offer">${!few && html`<li><b>${l.length === voiceRows(i).length ? `Alle ${l.length} Abschnitte` : `${l.length} Abschnitte`}</b>${l[0].text ? html`<p><${VoiceCues} text=${Spoken.lead(l[0].text)} />${l[0].tune?.speed ? ` ${voicePace(l[0].tune.speed)}` : ''}</p>` : ''}</li>`}
       ${own.slice(0, 4).map(x => html`<li key=${x.id}><b>${by.get(x.id)?.name || 'Gestrichen'}</b>${x.change && html`<span>${x.change}</span>`}${x.text && html`<p><${VoiceCues} text=${x.text} /></p>`}${x.gap != null && !x.change && html`<span>Stille danach: ${stillFor(x.gap)}</span>`}</li>`)}</ul>
     ${offer.lost && html`<p>${offer.lost.join(', ')} bleibt, dort hätte sich der Wortlaut geändert.</p>`}<p class="vox-cost">${made ? `${signCount(n)} für ${made === 1 ? 'eine neue Aufnahme' : `${made} neue Aufnahmen`}` : 'Kostet nichts, nur die Stille ändert sich'}${offer.state === 'open' && left != null && left < n ? `. Dir fehlen dafür ${signCount(n - left)}` : ''}</p>`;

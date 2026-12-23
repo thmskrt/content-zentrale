@@ -7,7 +7,7 @@ const loud = f => +/I:\s+(-?[\d.]+)/.exec(spawnSync('ffmpeg', ['-i', f, '-af', '
 const look = (f, at) => { const b = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(at), '-i', f, '-frames:v', '1', '-vf', 'scale=64:36,format=gray', '-f', 'rawvideo', '-']); return Math.max(...b) - Math.min(...b); };
 
 (async () => {
-  const t = await require('./help.js')('way', { size: { width: 1440, height: 1000 } }), { T, ok, w, p, f } = t, t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s';
+  const t = await require('./help.js')('way', { on: ['claude', 'eleven', 'gemini', 'bilder'], size: { width: 1440, height: 1000 } }), { T, ok, w, p, f } = t, t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s';
   const calm = (ms = 60000) => t.until(() => !S.jobs.some(j => isWorking(j)), null, ms), tasks = () => f.asked.map(a => a.task), said = kind => f.spoken.filter(s => s.kind === kind), step = n => T('.scrub .seg').filter({ hasText: n }).first().click().then(() => w(500));
   const errors = () => t.run(() => S.jobs.filter(isStuck).map(j => `${j.kind}: ${j.error.text}`).join(' | '));
   const main = () => T('.tool').innerText().then(x => x.replace(/\s+/g, ' ').slice(0, 260));
@@ -31,7 +31,7 @@ const look = (f, at) => { const b = execFileSync('ffmpeg', ['-v', 'error', '-ss'
 
   /* 8: the voice */
   ok('then the voice', await t.run(() => here().step) === 'stimme'); await t.until(() => document.querySelectorAll('.voice-list li').length > 1); await t.shot('8-stimme'); await T('.voice-list [role=radio]').first().click(); await T('.vox-go .pill').waitFor(); await w(300); await T('.vox-go .pill').click();
-  ok('every section is spoken', await t.until(n => document.querySelectorAll('.vox-row.v-ok').length === n, secs.length, 40000)); await calm(); ok('each once ' + said('speech').length, said('speech').length === secs.length); await t.shot('9-gesprochen'); console.log('     ' + at());
+  ok('every section is spoken', await t.until(n => document.querySelectorAll('.vox-row.v-ok').length === n, secs.length, 40000)); await calm(); ok('few requests to Google ' + said('google').length, said('google').length > 0 && said('google').length < secs.length && !said('speech').length); await t.shot('9-gesprochen'); console.log('     ' + at());
 
   /* 9: the scenes, sounds and music, approval three */
   await T('.tool-head .pill').last().click(); await w(600); ok('then the cut ' + await t.run(() => here().step), await t.run(() => here().step) === 'schnitt'); await t.shot('10-schnitt'); await T('.vox-go .pill').first().click();
@@ -47,7 +47,7 @@ const look = (f, at) => { const b = execFileSync('ffmpeg', ['-v', 'error', '-ss'
 
   /* the folder */
   const files = t.files(); console.log(files.map(x => '     ' + x).join('\n')); const base = 'LAW OF ATTRACTION', here = files.map(x => x.split('/').slice(2).join('/'));
-  ok('Vocal', String(here.filter(x => x.startsWith('Vocal/'))) === String(secs.map(s => `Vocal/${s.name} ${base} SKRIPT.mp3`))); ok('Szenen', secs.every(s => here.includes(`Szenen/${s.name} ${base} SZENE.mp4`))); ok('Fertig', here.includes(`Fertig/${base}.mp4`) && here.includes(`Fertig/${base}.srt`)); ok('Skript and Thumbnail', here.some(x => x.startsWith('Skript/')) && here.some(x => x.startsWith('Thumbnail/')));
+  ok('Vocal', String(here.filter(x => x.startsWith('Vocal/'))) === String(secs.map(s => `Vocal/${s.name} ${base} SKRIPT.wav`))); ok('Szenen', secs.every(s => here.includes(`Szenen/${s.name} ${base} SZENE.mp4`))); ok('Fertig', here.includes(`Fertig/${base}.mp4`) && here.includes(`Fertig/${base}.srt`)); ok('Skript and Thumbnail', here.some(x => x.startsWith('Skript/')) && here.some(x => x.startsWith('Thumbnail/')));
   ok('no leftovers', !files.some(x => /\.(teil|neu|tmp)$/.test(x)) && !fs.readdirSync(t.folder).some(x => /\.(teil|neu)$/.test(x))); console.log('     asked: ' + tasks().join(' ')); console.log(`     painted ${f.paint.length}, spoken ${f.spoken.length}, ${(await t.run(() => S.engine.claude.spent))} $`);
   await t.end();
 })();
