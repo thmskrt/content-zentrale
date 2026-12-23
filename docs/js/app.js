@@ -1,7 +1,7 @@
 // Puts the page together, handles keys and the address bar.
 
 function App() {
-  const v = S.tab === 'neu' ? NewTab : { start: Start, plan: Plan, analyse: Analyse, radar: Radar, video: Video }[here().v] || Start;
+  const v = S.tab === 'neu' ? NewTab : { start: Start, plan: Plan, analyse: Analyse, radar: Radar, engine: EnginePage, video: Video }[here().v] || Start;
   if (S.gate) return html`<${S.gate} />`;
   return html`<${Guide} />
     <main id="main" tabindex="-1" aria-labelledby=${'tab-' + S.tab}><${v} key=${S.mode + S.tab + here().v + (here().id || '')} /></main>
@@ -26,6 +26,7 @@ addEventListener('keydown', e => {
 
 const MENU = {
   start: () => go({ v: 'start' }, 'alle'), make: () => { const c = chan(S.tab); go({ v: 'start' }, c?.own ? c.id : ownOpen()[0]?.id || 'neu'); },
+  engine: () => { const c = chan(S.tab); go({ v: 'engine' }, c?.own ? c.id : ownOpen()[0]?.id || 'neu'); },
   create: () => openSheet({ type: 'create' }), search: () => openSheet({ type: 'search' }), connect: (type = 'connect') => { const show = () => openSheet({ type }); if (S.mode === 'demo') { setMode('own'); setTimeout(show, 500); } else show(); },
   phone: () => MENU.connect('phone'),
   tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), close: closeCurrent, demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),

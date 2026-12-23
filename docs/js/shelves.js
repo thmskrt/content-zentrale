@@ -24,7 +24,7 @@ function Shelves({ c, not }) {
 
 function begin(i) {
   const before = beginItem(i), p = i.posts[0]; openVideo(i.id, 'idee');
-  toast(p ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
+  toast(p?.at ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
 }
 // The shape of the picture tells a Short from a video. Where a channel only has one kind, no word is needed either
 const Idea = ({ i, c }) => html`<article class=${'spark' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id}>
@@ -75,7 +75,7 @@ function plateOf(title, clip) {
   const p = { box: `0 0 ${W} ${H}`, art: (by || SCENES[n])[1](W, H, r, x) }; plates.set(key, p); return p;
 }
 function Plate({ i }) {
-  const p = plateOf(i.title || '', i.kind === 'clip'), now = !!i.id && S.images.now === i.id;
+  const p = plateOf(i.title || '', i.kind === 'clip'), now = !!i.id && (S.images.now === i.id || !!jobFor(i, 'cover') && isWorking(jobFor(i, 'cover')));
   return html`<span class=${'nopic' + (now ? ' painting' : '')}><svg viewBox=${p.box} preserveAspectRatio="xMidYMid slice" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: p.art }} />${now && html`<em>Wird gemalt</em>`}</span>`;
 }
 

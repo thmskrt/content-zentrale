@@ -31,8 +31,12 @@ const sorted = (list, of, down) => list.map(i => [of(i), i]).sort(([a], [b]) => 
 
 /* ---------- production ---------- */
 
-const stepsOf = i => STEPS[i.kind];
-const share = (i, s) => { const l = i.tasks?.[s] || []; return l.length ? l.filter(t => t.done).length / l.length : 0; };
+// A Short that is not cut from a video goes the whole way, like a video. A clip from one, or one begun that way, starts with its moment
+const isShort = i => i.kind === 'clip' && !i.parent && !i.quote && !i.tasks?.moment?.some(t => t.done);
+const stepsOf = i => STEPS[isShort(i) ? 'short' : i.kind];
+// The tasks of a step. An older Short has none for the new steps yet, it gets the usual ones as soon as one is touched
+const tasksOf = (i, s) => i.tasks?.[s] || (isShort(i) ? tasksFor('short')[s] : null) || [];
+const share = (i, s) => { const l = tasksOf(i, s); return l.length ? l.filter(t => t.done).length / l.length : 0; };
 const stepNow = i => stepsOf(i).find(s => share(i, s.id) < 1) || null;
 
 const wordsIn = t => (t || '').trim() ? t.trim().split(/\s+/).length : 0;
@@ -78,7 +82,7 @@ function act(change, kind, after) {
   const run = () => { change(); draw(); after?.(); };
   // From tab to tab nothing is frozen: the next click counts even while things still move
   if (kind === 'tab' || kind === 'section') {
-    const l = kind === 'tab' ? ['alle', ...openTabs().map(c => c.id), 'neu'] : SECTIONS.map(s => s[0]), at = () => { const h = here(); return l.indexOf(kind === 'tab' ? S.tab : h.v === 'video' ? h.back || 'start' : h.v); };
+    const l = kind === 'tab' ? ['alle', ...openTabs().map(c => c.id), 'neu'] : [...SECTIONS.map(s => s[0]), 'engine'], at = () => { const h = here(); return l.indexOf(kind === 'tab' ? S.tab : h.v === 'video' ? h.back || 'start' : h.v); };
     const from = at(), turn = turnPage(); run(); turn?.(Math.sign(at() - from) || 1, kind === 'section'); return null;
   }
   if (kind === 'move' && document.startViewTransition && !calm.matches && document.visibilityState === 'visible') {
@@ -126,11 +130,12 @@ function closeVideo() {
 }
 
 function readHash() {
-  const m = /^#([A-Za-z0-9]+)-(start|plan|analyse|radar|video-([A-Za-z0-9]+))$/.exec(location.hash);
+  const m = /^#([A-Za-z0-9]+)-(start|plan|analyse|radar|engine|video-([A-Za-z0-9]+))$/.exec(location.hash);
   if (!m) return false;
   const [, tab, v, id] = m;
   if (tab !== 'alle' && tab !== 'neu' && !chan(tab)?.open) return false;
   if (id && !item(id)) return false;
+  if (v === 'engine' && !(canEngine() && chan(tab)?.own)) return false;
   S.tab = tab; const h = here(); h.v = id ? 'video' : v; if (id) h.id = id; else delete h.id;
   return true;
 }
@@ -155,7 +160,7 @@ const own = {
       // The real channel is offered from the start. It is stored with the first change to it.
       if (!S.own.channels.length) S.own.channels = [{ id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: 1 }];
       S.own.brands = [{ id: 'ant', name: 'The Antagonist', logo: 'img/logo.svg' }];
-      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.images = d.images || {}; S.gate = d.gate; takeYt(d.yt);
+      S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.images = d.images || {}; takeEngine(d); S.gate = d.gate; takeYt(d.yt);
       if (d.waits) { S.waits = { version: d.waits }; draw(); } else if (d.news) toast(d.news.notes[0] ? `Neu: ${d.news.notes[0]}` : `Aktualisiert auf ${d.news.version}`);
     } catch { S.own.state = 'lost'; draw(); }
   },
@@ -180,26 +185,45 @@ const saveChannels = () => { if (S.mode === 'own') S.own.channels.forEach((c, k)
 
 /* ---------- actions on entries ---------- */
 
-// Next free release slot. What a channel lives on (videos, elsewhere clips) follows its rhythm, a Short beside the videos takes the next day without one.
-function freeSlot(ch, kind) {
-  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = D().items.filter(i => i.kind === k).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at).sort();
+// Every date on a channel, without the one (now) that the entry in question has itself
+function datesOn(ch, now, kind) { const l = D().items.filter(i => !kind || i.kind === kind).flatMap(i => i.posts).filter(p => p.ch === ch && p.at).map(p => p.at), k = l.indexOf(now); if (k >= 0) l.splice(k, 1); return l; }
+// Next free release slot, only ever offered, never set by itself. What a channel lives on (videos, elsewhere clips) follows its rhythm, a Short beside the videos takes the next day without one.
+// now: the date the entry has already, it is not in its own way
+function freeSlot(ch, kind, now) {
+  const c = chan(ch), main = c && !PLATFORMS[c.p].wide ? 'clip' : 'long', k = kind || main; const planned = datesOn(ch, now, k).sort();
   if (k !== main) { const busy = new Set(planned.map(a => a.slice(0, 10))); let d = at(addDays(TODAY, 1), '18:00'); while (busy.has(iso(d).slice(0, 10))) d = addDays(d, 1); return iso(d); }
   const last = planned.at(-1); const gap = Math.max(1, Math.round(7 / (c?.takt || 1)));
   let d = last ? addDays(new Date(last), gap) : at(addDays(TODAY, gap), main === 'long' ? '17:00' : '18:00');
+  if (last && last.slice(14, 16) % 15) d = at(d, hourOf(k)); // it went out when it was ready, that is nobody's hour
   while (d < new Date()) d = addDays(d, gap);
   return iso(d);
 }
-function addItem({ title, kind = 'long', state = 'idea', ch, from, cover = null, date }) {
-  const o = { id: uid(), kind, title, titles: [title], cover, state, posts: [], tasks: tasksFor(kind), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: iso(new Date()), ...(from && { from }), ...(ch && { home: ch }) };
-  if (date && ch) o.posts = [{ ch, at: date }];
+// The hour something comes out when nobody has said another one
+const hourOf = kind => kind === 'long' ? '17:00' : '18:00';
+// A place without a date is { ch, at: null }, for the person that is "TBD". Work has its place from the start, an idea only gets one with a date.
+function addItem({ title, kind = 'long', state = 'idea', ch, from, cover = null, date, parent }) {
+  const o = { id: uid(), kind, title, topic: title, titles: [title], cover, state, posts: [], tasks: tasksFor(kind === 'clip' && !parent ? 'short' : kind), premise: '', why: '', script: '', note: '', desc: '', moments: [], made: iso(new Date()), ...(from && { from }), ...(parent && { parent }), ...(ch && { home: ch }) };
+  if (ch && (date || state !== 'idea')) o.posts = [{ ch, at: date || null }];
   const r = from && D().radar.find(x => x.id === from); if (r?.auto && !r.kept) { r.kept = true; own.save('radar', r); }
   D().items.unshift(o); save(o); return o;
 }
 function beginItem(o) {
   const ch = o.home || (chan(S.tab)?.own ? S.tab : D().channels.find(c => c.own && PLATFORMS[c.p].wide)?.id) || D().channels.find(c => c.own)?.id;
   const before = { state: o.state, posts: o.posts };
-  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: freeSlot(ch, o.kind) }];
+  o.state = 'work'; if (!o.posts.length && ch) o.posts = [{ ch, at: null }];
   save(o); return before;
+}
+// The places the current tab is about and that belong together: those of the next date, otherwise those without one.
+// An entry without any place has that of its channel
+function placesOf(i) {
+  const here = postsIn(i), l = here.length ? here : i.posts, at = l.reduce((a, p) => p.at && (!a || p.at < a) ? p.at : a, null), chs = l.filter(p => (p.at || null) === at).map(p => p.ch), home = homeOf(i);
+  return { at, chs: chs.length || !home ? chs : [home] };
+}
+// Gives places a date, or null for TBD. Answers how to take it back
+function setDate(i, chs, to) {
+  const was = chs.map(ch => { const p = i.posts.find(p => p.ch === ch); return [ch, p && (p.at || null)]; });
+  for (const ch of chs) { const p = i.posts.find(p => p.ch === ch); if (p) p.at = to; else if (to) i.posts.push({ ch, at: to }); }
+  save(i); return () => { for (const [ch, at] of was) { const k = i.posts.findIndex(p => p.ch === ch); if (k < 0) continue; if (at === undefined) i.posts.splice(k, 1); else i.posts[k].at = at; } save(i); };
 }
 function removeItem(o) {
   const list = D().items, k = list.indexOf(o); if (k < 0) return; list.splice(k, 1); own.drop('items', o.id);

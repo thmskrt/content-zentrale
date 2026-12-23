@@ -7,27 +7,29 @@ const oneOf = p => ({ Shorts: 'Short', Reels: 'Reel', Clips: 'Clip', Videos: 'Cl
 const mainOf = c => c && !PLATFORMS[c.p].wide ? 'clip' : 'long';
 const kindsFor = c => [['idea', 'Idee'], ['clip', c ? oneOf(c.p) : 'Clip'], ...(mainOf(c) === 'long' ? [['long', 'Video']] : [])];
 
-// The one way in. An idea is kept and shows up in its shelf, a clip or video gets a date and opens on its work page.
-function makeItem({ title, kind, c, from, date }) {
-  const idea = kind === 'idea', k = idea ? mainOf(c) : kind, ch = c?.id;
-  const o = addItem({ title, kind: k, state: idea ? 'idea' : 'work', ch, from, date: date || (!idea && ch ? freeSlot(ch, k) : undefined) });
+// The one way in. An idea is kept and shows up in its shelf, a clip or video opens on its work page. Without a date of the person's own it is TBD.
+// pen: the engine shall look for titles, so an idea opens as well
+function makeItem({ title, kind, c, from, date, pen }) {
+  const idea = kind === 'idea', o = addItem({ title, kind: idea ? mainOf(c) : kind, state: idea ? 'idea' : 'work', ch: c?.id, from, date });
+  if (pen) { S.sheet = null; openVideo(o.id, 'idee'); pitch(o); return; }
   if (!idea) { S.sheet = null; openVideo(o.id); return; }
   if (S.sheet) closeSheet(); toast(c ? `Idee für ${tabName(c)} gespeichert` : 'Als Idee gespeichert');
 }
 
 // One field, a choice of what it becomes, one button. The line between them says for whom and when.
-// h keeps what is typed and chosen, so that a tab still has it when one comes back.
-function Composer({ c, id, h, from, date, focus }) {
+// h keeps what is typed and chosen (text, kind, at), so that a tab still has it when one comes back.
+function Composer({ c, id, h, from, focus }) {
   const [, again] = useState(0), kinds = kindsFor(c), kind = kinds.some(k => k[0] === h.kind) ? h.kind : h.kind === 'long' ? 'clip' : 'idea', text = h.text || '';
-  const at0 = date || (kind !== 'idea' && c && freeSlot(c.id, kind)), put = (k, v) => { h[k] = v; again(n => n + 1); };
-  const add = e => { e.preventDefault(); const title = text.trim(); if (!title) return; h.text = ''; makeItem({ title, kind, c, from, date }); again(n => n + 1); };
+  const put = (k, v) => { h[k] = v; again(n => n + 1); }, make = pen => { const title = text.trim(), date = h.at; if (!title) return; h.text = ''; h.at = null; makeItem({ title, kind, c, from, date, pen }); again(n => n + 1); }, add = e => { e.preventDefault(); make(); };
+  // Without Claude the pen leads to the connection, and back here with everything that was typed
+  const pen = () => { if (S.engine.claude.on) make(true); else openSheet({ type: 'connect', p: 'claude', back: S.sheet }); };
   return html`<form class="mk-form" onSubmit=${add}>
     <label class="sr" for=${id}>Worum geht es?</label>
-    <div class="grow mk-text"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id=${id} data-focus=${focus} rows="1" autocomplete="off" enterkeyhint="done" placeholder=${from ? 'Dein eigener Dreh' : 'Worum geht es?'} value=${text}
-      onInput=${e => put('text', e.currentTarget.value.replace(/\s*\n\s*/g, ' '))} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) add(e); }} /></div>
+    <div class="mk-top"><div class="grow mk-text"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id=${id} data-focus=${focus} rows="1" autocomplete="off" enterkeyhint="done" placeholder=${from ? 'Dein eigener Dreh' : 'Worum geht es?'} value=${text}
+      onInput=${e => put('text', e.currentTarget.value.replace(/\s*\n\s*/g, ' '))} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) add(e); }} /></div>${canEngine() && html`<${Pen} label="Titel vorschlagen lassen" disabled=${S.engine.claude.on && !text.trim()} onClick=${pen} />`}</div>
     <footer>
       <${Seg} label="Was entsteht" value=${kind} options=${kinds} onPick=${v => put('kind', v)} />
-      ${c && html`<p class="mk-to" aria-live="polite"><${Mark} p=${c.p} s=${18} /><span>Für ${tabName(c)}, <b>${at0 ? when(at0, true) : 'noch ohne Termin'}</b></span></p>`}
+      ${c && html`<div class="mk-to"><p><${Mark} p=${c.p} s=${18} />Für ${tabName(c)}</p><${Termin} key=${c.id + kind} at=${h.at} ch=${c.id} kind=${kind === 'idea' ? mainOf(c) : kind} label="Wann es erscheint" onPick=${v => put('at', v)} /></div>`}
       <button class="pill light" disabled=${!text.trim()}>Erstellen</button>
     </footer>
   </form>`;
@@ -48,7 +50,7 @@ function Create({ c }) {
 /* ---------- what is being made ---------- */
 
 function due(i, brief) {
-  const p = nextPost(i); if (!p) return 'Noch ohne Termin'; if (p.at > iso(new Date())) return when(p.at, !brief);
+  const p = nextPost(i); if (!p) return 'TBD'; if (p.at > iso(new Date())) return when(p.at, !brief);
   const n = dayDiff(p.at); return `Überfällig seit ${n === 0 ? `${fTime(p.at)} Uhr` : n === -1 ? 'gestern' : `dem ${fDate(p.at)}`}`;
 }
 const goOf = i => stepNow(i)?.go || 'Veröffentlichen';
@@ -72,11 +74,11 @@ function GoOn({ list: [i, ...rest] }) {
 
 // The big picture on top of the work page, with the way into every step
 function Stage({ i, children, cls = '' }) {
-  const p = nextPost(i), h = here(), clip = i.kind === 'clip';
+  const { at, chs } = placesOf(i), h = here(), clip = i.kind === 'clip', pic = i.base ? { ...i, id: i.id + '/', cover: i.base, drawn: isDrawn(i) && i.base } : i; // the title stands large on it, so the one without the writing of the thumbnail (pack.js)
   return html`<section class=${`stage work${clip ? ' clip' : ''}${i.cover ? '' : ' bare'} ${cls}`} data-id=${i.id}>
-    ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(i.cover, false, 480)} />`}<${Pic} key=${i.cover} i=${i} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
+    ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(pic.cover, false, 480)} />`}<${Pic} key=${pic.cover} i=${pic} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
     ${children || html`<div class="stage-in">
-      <p class="stage-when">${p ? html`${S.tab === 'alle' && html`<${Glyphs} posts=${i.posts.filter(q => q.at === p.at)} />`}${when(p.at, true)}` : i.state === 'idea' ? 'Idee' : 'Noch ohne Termin'}</p>
+      <div class="stage-when">${i.state === 'idea' && html`<span>Idee</span>`}${S.tab === 'alle' && html`<${Glyphs} posts=${chs.map(ch => ({ ch }))} />`}<${Termin} at=${at} ch=${chs[0]} kind=${i.kind} label="Wann es erscheint" onPick=${v => { setDate(i, chs, v); draw(); }} /></div>
       <h1>${i.title}</h1>
     </div>`}
     <${Scrub} i=${i} now=${h.step} onPick=${id => { h.step = id; draw(); }} />
@@ -89,11 +91,11 @@ function Stage({ i, children, cls = '' }) {
 function CreateSheet() {
   const s = S.sheet, t = chan(S.tab), ref = s.from && D().radar.find(r => r.id === s.from), fixed = chan(s.ch) || (t?.own ? t : null);
   const open = ownOpen(), list = fixed ? [] : open.length ? open : D().channels.filter(x => x.own), c = fixed || chan(s.to) || list.find(x => PLATFORMS[x.p].wide) || list[0];
-  const h = useState(() => ({ kind: s.kind || (s.date ? mainOf(c) : 'idea') }))[0];
+  const h = s.h ||= { kind: s.kind || (s.date ? mainOf(c) : 'idea'), at: s.date || null }; // kept with the sheet, so that it is still there after a way round
   return html`<${Sheet} label="Erstellen" cls="create-sheet">
     ${list.length > 1 ? html`<div class="mk-for" role="group" aria-label="Für welchen Kanal">${list.map(x => html`<button type="button" key=${x.id} aria-pressed=${x === c} onClick=${() => { s.to = x.id; draw(); }}><${Face} c=${x} s=${44} /><span><b>${PLATFORMS[x.p].name}</b>${x.name}</span></button>`)}</div>`
       : c && html`<div class="mk-one"><b>${c.name}${'\u00a0'}<${Badge} p=${c.p} /></b></div>`}
     ${ref && html`<div class="ref"><span class="thumb"><${Pic} i=${ref} /></span><p>${ref.title}</p></div>`}
-    <${Composer} c=${c} id="new-title" h=${h} from=${s.from} date=${s.date} focus />
+    <${Composer} c=${c} id="new-title" h=${h} from=${s.from} focus />
   </${Sheet}>`;
 }

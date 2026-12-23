@@ -1,0 +1,149 @@
+// The engine as the page sees it: what it is working on, what it has made, and how one talks with it.
+// The work itself happens on the Mac (main/engine). On the iPhone and with the example entries none of this is offered.
+
+S.engine = { claude: {}, eleven: {}, painter: {} }; // connections: { on, trouble, … }
+S.jobs = [];  // what is being worked on, for all videos: { id, kind, title, item, step, about, state, text, done, error, result }
+S.work = {};  // per video: talks, takes, scenes, earlier versions (main/engine/work.js), loaded when somebody asks
+S.live = {};  // per job: something half done to show meanwhile
+
+const canEngine = () => S.mode === 'own' && !S.phone;
+// Asks the Mac. What was typed last goes first, so that the engine knows it too. please() says it when something goes wrong
+const engine = (part, what, ...a) => { own.flush(); return zentrale.engine(part, what, ...a); };
+const please = (part, what, ...a) => engine(part, what, ...a).catch(say);
+
+/* ---------- what there is ---------- */
+
+const NO_WORK = { chats: {}, rates: [], past: {}, covers: [], takes: {}, take: {}, scenes: {}, scene: {}, sound: {}, films: [] }, askedWork = new Set();
+function workOf(i) {
+  if (!S.work[i.id] && canEngine() && !askedWork.has(i.id)) { askedWork.add(i.id); zentrale.engine('work', 'get', i.id).then(w => { S.work[i.id] = w; draw(); }, () => askedWork.delete(i.id)); }
+  return S.work[i.id] || NO_WORK;
+}
+const jobsOf = (i, step, about) => S.jobs.filter(j => j.item === i.id && (!step || j.step === step) && (about === undefined || j.about === about));
+const isWorking = j => j.state === 'running' || j.state === 'waiting', isStuck = j => j.state === 'needs' || j.state === 'error';
+// The job of one kind for a video, if there is one: working or stuck
+const jobFor = (i, kind, about) => S.jobs.find(j => j.item === i.id && j.kind === kind && (about === undefined || j.about === about) && j.state !== 'ready');
+
+const takeEngine = d => { if (d.engine) S.engine = d.engine; if (d.jobs) S.jobs = d.jobs; };
+zentrale.on('engine', x => { S.engine = x; draw(); });
+zentrale.on('jobs', l => { const ids = new Set(l.map(j => j.id)); for (const id in S.live) if (!ids.has(id)) delete S.live[id]; S.jobs = l; draw(); });
+zentrale.on('work', w => { if (askedWork.has(w.id)) { S.work[w.id] = w; draw(); } });
+zentrale.on('live', ({ job, x }) => { S.live[job] = x; draw(); });
+
+/* ---------- small things every step uses ---------- */
+
+// The pen: lets the engine write something. what it does is said by the label
+const Pen = ({ label, busy, onClick, disabled }) => html`<button type="button" class=${'pen' + (busy ? ' busy' : '')} aria-label=${label} title=${label} disabled=${disabled || busy} onClick=${onClick}><${Icon} n="pen-nib" s=${20} /></button>`;
+
+const SERVICE = { claude: 'Claude', eleven: 'ElevenLabs', bilder: 'Cloudflare' };
+// How a job is doing, in one line: what happens right now, or what it is waiting for and the way out
+function JobLine({ j }) {
+  const e = j.error, again = html`<button class="pill small ghost" onClick=${() => please('jobs', 'again', j.id)}>Noch einmal</button>`, stop = html`<button class="job-x" aria-label=${`„${j.title}“ anhalten`} title="Anhalten" onClick=${() => please('jobs', 'stop', j.id)}><${Icon} n="x" s=${14} /></button>`;
+  if (j.state === 'running') return html`<div class="job" role="status"><i class="job-spin" /><p><b>${j.title}</b>${j.text && html`<span>${j.text}</span>`}</p>${stop}${j.done > 0 && html`<span class="job-bar"><b style=${`width:${j.done * 100}%`} /></span>`}</div>`;
+  if (j.state === 'waiting') return html`<div class="job" role="status"><i class="job-dot" /><p><b>${j.title}</b><span>${e ? `${e.text} ${j.until - Date.now() > 9e4 ? `Weiter ${when(new Date(j.until)).toLowerCase()} um ${fTime(j.until)}.` : 'Gleich noch einmal.'}` : 'Kommt gleich dran'}</span></p>${stop}</div>`;
+  if (!isStuck(j)) return null;
+  const go = e.kind === 'login' || e.kind === 'money' || e.kind === 'quota' || e.kind === 'limit';
+  return html`<div class="job stuck" role="status"><${Icon} n="warning-circle" s=${22} /><p><b>${j.title}</b><span>${e.text}</span></p>${go && e.service && html`<button class="pill small" onClick=${() => openSheet({ type: 'connect', p: e.service })}>${e.kind === 'login' ? 'Verbinden' : 'Ansehen'}</button>`}${e.kind !== 'ok' && again}${stop}</div>`;
+}
+// Everything that is going on in a step, except what is said elsewhere
+const JobLines = ({ i, step, not = [] }) => { const l = jobsOf(i, step).filter(j => j.state !== 'ready' && j.kind !== 'chat' && !not.includes(j.kind)); return l.length > 0 && html`<div class="jobs">${l.map(j => html`<${JobLine} key=${j.id} j=${j} />`)}</div>`; };
+
+// Thumb up or down for something the engine has made. The engine learns from it (Engine page)
+function Rate({ i, step, id, what }) {
+  const r = workOf(i).rates.find(r => r.step === step && r.ref === id), [ask, setAsk] = useState(false), [note, setNote] = useState('');
+  const put = (v, note) => { please('work', 'rate', i.id, { step, ref: id, what, v, note }); };
+  const tell = e => { e.preventDefault(); setAsk(false); if (note.trim()) put(-1, note.trim()); };
+  return html`<span class="rate"><button aria-label="Gefällt mir" title="Gefällt mir" aria-pressed=${r?.v === 1} onClick=${() => { setAsk(false); put(r?.v === 1 ? 0 : 1); }}><${Icon} n=${r?.v === 1 ? 'thumbs-up-fill' : 'thumbs-up'} s=${18} /></button>
+    <button aria-label="Gefällt mir nicht" title="Gefällt mir nicht" aria-pressed=${r?.v === -1} onClick=${() => { setNote(r?.note || ''); setAsk(r?.v !== -1); put(r?.v === -1 ? 0 : -1); }}><${Icon} n=${r?.v === -1 ? 'thumbs-down-fill' : 'thumbs-down'} s=${18} /></button>
+    ${ask && html`<form onSubmit=${tell}><label class="sr" for=${'why-' + id}>Was stört dich?</label><input id=${'why-' + id} autocomplete="off" placeholder="Was stört dich?" value=${note} onInput=${e => setNote(e.currentTarget.value)} onBlur=${tell} ref=${e => e && !e.met && (e.met = true, queueMicrotask(() => e.focus()))} /></form>`}</span>`;
+}
+
+// What the step looked like before. Going back is itself a version, so nothing is ever lost
+function Versions({ i, step }) {
+  const l = workOf(i).past[step] || [], [open, setOpen] = useState(false); if (!l.length) return null;
+  const back = v => engine('work', 'back', i.id, step, v.id).then(was => toast('Zurückgeholt', () => please('work', 'back', i.id, step, was)), say);
+  return html`<div class="past"><button class="quiet" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} n="clock-counter-clockwise" s=${16} />Frühere Fassungen</button>
+    ${open && html`<ul>${l.map(v => html`<li key=${v.id}><span>${dayDiff(v.at) === 0 ? fTime(v.at) : fShort(v.at)}</span><p>Vor „${v.why}“</p><button class="pill small ghost" onClick=${() => back(v)}>Zurückholen</button></li>`)}</ul>`}</div>`;
+}
+
+/* ---------- what is left ---------- */
+
+// What a step uses up, beside it and always as it is right now: { name, says, share } or null while a service is not connected. share: how much is gone, 0 to 1
+const QUOTA = {
+  claude: () => { const g = S.engine.claude; return g.on && { says: `${euro(g.spent).replace(' $', '')} von ${nfs.format(g.limit)} $ diesen Monat`, share: g.limit ? g.spent / g.limit : 1 }; },
+  eleven: () => { const g = S.engine.eleven, p = g.plan; return g.on && p?.of > 0 && { says: `Noch ${num(Math.max(0, p.of - p.used))} Zeichen`, share: p.used / p.of }; },
+  bilder: () => S.images?.on && S.images.left != null && { says: S.images.left ? `Noch ${S.images.left} Bilder heute` : 'Heute keine Bilder mehr', share: 1 - S.images.left / 61 },
+};
+const USES = { idee: ['claude'], verpackung: ['claude', 'bilder'], skript: ['claude'], stimme: ['claude', 'eleven'], schnitt: ['claude', 'bilder', 'eleven'], upload: ['claude'] };
+function Quotas({ uses }) {
+  const l = canEngine() ? uses.map(p => [p, QUOTA[p]()]).filter(x => x[1]) : [];
+  return l.length > 0 && html`<ul class="quotas" aria-label="Was noch übrig ist">${l.map(([p, q]) => html`<li key=${p}><b>${SERVICE[p]}</b><span>${q.says}</span><i><u style=${`width:${Math.min(100, Math.max(q.share > 0 ? 1 : 0, q.share * 100))}%`} /></i></li>`)}</ul>`;
+}
+
+/* ---------- the three approvals ---------- */
+
+// gate: what is approved, on which steps it checks everything off, and what is said
+const GATES = { verpackung: { gate: 'idee', steps: ['idee', 'verpackung'], go: 'Idee freigeben', ok: i => !!i.title.trim() && !!i.cover }, skript: { gate: 'skript', steps: ['skript'], go: 'Skript freigeben', ok: i => wordsIn(Secs.scriptOf(i)) > 0 }, schnitt: { gate: 'schnitt', steps: ['schnitt'], go: 'Rohschnitt freigeben', ok: i => { const l = Secs.secsOf(i).filter(s => s.text.trim()); return l.length > 0 && l.every(s => Secs.sceneOf(workOf(i), s)); } } };
+const approved = (i, gate) => !!i.ok?.[gate];
+const engineOn = () => canEngine() && !!(S.engine.claude.on || S.engine.eleven.on);
+function Approve({ i, step }) {
+  const g = GATES[step]; if (!g || !engineOn()) return null; const on = approved(i, g.gate);
+  const flip = () => {
+    const was = { ok: i.ok, tasks: structuredClone(i.tasks) }; i.ok = { ...i.ok, [g.gate]: on ? null : iso(new Date()) }; if (!on) for (const s of g.steps) for (const t of (i.tasks[s] = tasksOf(i, s))) t.done = true; save(i); draw();
+    toast(on ? 'Freigabe zurückgenommen' : 'Freigegeben', () => { Object.assign(i, was); if (!was.ok) i.ok = {}; save(i); });
+  };
+  return html`<button class=${'pill approve' + (on ? ' ghost' : '')} aria-pressed=${on} disabled=${!on && !g.ok(i)} title=${on ? 'Freigabe zurücknehmen' : null} onClick=${flip}><${Icon} n=${on ? 'check-circle-fill' : 'check'} s=${18} />${on ? 'Freigegeben' : g.go}</button>`;
+}
+
+/* ---------- talking ---------- */
+
+// The conversation beside a step. about: { id, label } when it is only about one section or scene, onAbout(null) lets go of it.
+// Offer: how a proposal of this step is shown, gets { i, m, offer }. hints: what one could say, as long as nothing has been said
+function Chat({ i, step, about = null, onAbout, Offer, hints = [] }) {
+  const w = workOf(i), list = w.chats[step] || [], mine = S.jobs.find(j => j.item === i.id && j.kind === 'chat' && j.step === step && j.state !== 'ready'), h = here(), key = `say-${i.id}-${step}`, text = h[key] || '', end = useRef(), n = list.length;
+  useEffect(() => { const e = end.current; if (e) e.scrollTop = e.scrollHeight; }, [n, mine?.state]);
+  const put = t => { h[key] = t; draw(); }, send = t => { if (!t.trim()) return; put(''); please('chat', 'send', i.id, step, t.trim(), about); };
+  const take = m => engine('chat', 'take', i.id, step, m.id).then(v => v && toast('Übernommen', () => please('work', 'back', i.id, step, v)), say);
+  return html`<aside class="chat" aria-label="Gespräch mit der Engine">
+    <header><h2>Engine</h2><${Versions} i=${i} step=${step} /></header>
+    ${n > 0 && html`<div class="talk" ref=${end} role="log">${list.map(m => html`<article key=${m.id} class=${'say ' + (m.who === 'ich' ? 'me' : 'it')}>${m.about && html`<em>${m.about.label}</em>`}<p>${m.text}</p>
+      ${m.offer && html`<div class=${'offer-card ' + m.offer.state}>${Offer ? html`<${Offer} i=${i} m=${m} offer=${m.offer} />` : html`<p><b>${m.offer.label}</b></p>`}
+        ${m.offer.state === 'open' ? html`<footer><button class="pill small" onClick=${() => take(m)}>Übernehmen</button><button class="pill small ghost" onClick=${() => please('chat', 'drop', i.id, step, m.id)}>Verwerfen</button></footer>` : html`<footer><span>${m.offer.state === 'taken' ? 'Übernommen' : 'Verworfen'}</span></footer>`}</div>`}</article>`)}
+      ${mine && isWorking(mine) && html`<p class="thinks" role="status"><i /><span>${mine.text || (mine.error ? 'Versucht es gleich noch einmal' : 'Denkt nach')}</span></p>`}</div>`}
+    ${mine && isStuck(mine) && html`<${JobLine} j=${mine} />`}
+    ${!S.engine.claude.on ? html`<div class="chat-off"><p>Verbinde Claude, dann änderst du hier alles im Gespräch.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'claude' })}>Verbinden</button></div>`
+      : html`<form class="chat-in" onSubmit=${e => { e.preventDefault(); send(text); }}>
+        ${about && html`<p class="chat-about">Nur ${about.label}<button type="button" aria-label="Wieder alles" onClick=${() => onAbout?.(null)}><${Icon} n="x" s=${12} /></button></p>`}
+        <div class="grow"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id="chat-in" rows="1" aria-label="Was soll anders werden?" placeholder=${n ? 'Antworten' : 'Was soll anders werden?'} value=${text} onInput=${e => put(e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(text); } }} /></div>
+        <button class="round light" aria-label="Senden" disabled=${!text.trim()}><${Icon} n="arrow-up" s=${18} /></button></form>
+      ${!n && hints.length > 0 && html`<ul class="hints">${hints.map(t => html`<li key=${t}><button onClick=${() => { put(t); document.getElementById('chat-in')?.focus(); }}>${t}</button></li>`)}</ul>`}`}
+  </aside>`;
+}
+
+/* ---------- what stands in a step ---------- */
+
+// Every step of a video registers itself here from its own file: { Panel, Stage?, Pick?, Aside? }
+// Panel: the tool below the picture. Stage: takes the place of the big picture. Pick: controls on it. Aside: what stands beside the tool, the queue otherwise
+const DESKS = {};
+
+/* ---------- connecting ---------- */
+
+const PLACES = {
+  claude: { name: 'Claude', icon: 'pen-nib', does: 'Titel, Skript und Gespräche', title: 'Claude schreibt mit.', about: 'Titel, Skripte und alle Gespräche kommen von Claude, über deinen eigenen Zugang. Bezahlt wird nach Verbrauch, ein ganzes Video kostet ungefähr zwei bis vier Dollar. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk-ant-',
+    steps: [['Konto anlegen und Guthaben aufladen', 'Das ist ein eigenes Konto bei Anthropic, unabhängig von deinem Claude-Abo. Fünf Dollar reichen für den Anfang.', 'https://platform.claude.com/settings/billing'], ['Schlüssel erstellen', 'Wähle „Create Key“, nenne ihn „Content-Zentrale“ und kopiere ihn. Er wird nur einmal gezeigt.', 'https://platform.claude.com/settings/keys']] },
+  eleven: { name: 'ElevenLabs', icon: 'waveform', does: 'Stimme, Musik und Geräusche', title: 'ElevenLabs spricht.', about: 'Von dort kommen die Stimme, die Musik und die Geräusche. Für Videos, mit denen du Geld verdienst, brauchst du mindestens den Tarif „Starter“. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk_',
+    steps: [['Konto anlegen', 'Mit dem kostenlosen Tarif kannst du Stimmen ausprobieren, Musik gibt es erst ab „Starter“.', 'https://elevenlabs.io/app/subscription'], ['Schlüssel erstellen', 'Wähle „Create API Key“. Erlaube Text to Speech, Sound Effects, Music Generation und Voices (Read), dazu User (Read) für das Guthaben.', 'https://elevenlabs.io/app/settings/api-keys']] },
+};
+const euro = n => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' $';
+const placeSays = p => { const g = S.engine[p]; return !g.on ? PLACES[p].does : g.trouble ? g.trouble.text : p === 'claude' ? `${euro(g.spent)} diesen Monat` : g.plan ? `${num(g.plan.of - g.plan.used)} Zeichen übrig` : 'Verbunden'; };
+const EngineLinks = ({ pick }) => canEngine() && Object.entries(PLACES).map(([p, x]) => html`<li key=${p}><${Icon} n=${x.icon} s=${24} /><div><h2>${x.name}</h2><p>${placeSays(p)}</p></div><button class=${'pill small' + (S.engine[p].on && S.engine[p].trouble?.kind !== 'login' ? ' ghost' : '')} onClick=${() => pick(p)}>${S.engine[p].on ? 'Ansehen' : 'Verbinden'}</button></li>`);
+function ConnectPlace({ p }) {
+  const x = PLACES[p], g = S.engine[p], [key, setKey] = useState(''), [again, setAgain] = useState(false), [busy, setBusy] = useState(false), [limit, setLimit] = useState(null), t = g.trouble, id = 'key-' + p;
+  const link = e => { e.preventDefault(); if (busy || !key.trim()) return; setBusy(true); engine(p, 'connect', key).then(() => { setKey(''); setAgain(false); toast(`${x.name} ist verbunden.`); }, say).finally(() => setBusy(false)); };
+  const cap = e => { const n = parseNum(e.currentTarget.value); setLimit(null); if (n >= 0) please('claude', 'limit', n); };
+  if (g.on && !again) return html`<section class="connect done"><h1>${t?.kind === 'login' ? `${x.name} braucht einen neuen Schlüssel.` : `${x.name} ist verbunden.`}</h1><p>${t ? t.text : p === 'eleven' && g.plan ? `${num(g.plan.used)} von ${num(g.plan.of)} Zeichen verbraucht${g.plan.until ? `, neu ab ${fDate(g.plan.until)}` : ''}.` : p === 'claude' ? `Diesen Monat bisher ${euro(g.spent)}.` : ''}</p>
+    ${p === 'claude' && html`<p class="cap"><label for="cap">Höchstens im Monat</label><input id="cap" inputmode="decimal" value=${limit ?? nfs.format(g.limit)} onInput=${e => setLimit(e.currentTarget.value)} onChange=${cap} /><span>Dollar. Dann hält die Engine an und fragt dich.</span></p>`}
+    <footer><button class="pill" data-focus onClick=${t?.kind === 'login' ? () => setAgain(true) : closeSheet}>${t?.kind === 'login' ? 'Schlüssel erneuern' : 'Fertig'}</button>${t?.kind !== 'login' && html`<button class="pill ghost" onClick=${() => setAgain(true)}>Neuer Schlüssel</button>`}<button class="quiet" onClick=${() => { please(p, 'off'); closeSheet(); }}>Trennen</button></footer></section>`;
+  return html`<section class="connect"><h1>${x.title}</h1><p>${x.about}</p>
+    <ol>${x.steps.map(([h, t, to]) => html`<li key=${h}><div><h2>${h}</h2><p>${t}</p></div><${Out2} to=${to}>Öffnen</${Out2}></li>`)}
+      <li class="drop keys"><form onSubmit=${link}><h2>Schlüssel einsetzen</h2><div><label for=${id}><span class="sr">Schlüssel</span><input id=${id} type="password" autocomplete="off" spellcheck=${false} placeholder=${x.field} value=${key} onInput=${e => setKey(e.currentTarget.value)} /></label><button class="pill" disabled=${!key.trim() || busy}>${busy ? 'Wird geprüft' : 'Verbinden'}</button></div></form></li></ol></section>`;
+}

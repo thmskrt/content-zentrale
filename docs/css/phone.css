@@ -52,7 +52,7 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 #main { height: 100%; padding: 0 16px calc(var(--low) + 60px + var(--under, 0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; view-transition-name: none; } .stage.work { view-transition-name: none; }
 .video .stage-wrap { margin: 0 -16px; } .video .stage { border-radius: 0 0 34px 34px; } .stage.work { height: calc(340px + var(--top)); } .stage.online { height: min(66vh, 540px); } .stage.prompting { height: min(76vh, 640px); }
 .stage-wrap > .round { top: calc(var(--top) + 8px); width: 48px; height: 48px; } .back { left: 14px; } .del { right: 14px; } .pick { top: calc(var(--top) + 12px); right: 76px; } .stage-wrap:has(.clip) .del { left: 72px; }
-.stage-wrap > .back { display: none; }
+.stage-wrap > .back { display: none; } .stage.work > .stage-in:has(.termin) { padding-top: calc(var(--top) + 66px); }
 .over-bar { --past: 0; position: absolute; inset: 0 0 auto; z-index: 4; display: flex; align-items: center; gap: 12px; padding: calc(var(--top) + 8px) 78px 10px 14px; pointer-events: none; }
 .over-bar::before { content: ""; position: absolute; inset: 0 0 -30px; z-index: -1; opacity: var(--past); background: linear-gradient(#000 0, #000 calc(var(--top) - 6px), rgb(0 0 0 / .94) calc(var(--top) + 46px), rgb(0 0 0 / .6) 80%, transparent); }
 .over-bar .round { width: 48px; height: 48px; flex: none; pointer-events: auto; } .over-bar b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 16px; font-weight: 700; letter-spacing: -.015em; opacity: var(--past); transform: translateY(calc((1 - var(--past)) * 9px)); }

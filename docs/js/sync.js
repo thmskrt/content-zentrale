@@ -13,7 +13,7 @@ function same(a, b) {
   if (!isObj(a) || !isObj(b)) return false;
   const keys = o => Object.keys(o).filter(k => o[k] !== undefined), x = keys(a); return x.length === keys(b).length && x.every(k => same(a[k], b[k]));
 }
-const TEXTS = ['premise', 'why', 'script', 'note', 'desc'], CUT = '\n\n– – – vom anderen Gerät – – –\n\n';
+const TEXTS = ['premise', 'why', 'script', 'text', 'bild', 'ton', 'note', 'desc'], CUT = '\n\n– – – vom anderen Gerät – – –\n\n';
 // What makes an entry of a list recognisable, if anything does
 const keyOf = lists => ['id', 'ch', 't'].find(k => lists.every(l => l.every(x => isObj(x) && typeof x[k] === 'string') && new Set(l.map(x => x[k])).size === l.length));
 
@@ -31,12 +31,19 @@ function merge(was, mine, theirs, name) {
   }
   if (Array.isArray(mine) && Array.isArray(theirs)) {
     const w = Array.isArray(was) ? was : [], key = mine.length + theirs.length > 0 && keyOf([w, mine, theirs]);
-    if (key) return joinLists(w, mine, theirs, key).list;
+    if (key) return inOrder(w, mine, theirs, joinLists(w, mine, theirs, key).list, key);
     if ([...w, ...mine, ...theirs].every(x => typeof x === 'string')) return [...mine.filter(x => theirs.includes(x) || !w.includes(x)), ...theirs.filter(x => !mine.includes(x) && !w.includes(x))];
     return mine;
   }
   if (TEXTS.includes(name) && typeof mine === 'string' && typeof theirs === 'string') return mine.includes(theirs) ? mine : theirs.includes(mine) ? theirs : mine + CUT + theirs;
   return mine;
+}
+// Where only the other side has changed the order, its order counts. What one side has added stands behind the same neighbour as over there
+function inOrder(was, mine, theirs, list, key) {
+  const ids = l => l.map(x => x[key]), all = [was, mine, theirs].map(ids), both = all[0].filter(id => all.every(l => l.includes(id))), seq = l => l.filter(id => both.includes(id)).join('\n'), by = new Map(list.map(x => [x[key], x]));
+  const [, m, t] = all, [lead, rest] = seq(m) === seq(all[0]) && seq(t) !== seq(m) ? [t, m] : [m, t], out = lead.filter(id => by.has(id));
+  rest.forEach((id, k) => { if (!by.has(id) || out.includes(id)) return; const near = rest.slice(0, k).reverse().find(x => out.includes(x)); out.splice(near === undefined ? 0 : out.indexOf(near) + 1, 0, id); });
+  return out.map(id => by.get(id));
 }
 // Entries that one side removed go, unless the other side has worked on them since
 function joinLists(was, mine, theirs, key = 'id') {
@@ -170,7 +177,7 @@ const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/, PICTURE = /^asset:([0-9a-f-]{36
 const codeOf = l => ['cz1', l.repo, l.token, l.key].join('|');
 function readCode(s) { const [v, repo, token, key] = String(s).trim().split('|'); return v === 'cz1' && REPO.test(repo) && /^[A-Za-z0-9_]{20,}$/.test(token) && /^[A-Za-z0-9_-]{43}$/.test(key) ? { repo, token, key } : null; }
 // The pictures that entries point to, newest first
-const picturesOf = (all, more = []) => [...new Set([...(all.channels || []), ...[...(all.items || [])].sort((a, b) => (a.made || '') < (b.made || '') ? 1 : -1), ...more].flatMap(x => PICTURE.exec(x.cover || '')?.[1] || []))];
+const picturesOf = (all, more = []) => [...new Set([...(all.channels || []), ...[...(all.items || [])].sort((a, b) => (a.made || '') < (b.made || '') ? 1 : -1), ...more].flatMap(x => [x.cover, x.base].flatMap(c => PICTURE.exec(c || '')?.[1] || [])))];
 
 const Abgleich = { KINDS, same, merge, joinAll, sameAll, copy, newKey, lock, unlock, seal, open, Repo, Sync, codeOf, readCode, picturesOf, fault, REPO, FILE };
 if (typeof module === 'object') module.exports = Abgleich; else root.Abgleich = Abgleich;

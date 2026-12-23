@@ -34,6 +34,7 @@ const STEPS = {
     { id: 'upload', name: 'Upload', go: 'Upload vorbereiten', w: 26 },
   ],
 };
+STEPS.short = STEPS.long; // a Short of its own, not cut from a video, goes the whole way
 const TASKS = {
   long: {
     idee: ['Kernfrage in einem Satz', 'Quellen geprüft'],
@@ -45,6 +46,7 @@ const TASKS = {
   },
   clip: { moment: ['Stelle ausgewählt'], schnitt: ['Hochkant geschnitten', 'Untertitel'], upload: ['Text zum Clip'] },
 };
+TASKS.short = { idee: ['Kernfrage in einem Satz', 'Quellen geprüft'], verpackung: ['Titel gewählt', 'Bild gewählt'], skript: ['Erster Satz', 'Auflösung'], stimme: ['Aufnahme'], schnitt: ['Rohschnitt', 'Untertitel'], upload: ['Text zum Clip'] };
 // done: number of finished tasks per step, in order
 const tasksFor = (kind, done = {}) => Object.fromEntries(Object.entries(TASKS[kind]).map(([s, list]) =>
   [s, list.map((t, i) => ({ t, done: i < (done === true ? list.length : done[s] || 0) }))]));
