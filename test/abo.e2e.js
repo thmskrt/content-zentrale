@@ -1,0 +1,11 @@
+// The subscription on the page: what is missing as one line, connecting by itself afterwards, a video up to its titles and sources, the limit, choosing
+(async () => {
+  const L = 'What if your whole life is a move somebody else has planned', H = require('./help.js'), t = await H('abo', { on: ['bilder'], mode: { abo: 'out' }, items: [{ ...H.item('a'), title: L, titles: [L], premise: '' }] }), { T, ok, w, p, f } = t;
+  await t.run(() => MENU.connect()); await w(400); await t.shot('1-verbindungen'); await T('.links li').filter({ hasText: 'Claude-Abo' }).locator('button').first().click(); await w(400); await t.shot('2-start');
+  await T('.connect footer .pill').click(); await T('.connect .copy').waitFor(); ok('one line for the Terminal', /auth login/.test(await T('.connect .copy code').innerText())); await w(300); await t.shot('3-anmelden');
+  f.mode.abo = null; ok('signed in, it connects by itself', await t.until(() => S.engine.abo.on && S.engine.writer.by === 'abo', null, 12000)); await w(500); await t.shot('4-verbunden'); await p.keyboard.press('Escape');
+  await t.video('a', 'idee'); await T('.f-topic .pen').click(); ok('titles', await t.until(() => document.querySelector('.idea-best'), null, 15000)); ok('from the subscription', f.asked.length > 0 && f.asked.every(a => a.by === 'abo')); await T('.idea-best .pill').first().click(); ok('and sources again', await t.until(() => S.data?.items?.find?.(i => i.id === 'a')?.sources?.length || document.querySelector('.idea-sl li'), null, 15000));
+  ok('beside the step', /Claude-Abo/i.test(await T('.quotas').innerText())); await t.shot('5-idee');
+  f.mode.abo = 'full'; await t.run(() => please('idea', 'titles', 'a')); ok('the limit is said', await t.until(() => S.engine.abo.until && /Ausgeschöpft/i.test(document.querySelector('.quotas').innerText), null, 15000)); await w(300); await t.shot('6-grenze');
+  await t.run(k => zentrale.engine('gemini', 'connect', k), f.GEMINI); await t.run(() => openSheet({ type: 'connect', p: 'abo' })); await w(400); await t.shot('7-wahl'); await T('.connect .seg-ctl button').filter({ hasText: 'Google' }).click(); ok('one can choose Google', await t.until(() => S.engine.writer.by === 'gemini')); await t.end();
+})();

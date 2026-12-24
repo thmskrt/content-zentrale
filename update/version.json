@@ -1,8 +1,10 @@
 {
-  "version": "1.13.1",
+  "version": "1.14.0",
   "gen": 1,
-  "sha256": "eed564fae641ec5805e8ea45bc9fbe02039a8594ae0ac7058d1c1c4db1871d59",
+  "sha256": "7941843be8750766b1176d83d9b5d0b7741359db3161752f0047e4b0424dbc7a",
   "notes": [
-    "Verlangt Google Guthaben, steht jetzt da, wie es ohne Bezahlen weitergeht"
+    "Dein Claude-Abo schreibt jetzt in der Zentrale: Titel, Skripte, Szenen und Gespräche mit Claude Opus, ohne Schlüssel und ohne Zusatzkosten. Einmal verbinden unter „Verbinden“, „Claude-Abo“.",
+    "Ist die Grenze deines Abos erreicht, wartet die Zentrale und macht von selbst weiter.",
+    "Die Quellensuche läuft damit wieder."
   ]
 }

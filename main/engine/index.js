@@ -1,7 +1,7 @@
 // The engine: from an idea to a finished video, led by the person. This file is the host. It holds what all parts share
 // and hands every question of the page to the part it is meant for. See ENGINE.md for how a part is built.
 const fs = require('node:fs'), path = require('node:path');
-const { fault } = require('./fault.js'), { Claude, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Gemini } = require('./gemini.js'), { Writer } = require('./writer.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), Secs = require('../../app/js/secs.js');
+const { fault } = require('./fault.js'), { Claude, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Gemini } = require('./gemini.js'), { Writer } = require('./writer.js'), { Abo } = require('./abo.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), Secs = require('../../app/js/secs.js');
 const PARTS = ['teach', 'idea', 'pack', 'script', 'voice', 'scenes', 'film'];
 const GATES = { idee: 'Gib zuerst Idee, Titel und Thumbnail frei.', skript: 'Gib zuerst das Skript frei.', schnitt: 'Gib zuerst den Rohschnitt frei.' };
 const WHO = `You are the content engine inside a private app in which one person makes videos. That person leads: you propose, they take, change or drop. Everything you write for the audience (titles, scripts, writing in pictures) is in the language of the channel, everything you say to the person is in German.
@@ -10,14 +10,16 @@ Never invent facts, numbers, studies, quotes or people. What is not certain is l
 class Engine {
   // dir: the app's data folder. base: where the project folders go. data: the entries. adopt(patches): changes entries here and on the page.
   // images: main/images.js, holds the key for painting. picture(bytes): stores a picture and answers its name. grey(bytes), fit(bytes, side): changed copies.
+  // abo: where Claude Code may be, for the tests
   // say(name, x): tells the page. room(slot): makes a studio window. seen(): what the radar and the channel's numbers know, for ideas. youtube(id): title, numbers and picture of any video, fails without access to Google
-  constructor({ dir, base, data, adopt, vault, shelf, fetch, images, picture, grey = b => b, fit = b => b, say = () => {}, room, seen = () => ({}), youtube, show = () => {}, clock = Date.now, rest, retries, calm = 1500 }) {
+  constructor({ dir, base, data, adopt, vault, shelf, fetch, images, picture, grey = b => b, fit = b => b, say = () => {}, room, seen = () => ({}), youtube, show = () => {}, abo = {}, clock = Date.now, rest, retries, calm = 1500 }) {
     Object.assign(this, { dir, data, adopt, shelf, fetch, images, picture, grey, fit, say, seen, youtube, show, clock, calm, shape, Secs, newId, fault, late: new Map() });
     const tell = () => this.tell();
     this.claude = new Claude({ vault: vault('claude'), mem: shelf('claude'), fetch, tell, clock, retries });
     this.eleven = new Eleven({ vault: vault('elevenlabs'), fetch, tell });
     this.gemini = new Gemini({ vault: vault('gemini'), mem: shelf('gemini'), fetch, tell, clock });
-    this.writer = new Writer({ mem: shelf('schreiber'), claude: this.claude, gemini: this.gemini, clock });
+    this.abo = new Abo({ mem: shelf('abo'), dir: path.join(dir, 'Claude'), tell, clock, ...abo });
+    this.writer = new Writer({ mem: shelf('schreiber'), abo: this.abo, claude: this.claude, gemini: this.gemini, clock });
     this.work = new Work({ dir, clock, tell: w => say('work', this.shown(w)) });
     this.folder = new Folder({ base, work: this.work, channel: i => this.channelOf(i)?.name || '' });
     this.studio = new Studio({ open: room });
@@ -61,7 +63,7 @@ class Engine {
   voiceChanged(ch) { for (const j of this.jobs.list.filter(j => j.kind === 'voice' && j.error && ['waiting', 'needs', 'error'].includes(j.state))) { const i = this.item(j.item); if (i && (!ch || this.channelOf(i)?.id === ch)) this.jobs.again(j.id); } }
 
   // Somebody else writes now: what waited for the other one goes on
-  moved() { if (this.writer.on) for (const j of this.jobs.list.filter(j => j.state === 'needs' && ['login', 'money', 'limit'].includes(j.error?.kind) && ['claude', 'gemini'].includes(j.error.service) && j.error.service !== this.writer.by && j.kind !== 'voice')) this.jobs.again(j.id); this.tell(); }
+  moved() { if (this.writer.on) for (const j of this.jobs.list.filter(j => j.state === 'needs' && ['login', 'money', 'limit'].includes(j.error?.kind) && ['abo', 'claude', 'gemini'].includes(j.error.service) && j.error.service !== this.writer.by && j.kind !== 'voice')) this.jobs.again(j.id); this.tell(); }
 
   /* ---------- asking for a text ---------- */
 
@@ -89,7 +91,7 @@ class Engine {
 
   /* ---------- the page ---------- */
 
-  state() { return { writer: this.writer.state(), claude: this.claude.state(), eleven: this.eleven.state(), gemini: this.gemini.state(), painter: { on: this.images.on, trouble: this.images.trouble } }; }
+  state() { return { writer: this.writer.state(), abo: this.abo.state(), claude: this.claude.state(), eleven: this.eleven.state(), gemini: this.gemini.state(), painter: { on: this.images.on, trouble: this.images.trouble } }; }
   tell() { clearTimeout(this.told); this.told = setTimeout(() => this.say('engine', this.state()), 30); }
   // The record as the page gets it: with an address beside every file that is there
   shown(w) {
@@ -97,6 +99,7 @@ class Engine {
     return walk(w);
   }
   asks = {
+    abo: { connect: async () => { await this.abo.connect(); this.writer.choose('abo'); this.jobs.wake(['login']); this.moved(); }, off: () => { this.abo.disconnect(); this.writer.forget('abo'); this.moved(); } },
     claude: { connect: async key => { await this.claude.connect(key); this.jobs.wake(['login', 'money']); this.moved(); }, off: () => { this.claude.disconnect(); this.writer.forget('claude'); this.moved(); }, limit: n => { this.claude.setLimit(n); this.jobs.wake(['limit']); } },
     eleven: { connect: async key => { await this.eleven.connect(key); this.jobs.wake(['login', 'money', 'quota']); }, off: () => this.eleven.disconnect(), look: () => this.eleven.look(), voices: q => this.eleven.voices(q) },
     gemini: { connect: async key => { await this.gemini.connect(key); this.jobs.wake(['login', 'money']); this.voiceChanged(); this.moved(); }, check: () => this.asks.gemini.connect(this.gemini.key), off: () => { this.gemini.disconnect(); this.writer.forget('gemini'); this.moved(); } },

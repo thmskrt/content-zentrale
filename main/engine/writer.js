@@ -1,5 +1,5 @@
-// Whoever writes for the engine: Google (Gemini 4 Hydrogen, free of charge) or Claude (paid). Both answer ask() alike, see claude.js.
-// Here lies the way to Google for texts, and the choice between the two. Knows nothing of Electron, so it can be tested.
+// Whoever writes for the engine: Claude through the person's subscription (abo.js), Google (Gemini 4 Hydrogen, free of charge) or Claude with a key (paid). All answer ask() alike, see claude.js.
+// Here lies the way to Google for texts, and the choice between them. Knows nothing of Electron, so it can be tested.
 const { fault } = require('./fault.js'), { newDay } = require('./gemini.js');
 // Google gives every model its own number of free requests a day, few for the best ones. So the best is kept for what the audience hears and reads,
 // and when it is used up the next one goes on. aistudio.google.com/docs/pricing, December 2026
@@ -61,17 +61,17 @@ class GeminiText {
   }
 }
 
-// The choice. Google when it is there, because it costs nothing, unless the person has said otherwise
+// The choice. The subscription when it is there, it is paid for already and the best. Then Google, because it costs nothing. Unless the person has said otherwise
 class Writer {
-  constructor({ mem, claude, gemini, clock }) { Object.assign(this, { mem, claude, gemini, google: new GeminiText({ gemini, clock }) }); }
-  get by() { return this.mem.get().by || (this.gemini.on || !this.claude.on ? 'gemini' : 'claude'); }
+  constructor({ mem, abo, claude, gemini, clock }) { Object.assign(this, { mem, abo, claude, gemini, google: new GeminiText({ gemini, clock }) }); }
+  get by() { return this.mem.get().by || (this.abo.on ? 'abo' : this.gemini.on || !this.claude.on ? 'gemini' : 'claude'); }
   get on() { return this[this.by].on; }
   // Only Claude looks things up on the net, with Google that is not part of what is free
-  get search() { return this.by === 'claude'; }
-  choose(by) { if (!['gemini', 'claude'].includes(by)) throw new Error('Unbekannt'); this.mem.set({ ...this.mem.get(), by }); }
+  get search() { return this.by !== 'gemini'; }
+  choose(by) { if (!['abo', 'gemini', 'claude'].includes(by)) throw new Error('Unbekannt'); this.mem.set({ ...this.mem.get(), by }); }
   // A key that is taken away takes the choice with it
   forget(by) { if (this.mem.get().by === by) this.mem.set({}); }
   state() { return { on: this.on, by: this.by, search: this.search, best: BEST, names: NAMES }; }
-  ask(q) { return this.by === 'claude' ? this.claude.ask(q) : this.google.ask(q); }
+  ask(q) { return (this.by === 'gemini' ? this.google : this[this.by]).ask(q); }
 }
 module.exports = { Writer, GeminiText, WAYS, NAMES, BEST, wayOf, fits };

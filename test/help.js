@@ -10,7 +10,7 @@ module.exports = async function help(name, { items = [], channels = [channel('yt
   const [bin, shots] = process.argv.slice(2), f = fake(mode), api = await f.listen(), errs = [], t = { f, dir, errs, bad: 0 }; fs.mkdirSync(shots, { recursive: true });
   if (!fs.existsSync(path.join(dir, 'zentrale.json'))) fs.writeFileSync(path.join(dir, 'zentrale.json'), JSON.stringify({ channels, items, log: [], radar: [] }));
   const open = async () => {
-    t.app = await _electron.launch({ executablePath: bin, args: ['--no-sandbox', path.join(__dirname, '..')], env: { ...process.env, ZENTRALE_TEST: JSON.stringify({ dir, api }) } });
+    t.app = await _electron.launch({ executablePath: bin, args: ['--no-sandbox', path.join(__dirname, '..')], env: { ...process.env, ZENTRALE_TEST: JSON.stringify({ dir, api, abo: require('./fake/abo.js').bin(dir, api) }) } });
     t.app.process().stderr.on('data', d => { for (const l of String(d).split('\n')) if (/^studio:|^\w*Error\b/.test(l)) errs.push(l); });
     const own = w => /^zentrale:\/\/app\/(index\.html)?$/.test(w.url().split(/[?#]/)[0]), p = t.p = await (async () => { for (;;) { const w = t.app.windows().find(own); if (w) return w; await new Promise(ok => setTimeout(ok, 50)); } })(); p.setDefaultTimeout(8000); if (size) await p.setViewportSize(size);
     p.on('pageerror', e => errs.push(e.message + (e.stack || '').split('\n')[1])); p.on('console', m => m.type() === 'error' && errs.push('console ' + m.text())); await p.waitForFunction(() => typeof S !== 'undefined' && S.own?.state === 'ok');
