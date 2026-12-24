@@ -14,6 +14,7 @@ const newDay = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-U
 // A key that Google knows may still not be allowed to do anything. Google answers 403 to all of that, only its words tell why, and each needs something else from the person.
 // discuss.ai.google.dev/t/187288, December 2026. help: what to do. to: where. fresh: a new key helps
 const KEYS = 'https://aistudio.google.com/api-keys', CLOUD = 'https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com';
+const BILLS = 'https://console.cloud.google.com/billing/projects';
 const BARRED = [
   [/leaked/, 'login', 'Google hat diesen Schlüssel gesperrt, weil er irgendwo öffentlich stand.', 'Lösche ihn in AI Studio und erstelle einen neuen.', KEYS, true],
   [/verification|verify/, 'login', 'Google will erst wissen, dass du es bist.', 'Öffne AI Studio und bestätige dort dein Konto mit dem Handy. Danach geht derselbe Schlüssel.', KEYS],
@@ -32,13 +33,15 @@ async function why(r, texts) {
   let d = await r.json().catch(() => null); if (Array.isArray(d)) d = d[0]; const e = d?.error || {}, more = e.details || [], of = t => more.find(x => String(x['@type']).endsWith(t)), said = `${e.status || ''} ${e.message || ''}`.toLowerCase(), reason = of('ErrorInfo')?.reason;
   if (reason === 'API_KEY_INVALID' || r.status === 401 || /api key (not valid|expired)/.test(said)) return fault('login', 'Google nimmt den Schlüssel nicht mehr an.');
   if (r.status === 403) return barred(e, reason);
+  // A project tied to a billing account without credit gets nothing at all, not even what is free. Without the account it is back on the free tier: aistudio.google.com/docs/billing
+  if (r.status === 402 || /prepay|credits are depleted/.test(said)) return fault('money', 'Dieses Google-Projekt hängt an einem Rechnungskonto ohne Guthaben.', { help: 'Schalte in der Google Cloud für das Projekt die Abrechnung aus, dann ist es wieder kostenlos. Aufladen musst du nichts. Danach geht derselbe Schlüssel.', to: BILLS });
   if (r.status === 429) {
     const l = of('QuotaFailure')?.violations || [], daily = l.find(v => /perday/i.test(v.quotaId || '')), n = daily?.quotaValue == null ? NaN : +daily.quotaValue; if (l.some(v => v.quotaValue != null && +v.quotaValue === 0)) return fault('money', 'Dieses Modell gibt es bei Google für dein Konto nicht kostenlos.', { none: true });
     if (daily) return fault('later', `Die ${texts ? 'Texte' : 'Aufnahmen'}, die Google dir am Tag gibt, sind für heute aufgebraucht.`, { daily: true, limit: n || null });
     return fault('later', `Google nimmt nur wenige ${texts ? 'Anfragen' : 'Aufnahmen'} in der Minute an.`, { minute: true, after: 1000 * (parseFloat(of('RetryInfo')?.retryDelay) || 25) });
   }
   if (r.status >= 500 || r.status === 408) return fault('later', 'Google ist gerade überlastet.');
-  if (/billing/.test(said)) return fault('money', 'Google verlangt dafür ein Konto mit Zahlungsart.');
+  if (/billing/.test(said)) return fault('money', 'Google gibt das für dieses Projekt nicht kostenlos.', { help: e.message ? `Google sagt dazu: „${String(e.message).slice(0, 200)}“` : 'Einen Grund nennt Google nicht.', to: KEYS, fresh: true });
   if (r.status === 404) return fault('refused', 'Dieses Modell gibt es bei Google nicht mehr.', { detail: said, none: true });
   return fault('refused', !texts && /voice/.test(said) ? 'Diese Stimme gibt es bei Google nicht mehr.' : 'Google konnte damit nichts anfangen.', { detail: said, status: r.status });
 }

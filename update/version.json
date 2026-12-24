@@ -1,11 +1,8 @@
 {
-  "version": "1.13.0",
+  "version": "1.13.1",
   "gen": 1,
-  "sha256": "8337245b2a082491918b5acd772a6fd2a9d218024a451ae6a1957631ac1d5611",
+  "sha256": "eed564fae641ec5805e8ea45bc9fbe02039a8594ae0ac7058d1c1c4db1871d59",
   "notes": [
-    "Farbe je Plattform und Arbeitsschritt, leichter Schein im Hintergrund, Apple-Schrift",
-    "„Für dich“ zeigt mit Zeichen und Bildern, wer was braucht",
-    "Kanäle lassen sich im neuen Tab entfernen, und es steht dabei, ob sie verbunden sind",
-    "Lehnt Google den Schlüssel ab, steht jetzt da, warum und was hilft"
+    "Verlangt Google Guthaben, steht jetzt da, wie es ohne Bezahlen weitergeht"
   ]
 }
