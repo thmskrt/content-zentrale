@@ -48,7 +48,7 @@ const TabRow = (() => {
         off.abort(); if (!l) return; const was = l.map(o => o.t.getBoundingClientRect().x), all = D().channels, open = openTabs(), spots = open.map(c => all.indexOf(c));
         open.splice(to, 0, ...open.splice(k, 1)); spots.forEach((s, n) => { all[s] = open[n]; }); // closed channels keep their place in the list
         el.classList.remove('held'); row.classList.remove('sorting'); for (const o of l) o.t.style.transform = ''; saveChannels(); draw();
-        if (!calm.matches) l.forEach((o, n) => { const d = was[n] - o.t.getBoundingClientRect().x; if (d) o.t.animate({ transform: [`translateX(${d}px)`, 'none'] }, QUICK); });
+        if (!calm.matches) l.forEach((o, n) => { const d = was[n] - o.t.getBoundingClientRect().x; if (d) o.t.animate({ transform: [`translateX(${d}px)`, 'none'] }, { duration: 700, easing: Motion.curve(.36, .5, .7) }); });
       };
       addEventListener('pointermove', move, on); addEventListener('pointerup', drop, on); addEventListener('pointercancel', drop, on);
     },
@@ -57,7 +57,7 @@ const TabRow = (() => {
 
 // The page moves in the direction of the tab, the old one gives way. Both movements are handed over to the browser whole:
 // they run beside the page's own work, nothing is drawn anew for them. Of the old page only what was in view is kept.
-const GLIDE = (() => { const w = 2 * Math.PI / .46, z = .84, d = w * Math.sqrt(1 - z * z), l = []; for (let k = 0; k <= 24; k++) { const t = k / 24 * .62; l.push(k === 24 ? 1 : +(1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t))).toFixed(4)); } return `linear(${l.join()})`; })();
+const GLIDE = Motion.curve(.5, .62, .95);
 function turnPage() {
   const main = document.getElementById('main'), page = main?.firstElementChild; if (!page || Motion.still.matches || document.hidden) return null;
   document.querySelector('.page-old')?.remove();
@@ -78,7 +78,7 @@ function turnPage() {
     old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: by(-dir * 18) }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished.then(off, off);
     // What stands further down comes from further away, so the page unfolds instead of arriving as one board
     const parts = [...now.children].filter(e => e.offsetHeight && e.getBoundingClientRect().top < innerHeight).slice(0, 7), many = parts.length > 1 ? parts : [now];
-    many.forEach((e, k) => e.animate([{ transform: by(dir * (56 + k * 34)) }, { transform: 'none' }], { duration: 620, easing: GLIDE }));
+    many.forEach((e, k) => e.animate([{ transform: by(dir * (64 + k * 46)) }, { transform: 'none' }], { duration: 950, easing: GLIDE }));
     now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: 20, easing: 'ease-out', fill: 'backwards' });
   };
 }

@@ -19,7 +19,8 @@ module.exports = async function help(name, { items = [], channels = [channel('yt
   };
   await open();
   Object.assign(t, {
-    open, ok: (n, v) => { if (!v) t.bad++; console.log((v ? 'ok   ' : 'FAIL ') + n); return !!v; }, T: s => t.p.locator(s), w: ms => t.p.waitForTimeout(ms), shot: n => t.p.screenshot({ path: `${shots}/${name}-${n}.png` }), run: (...a) => t.p.evaluate(...a),
+    open, ok: (n, v) => { if (!v) t.bad++; console.log((v ? 'ok   ' : 'FAIL ') + n); return !!v; }, T: s => t.p.locator(s).and(t.p.locator(':not(.gone, .gone *)')), // what is just leaving (js/bubbly.js) does not count
+    w: ms => t.p.waitForTimeout(ms), shot: n => t.p.screenshot({ path: `${shots}/${name}-${n}.png` }), run: (...a) => t.p.evaluate(...a),
     // waits until something is true, on the page (a function) — answers whether it came true
     until: (fn, arg, ms = 8000) => t.p.waitForFunction(fn, arg, { timeout: ms, polling: 50 }).then(() => true, () => false),
     video: async (id, step) => { await t.p.evaluate(([id, step]) => openVideo(id, step), [id, step]); await t.w(700); },

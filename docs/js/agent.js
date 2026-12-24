@@ -25,7 +25,7 @@ const Agent = (() => {
 
   const root = document.createElement('aside'); root.id = 'agent'; root.setAttribute('aria-label', 'Claude'); root.hidden = true;
   root.addEventListener('keydown', e => { if (e.key !== 'Escape' || S.sheet) return; e.stopPropagation(); if (A.over && narrow()) flip(false); else e.target.blur?.(); });
-  const wide = () => Math.round(Math.max(MIN, Math.min(MAX, A.width, narrow() ? innerWidth - 80 : innerWidth - PAGE)));
+  const wide = () => A.free ?? Math.round(Math.max(MIN, Math.min(MAX, A.width, narrow() ? innerWidth - 80 : innerWidth - PAGE)));
   // The pages ask how wide the window is. Beside the column they have less, so their limits move by as much
   const limits = new Map(); let moved = 0;
   function shift(by) {
@@ -34,16 +34,28 @@ const Agent = (() => {
     for (const [r, was] of limits) r.media.mediaText = was.replace(/(-width:\s*)(\d+)px/g, (all, a, n) => +n < 700 ? all : `${a}${+n + by}px`);
   }
   function place() { const on = shows(), dock = on && !narrow(), w = wide(), html = document.documentElement; html.classList.toggle('with-agent', dock); html.classList.toggle('agent-over', on && !dock); html.style.setProperty('--chat', (on ? w : 0) + 'px'); root.hidden = !on; shift(dock ? w : 0); }
+  // Until it is out it slides, what the spring overshoots becomes width
+  const drawn = w => { const l = []; for (let k = 0, q = .38, z = .5, o = 2 * Math.PI / q, d = o * Math.sqrt(1 - z * z); k <= 40; k++) { const t = k / 40 * .9, x = k === 40 ? 0 : Math.exp(-z * o * t) * (Math.cos(d * t) + z * o / d * Math.sin(d * t)); l.push({ transform: x > 0 ? `translateX(${(x * w).toFixed(2)}px)` : `scaleX(${(1 - x * .32).toFixed(4)})` }); } return l; };
   function flip(to) {
-    const on = shows(), next = to ?? !on; if (next === on) return; if (narrow()) A.over = next; else A.open = next; keep(); const back = !next && root.contains(document.activeElement); draw();
-    if (next) { document.getElementById('agent-in')?.focus({ preventScroll: true }); if (!calm.matches) root.firstElementChild?.animate([{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.32, .72, 0, 1)' }); } else if (back) document.querySelector('.strip-agent')?.focus();
+    const on = shows(), next = to ?? !on; if (next === on) return; const from = root.getBoundingClientRect(), leaf = on && !calm.matches && !document.hidden ? root.firstElementChild?.cloneNode(true) : null, back = !next && root.contains(document.activeElement);
+    if (narrow()) A.over = next; else A.open = next; keep(); draw(); if (next) document.getElementById('agent-in')?.focus({ preventScroll: true }); else if (back) document.querySelector('.strip-agent')?.focus(); if (calm.matches || document.hidden) return;
+    // A drawer: it shoots out, stretches a little against its rail and settles. Its rail is the edge of the window, so there is never a gap
+    if (next) root.firstElementChild?.animate(drawn(root.offsetWidth), { duration: 900 });
+    else if (leaf) { const gone = document.createElement('div'); gone.className = 'agent-gone gone'; gone.inert = true; gone.style.cssText = `left:${from.x}px;top:${from.y}px;width:${from.width}px;height:${from.height}px`; for (const x of leaf.querySelectorAll('[id]')) x.removeAttribute('id'); gone.append(leaf); document.body.append(gone); leaf.querySelector('.ag-talk')?.scrollTo(0, 1e6); const off = () => gone.remove(); gone.animate([{ transform: 'none' }, { transform: 'scaleX(1.035)', offset: .3, easing: 'cubic-bezier(.5, 0, .9, .4)' }, { transform: `translateX(${from.width + 60}px)` }], { duration: 340, easing: 'ease-out', fill: 'forwards' }).finished.then(off, off); }
+    if (!narrow()) { const main = document.getElementById('main'); if (main) Bubbly.beads(main).filter(b => b.y - main.scrollTop < main.clientHeight && b.y + b.h > main.scrollTop).forEach((b, k) => b.e.animate([{ translate: `${(next ? 1 : -1) * (22 + Math.min(k, 9) * 5)}px 0` }, { translate: '0 0' }], { duration: 900, easing: Bubbly.soft })); }
   }
   addEventListener('resize', () => { if (!narrow()) A.over = false; if (!S.phone) { place(); paint(); } });
+  let back = null;
   function Grip() {
-    const set = w => { A.width = Math.max(MIN, Math.min(MAX, Math.round(w))); place(); paint(); };
-    const hold = e => { if (e.button) return; e.preventDefault(); const el = e.currentTarget, off = new AbortController(), o = { signal: off.signal }; let next = null, x = 0; el.setPointerCapture(e.pointerId); document.documentElement.classList.add('agent-pull');
-      const end = () => { off.abort(); cancelAnimationFrame(next); document.documentElement.classList.remove('agent-pull'); if (x) set(innerWidth - x); A.width = wide(); keep(); };
-      el.addEventListener('pointermove', q => { x = q.clientX; next ||= requestAnimationFrame(() => { next = null; set(innerWidth - x); }); }, o); el.addEventListener('pointerup', end, o); el.addEventListener('pointercancel', end, o); };
+    const set = w => { A.width = Math.max(MIN, Math.min(MAX, Math.round(w))); place(); paint(); }, most = () => Math.min(MAX, narrow() ? innerWidth - 80 : innerWidth - PAGE);
+    // Beyond its limits it stretches like rubber and springs back when it is let go
+    const loose = w => { const hi = Math.max(MIN, most()), over = w > hi ? w - hi : w < MIN ? w - MIN : 0; A.free = over && !calm.matches ? Math.round((over > 0 ? hi : MIN) + Motion.rubber(over, 90)) : null; A.width = Math.max(MIN, Math.min(MAX, Math.round(w))); place(); paint(); };
+    const hold = e => { if (e.button) return; e.preventDefault(); back?.stop(); const el = e.currentTarget, off = new AbortController(), o = { signal: off.signal }, speed = Motion.track(); let next = null, x = 0; el.setPointerCapture(e.pointerId); document.documentElement.classList.add('agent-pull');
+      const end = () => {
+        off.abort(); cancelAnimationFrame(next); document.documentElement.classList.remove('agent-pull'); if (!x) return; loose(innerWidth - x); const at = wide(), v = A.free ? 0 : Math.max(-900, Math.min(900, -speed.v)); A.free = null; A.width = wide(); keep(); const to = A.width; if (calm.matches || (at === to && Math.abs(v) < 60)) { place(); paint(); return; }
+        back = Motion.spring(at, { rest: .4, on: w => { A.free = Math.round(w); place(); } }).to(to, { response: .4, damping: .42, velocity: v, done: () => { A.free = null; place(); paint(); } });
+      };
+      el.addEventListener('pointermove', q => { x = q.clientX; speed.add(x, q.timeStamp); next ||= requestAnimationFrame(() => { next = null; loose(innerWidth - x); }); }, o); el.addEventListener('pointerup', end, o); el.addEventListener('pointercancel', end, o); };
     return html`<div class="ag-grip" role="separator" aria-orientation="vertical" aria-label="Breite" tabindex="0" aria-valuemin=${MIN} aria-valuemax=${MAX} aria-valuenow=${wide()} onPointerDown=${hold} onDblClick=${() => { set(WIDE); keep(); }}
       onKeyDown=${e => { const d = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (d) { e.preventDefault(); set(wide() + d); keep(); } }} />`;
   }
@@ -255,7 +267,7 @@ const Agent = (() => {
       : p ? html`<${Project} key=${p.id} p=${p} />` : A.view === 'list' || A.view.project ? html`<${List} />` : html`<${ChatView} />`}</div>`;
   }
   function paint() {
-    if (S.phone) return; if (!root.isConnected) document.body.append(root); place(); if (!shows()) { render(null, root); return; }
+    if (S.phone) return; if (!root.isConnected) { document.body.append(root); Bubbly.watch(root); } place(); if (!shows()) { render(null, root); return; }
     if (S.own.state === 'ok' && !A.asked) { A.asked = true; ask('all').then(x => { Object.assign(A, x); if (A.chat) read(A.chat); paint(); }, () => { A.asked = false; }); }
     render(html`<${Column} />`, root);
   }

@@ -21,9 +21,10 @@ swap('<link rel="stylesheet" href="css/radar.css">', `<link rel="stylesheet" hre
 <meta name="robots" content="noindex">`);
 page = page.replace(/<script src="js\/draw\/[^"]+"><\/script>\n/g, ''); // pictures and scenes are put together on the Mac
 swap('<script src="js/vendor/qrcode.js"></script>\n', ''); swap('<script src="js/sync.js"></script>', '<script src="js/sync.js"></script>\n<script src="js/bridge.js"></script>'); swap('<script src="js/iphone.js"></script>', '<script src="js/iphone.js"></script>\n<script src="js/start.js"></script>');
+swap('<link rel="stylesheet" href="css/bubbly.css">\n', ''); swap('<script src="js/bubbly.js"></script>\n', ''); // it moves by itself already, with the finger
 swap('<script src="js/app.js"></script>', '<script src="js/shell.js"></script>\n<script src="js/app.js"></script>');
 for (const f of fs.readdirSync(at('app/img/z'))) put('img/z/' + f, fs.readFileSync(at('app/img/z', f)));
-put('index.html', page); for (const f of fs.readdirSync(at('app/css'))) if (f !== 'fonts.css') put('css/' + f, fs.readFileSync(at('app/css', f))); put('css/phone.css', fs.readFileSync(at('phone/phone.css'))); for (const f of ['logo.svg', 'grain.png']) put('img/' + f, fs.readFileSync(at('app/img', f)));
+put('index.html', page); for (const f of fs.readdirSync(at('app/css'))) if (!['fonts.css', 'bubbly.css'].includes(f)) put('css/' + f, fs.readFileSync(at('app/css', f))); put('css/phone.css', fs.readFileSync(at('phone/phone.css'))); for (const f of ['logo.svg', 'grain.png']) put('img/' + f, fs.readFileSync(at('app/img', f)));
 for (const m of page.matchAll(/<script src="(js\/[^"]+)"/g)) put(m[1], fs.readFileSync(fs.existsSync(at('app', m[1])) ? at('app', m[1]) : at('phone', path.basename(m[1])))); put('js/jsqr.js', fs.readFileSync(at('phone/jsqr.js')));
 for (const s of [180, 192, 512]) put(`img/icon-${s}.png`, fs.readFileSync(at(`phone/icon-${s}.png`)));
 put('manifest.webmanifest', JSON.stringify({ name: 'Content-Zentrale', short_name: 'Zentrale', lang: 'de', start_url: './', scope: './', display: 'standalone', background_color: '#000000', theme_color: '#000000', icons: [192, 512].map(s => ({ src: `img/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png' })) }, null, 2));

@@ -9,7 +9,7 @@ const [bin, shots, more] = process.argv.slice(2), errs = [], PICS = path.join(__
   // Pictures of videos and channels come from the folder of the example
   const pics = fs.readdirSync(PICS).filter(x => /^[a-z]+\.jpg$/.test(x)), route = c => c.route(/ytimg\.com|ggpht\.com|googleusercontent\.com/, r => r.fulfill({ path: path.join(PICS, pics[[...r.request().url()].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) % pics.length]) }));
   const start = async () => { app = await _electron.launch({ executablePath: bin, args: ['--no-sandbox', path.join(__dirname, '..')], env: { ...process.env, ZENTRALE_TEST: JSON.stringify({ dir, api, radar: true }) } }); await route(app.context()); p = await app.firstWindow(); p.setDefaultTimeout(5000); p.on('pageerror', e => errs.push(e.message + (e.stack || '').split('\n')[1])); await p.waitForTimeout(900); await p.setViewportSize({ width: 1360, height: 880 }); };
-  const T = s => p.locator(s), shot = n => p.screenshot({ path: `${shots}/${n}.png` }), radar = async () => { await p.evaluate(() => go({ v: 'radar' }, 'alle')); await w(500); }, scan = () => p.evaluate(() => S.yt.radar), text = s => T(s).innerText();
+  const T = s => p.locator(s).and(p.locator(':not(.gone, .gone *)')), shot = n => p.screenshot({ path: `${shots}/${n}.png` }), radar = async () => { await p.evaluate(() => go({ v: 'radar' }, 'alle')); await w(500); }, scan = () => p.evaluate(() => S.yt.radar), text = s => T(s).innerText();
   const undo = () => T('.toast button').last().click();
 
   // Not connected: says what is missing, a channel can be entered all the same

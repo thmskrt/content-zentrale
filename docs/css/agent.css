@@ -7,12 +7,13 @@
 :root { --chat: 0px; }
 .with-agent body { grid-template-columns: minmax(0, 1fr) auto; } .with-agent #top { grid-column: 1 / -1; } :is(.with-agent, .agent-over) #app { grid-area: 2 / 1; }
 /* Claude's own room: warm paper, by night warm grey, its orange, and a serif for what it says. The names are those of the app, so everything in here follows */
-#agent {
+#agent, .agent-gone {
   --room: light-dark(#faf9f5, #262624); --ink: light-dark(#141413, #faf9f5); --soft: light-dark(#6a685f, #b4b1a7); --faint: light-dark(#97948a, #85837b);
   --fill: light-dark(#f0eee6, #30302e); --fill-2: light-dark(#e6e3d8, #3d3d3a); --line: light-dark(#e3e0d5, #40403c); --clay: #d97757; --clay-deep: #b8552f;
   --plate: light-dark(#fff, #30302e); --edge: inset 0 0 0 1px light-dark(#e3e0d5, #42423e); --float: light-dark(#fff, #30302e); --says: "Source Serif", "New York", Georgia, serif;
-  position: relative; grid-area: 2 / 2; width: var(--chat); min-height: 0; color: var(--ink);
+  color: var(--ink);
 }
+#agent { position: relative; grid-area: 2 / 2; width: var(--chat); min-height: 0; } .agent-gone { position: fixed; z-index: 15; overflow: clip; transform-origin: 100% 50%; } .ag { transform-origin: 100% 50%; }
 #agent .pop { background: var(--float); } #agent ::selection { background: color-mix(in srgb, var(--clay) 34%, transparent); }
 #agent .pill:not(.ghost, :disabled) { background: var(--clay-deep); box-shadow: none; color: #fff; } #agent .pill.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line); } #agent[hidden] { display: none; }
 /* the page is a sheet in the frame, on this side too */

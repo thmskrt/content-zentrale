@@ -79,12 +79,12 @@ function useGlide(ref, list) {
     k.ids = new Set(ids); const was = k.was; k.was = null; if (!was) return;
     for (const e of ref.current.querySelectorAll('[data-card]')) {
       const b = e.getBoundingClientRect(), a = was.get(e.dataset.card); if (b.top > innerHeight || b.left > innerWidth || b.bottom < 0) continue;
-      if (!a) { if (fresh.includes(e.dataset.card)) e.animate([{ opacity: 0, transform: 'translateY(14px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 560, easing: SPRING }); }
-      else if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1) e.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }], { duration: 560, easing: SPRING });
+      if (!a) { if (fresh.includes(e.dataset.card)) e.animate([{ opacity: 0, transform: 'translateY(14px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: SPRING }); }
+      else if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 1) e.animate([{ transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { transform: 'none' }], { duration: 900, easing: SPRING });
     }
   });
 }
-const SPRING = 'cubic-bezier(.22,1.12,.36,1)';
+const SPRING = Motion.curve(.44, .55, .9);
 
 /* ---------- plates: what stands there without a picture ---------- */
 

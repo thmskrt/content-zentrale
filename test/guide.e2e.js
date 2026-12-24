@@ -15,14 +15,14 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
 
   // opening and closing, every frame of it
   let run1 = film(620); await w(30); await onto(); let l = await run1; const wide = l.map(f => f[1]); await w(300); const full = await look(); await t.shot('3-auf');
-  ok('the mouse unfolds it to 224 px', full.wide === 224 && full.cut === 0 && full.label === 1); ok('smoothly: ' + [...new Set(wide)].length + ' different widths, never back', [...new Set(wide)].length > 5 && wide.every((x, k) => !k || x >= wide[k - 1]));
+  ok('the mouse unfolds it to 224 px', full.wide === 224 && full.cut === 0 && full.label === 1); ok('smoothly: ' + [...new Set(wide)].length + ' different widths, a little too far and back', [...new Set(wide)].length > 5 && Math.max(...wide) <= 224 + 16 && wide.every((x, k) => !k || x >= Math.min(222, wide[k - 1])));
   ok('no sign moves, in no frame', full.x.join() === shut.x.join() && l.every(f => f.slice(2).join() === l[0].slice(2).join())); ok('and the page stays where it is', full.main === shut.main);
   run1 = film(700); await out(); l = await run1; ok('it closes as softly', l.at(-1)[1] === 72 && [...new Set(l.map(f => f[1]))].length > 5 && l.every((f, k) => !k || f[1] <= l[k - 1][1])); await t.shot('4-wieder-zu');
 
   // in a hurry
-  await onto(); await w(25); await out(); l = await film(400); ok('passing across does not open it', l.every(f => f[1] === 72)); await onto(); await w(600); await out(); await w(50); await onto(); l = await film(400); ok('leaving for a moment does not close it', l.every(f => f[1] === 224));
+  await onto(); await w(25); await out(); l = await film(400); ok('passing across does not open it', l.every(f => f[1] === 72)); await onto(); await w(900); await out(); await w(50); await onto(); l = await film(400); ok('leaving for a moment does not close it', l.every(f => f[1] === 224));
   run1 = film(1500); for (let k = 0; k < 9; k++) { await (k % 2 ? onto() : out()); await w(90 + k * 13); } l = await run1; const most = Math.max(...l.map((f, k) => k ? Math.abs(f[1] - l[k - 1][1]) / Math.max(1, (f[0] - l[k - 1][0]) / 16.7) : 0)); await w(500);
-  ok(`in and out quickly ends shut, without a jump (${most.toFixed(0)} px a frame at most)`, (await look()).wide === 72 && !await open() && most < 60); await onto(); await w(600); ok('and the next time it opens', (await look()).wide === 224);
+  ok(`in and out quickly ends shut, without a jump (${most.toFixed(0)} px a frame at most)`, (await look()).wide === 72 && !await open() && most < 60); await onto(); await w(900); ok('and the next time it opens', (await look()).wide === 224);
 
   // where one is
   const lens = () => run(() => { const a = document.querySelector('.guide .lens').getBoundingClientRect(), b = document.querySelector('.guide [aria-current="page"]').getBoundingClientRect(); return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)); });
@@ -40,7 +40,7 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
   await p.emulateMedia({ colorScheme: 'light' }); await at('start', 'v'); ok('a watched channel is none of the sections, all of them stay in reach', await T('.guide .g').count() === 8 && await T('.guide [aria-current="page"]').count() === 0);
 
   // keyboard
-  await at('plan', 'yt'); await run(() => document.querySelector('.guide .g').focus()); await w(300); ok('a focus that comes by itself opens nothing', !await open()); await p.keyboard.press('Tab'); await w(600); ok('the Tab key does', await open() && (await look()).wide === 224); await t.shot('5-tasten'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await w(700); ok('and Enter opens the section', await run(() => here().v === 'analyse'));
+  await at('plan', 'yt'); await run(() => document.querySelector('.guide .g').focus()); await w(300); ok('a focus that comes by itself opens nothing', !await open()); await p.keyboard.press('Tab'); await w(900); ok('the Tab key does', await open() && (await look()).wide === 224); await t.shot('5-tasten'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await w(700); ok('and Enter opens the section', await run(() => here().v === 'analyse'));
   await run(() => document.activeElement.blur()); await w(700); ok('without it the guide shuts', (await look()).wide === 72);
 
   // what the engine does hangs on it
@@ -53,7 +53,7 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
   const lights = () => run(() => document.querySelector('.tab').getBoundingClientRect().x); const logo = () => run(() => { const r = document.querySelector('.g-logo canvas').getBoundingClientRect(); return [r.x, r.x + r.width / 2, r.y, r.bottom].map(Math.round); });
   let z = await logo(); ok('the Z stands at the very top, clear of the lights of the window: ' + z, z[0] >= 78 && z[2] >= -1 && z[3] <= 63); ok('the tabs begin right behind it', await lights() === 158);
   await run(() => document.documentElement.classList.add('full')); z = await logo(); ok('in full screen it stands in the corner, above the signs: ' + z, z[1] === 36 && z[2] <= 6); await t.shot('9-vollbild'); await run(() => document.documentElement.classList.remove('full'));
-  await run(() => { S.jobs = []; setMode('demo'); }); await w(900); ok('the switch of the example is not in the narrow bar', +await T('.guide .mode').evaluate(e => getComputedStyle(e).opacity) === 0); await onto(); await w(600); await t.shot('8-beispiel'); await T('.guide .mode button').last().click(); await w(700); ok('unfolded it works', await run(() => S.mode === 'own') && await inside());
+  await run(() => { S.jobs = []; setMode('demo'); }); await w(900); ok('the switch of the example is not in the narrow bar', +await T('.guide .mode').evaluate(e => getComputedStyle(e).opacity) === 0); await onto(); await w(900); await t.shot('8-beispiel'); await T('.guide .mode button').last().click(); await w(700); ok('unfolded it works', await run(() => S.mode === 'own') && await inside());
 
   // less movement
   await out(); await w(600); await p.emulateMedia({ reducedMotion: 'reduce' }); run1 = film(400); await onto(); l = await run1; ok('with less movement it is open or shut, nothing between', l.at(-1)[1] === 224 && new Set(l.map(f => f[1])).size === 2);

@@ -1,0 +1,29 @@
+/* What js/bubbly.js needs, and the soft curves for what moves by CSS alone. Only on the Mac */
+:root { --jelly: linear(0, .11, .357, .64, .891, 1.071, 1.164, 1.178, 1.138, 1.07, 1, .947, .917, .913, .926, .95, .975, .995, 1.007, 1.013, 1.012, 1.008, 1.003, 1, .998, .997, .998, .999, 1); }
+
+/* the text that lies over a field for a moment */
+.bub { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; pointer-events: none; }
+.bub-page { position: absolute; inset: 0; } .bub-page > p { all: unset; display: block; position: relative; white-space: pre-wrap; color: transparent; } .bub[data-on] .bub-page > p { color: inherit; } .bub-page.one { display: grid; align-content: center; } .bub-page.one > p { white-space: pre; }
+.bub-page > p::highlight(bub) { color: transparent; }
+.bub-over { position: absolute; left: 0; top: 0; width: 0; height: 0; text-indent: 0; } .bub-over b { all: unset; position: absolute; white-space: pre; transform-origin: 50% 80%; }
+.bub-bar { position: absolute; left: 0; top: 0; width: 2px; border-radius: 1px; corner-shape: round; }
+[data-bub] { -webkit-text-fill-color: transparent !important; } [data-bub]::placeholder { -webkit-text-fill-color: currentcolor; } [data-bubbar] { caret-color: transparent !important; }
+
+/* leaving */
+.gone, .gone * { animation: none !important; transition: none !important; pointer-events: none !important; }
+
+/* arriving */
+.sheet { animation: plop .95s var(--jelly); } @keyframes plop { 0% { transform: translateY(90px) scale(.8, .74); opacity: 0; } 14% { opacity: 1; } }
+.toast { animation: plop-t 1s var(--jelly); } @keyframes plop-t { 0% { opacity: 0; transform: translate(-50%, 90px) scale(.7, .5); } 14% { opacity: 1; } }
+.pop { animation: none; } .talk-m { animation: talk-plop .8s var(--jelly) backwards; } @keyframes talk-plop { 0% { opacity: 0; transform: translateY(26px) scale(.9); } 16% { opacity: 1; } }
+::view-transition-new(page) { animation: page-plop .85s var(--jelly) both; } @keyframes page-plop { 0% { opacity: 0; transform: translateY(34px) scale(.965); } 20% { opacity: 1; } }
+
+/* small things that slide */
+.switch i { transition: transform .6s var(--jelly), background .25s; } .switch:active i { scale: 1.16 .92; } .switch i { transition-property: transform, background, scale; }
+.guide[data-open] { --go: .56s linear(0, .041, .138, .266, .403, .534, .652, .752, .834, .899, .949, .985, 1.011, 1.028, 1.037, 1.041, 1.041, 1.039, 1.034, 1.029, 1.023, 1.018, 1.013, 1.009, 1.006, 1.003, 1.001, 1); }
+/* it slides a little too far, so its ground goes on to the left */
+.g-tone { box-shadow: -40px 0 0 currentcolor; }
+/* what unfolds has its height from the beginning to the end, not at once */
+@supports (interpolate-size: allow-keywords) { details { interpolate-size: allow-keywords; } details::details-content { block-size: 0; overflow: clip; transition: block-size .7s var(--jelly), content-visibility .7s allow-discrete; } details[open]::details-content { block-size: auto; } }
+@media (hover: hover) { .round > .ic, .ag-b > .ic, .strip-btn > .ic { transition: scale .55s var(--jelly); } :is(.round, .ag-b, .strip-btn):hover > .ic { scale: 1.16; } }
+.veil.gone, .gone :is(.sheet-x, .sheet-b) { backdrop-filter: none; -webkit-backdrop-filter: none; } /* the page below is sharp at once, and the way out costs nothing */

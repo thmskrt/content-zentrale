@@ -39,6 +39,7 @@ Colour always means something:
 - The sections on the left are always the same. Plan, Analyse, Radar and Engine exist once, for all channels, and live in the house (`S.tab === 'alle'`, `placeOf` in `store.js`). The tab of an own channel is its Create page, the tab of a watched one its videos.
 - Plan is one month for all own channels (`Plan` in `views.js`, `plan.css`): the places of a video on the same day are one entry. Analyse is one page, the channel it shows is `here().ch` (null: all). `go({ v: 'analyse' }, id)` leads there from anywhere, `go({ v: 'analyse', ch: null }, 'alle')` to all of them.
 - Movement only by `translate`, `scale`, `opacity` or `element.animate`, no `filter` on anything large or moving. A variable that changes while something moves is registered with `inherits: false`.
+- Everything is a little soft (`js/bubbly.js`, `css/bubbly.css`, only on the Mac): letters jump in and burst, blocks trail behind the wheel and the page gives way at its ends, sheets, small windows and the notice spring in and draw themselves together when they leave, one entry more or less in a list makes the others glide. New parts get it by themselves if they use `Sheet`, `Pop`, `toast` and `li`. For movements of one's own: `Bubbly.soft`, `Motion.curve`, `--jelly`. What is leaving has the class `gone` and does not count any more. A block that must not be taken apart while scrolling gets `data-whole`.
 
 ## The entry (`data.js`, travels to the iPhone)
 
