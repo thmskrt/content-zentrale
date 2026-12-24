@@ -1,8 +1,8 @@
 {
-  "version": "1.18.0",
+  "version": "1.18.1",
   "gen": 1,
-  "sha256": "e8c45ff08e16533364c34543679f5e641ddfedf793ddf2f292da2d50f9721a89",
+  "sha256": "d79515dc5a169b114db68d20b72498a4631e965fbb1081f1105ef5db83e9aa7d",
   "notes": [
-    "Alles federt: Buchstaben, Scrollen, Schubladen, Fenster und Knöpfe"
+    "Ruhigere Bewegung mit echter Physik, das Claude-Fenster gleitet"
   ]
 }

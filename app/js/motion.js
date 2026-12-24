@@ -54,20 +54,20 @@ const Motion = (() => {
   const rubber = (d, size, c = .55) => Math.sign(d) * (1 - 1 / (Math.abs(d) * c / size + 1)) * size;
 
   // The same spring as a curve for CSS and element.animate, over secs seconds
-  function curve(response, damping, secs) { const w = 2 * Math.PI / response, d = w * Math.sqrt(1 - damping * damping), l = []; for (let k = 0; k <= 36; k++) { const t = k / 36 * secs; l.push(k === 36 ? 1 : +(1 - Math.exp(-damping * w * t) * (Math.cos(d * t) + damping * w / d * Math.sin(d * t))).toFixed(4)); } return `linear(${l.join()})`; }
+  function curve(response, damping, secs) { damping = Math.min(.999, damping); const w = 2 * Math.PI / response, d = w * Math.sqrt(1 - damping * damping), l = []; for (let k = 0; k <= 36; k++) { const t = k / 36 * secs; l.push(k === 36 ? 1 : +(1 - Math.exp(-damping * w * t) * (Math.cos(d * t) + damping * w / d * Math.sin(d * t))).toFixed(4)); } return `linear(${l.join()})`; }
 
   // Speed of a finger, from its last tenth of a second
   function track() { let l = []; return { add(x, t) { l.push([x, t]); while (l.length > 2 && t - l[0][1] > 100) l.shift(); }, get v() { const a = l[0], b = l.at(-1); return l.length < 2 || b[1] - a[1] < 1 ? 0 : (b[0] - a[0]) / (b[1] - a[1]) * 1000; } }; }
 
-  // Everything one can press gives way a little and springs back, like jelly: while it gets wider it gets flatter
+  // Everything one can press gives way a little and comes back
   const press = new WeakMap(), HIT = 'button, [data-press], summary, .pick';
-  function give(el) { let s = press.get(el); if (!s) press.set(el, s = spring(1, { rest: .0006, on: (x, v) => { const k = Math.max(-.05, Math.min(.05, v * .011)); el.style.scale = x === 1 && !v ? '' : `${(x + k).toFixed(4)} ${(x - k).toFixed(4)}`; } })); return s; }
+  function give(el) { let s = press.get(el); if (!s) press.set(el, s = spring(1, { rest: .0006, on: x => { el.style.scale = x === 1 ? '' : x.toFixed(4); } })); return s; }
   let down = null;
   addEventListener('pointerdown', e => {
     const el = e.button ? null : e.target.closest?.(HIT); if (!el || el.disabled || el.closest('[data-still]')) return;
-    const w = Math.max(el.offsetWidth, el.offsetHeight); down = { el, x: e.clientX, y: e.clientY }; give(el).to(w > 400 ? .975 : w > 200 ? .96 : w > 90 ? .92 : .86, { response: .16, damping: 1 });
+    const w = Math.max(el.offsetWidth, el.offsetHeight); down = { el, x: e.clientX, y: e.clientY }; give(el).to(w > 200 ? .985 : w > 90 ? .97 : .94, { response: .14, damping: 1 });
   }, { passive: true });
-  const up = () => { if (down) { give(down.el).to(1, { response: .42, damping: .36 }); down = null; } };
+  const up = () => { if (down) { give(down.el).to(1, { response: .32, damping: .82 }); down = null; } };
   for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, up, { passive: true });
   addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) up(); }, { passive: true });
 
@@ -149,7 +149,7 @@ function Lens({ pick = '[aria-pressed="true"]', at }) {
     if (!g) g = st.current = Object.assign(Motion.group(to, { on: v => { const w = v.r - v.l, h = v.b - v.t, long = Math.max(0, w - g.w), tall = Math.max(0, h - g.h), dx = Math.min(w * .12, tall * .05), dy = Math.min(h * .16, long * .05); i.style.width = Math.max(4, w - dx * 2).toFixed(2) + 'px'; i.style.height = Math.max(4, h - dy * 2).toFixed(2) + 'px'; i.style.transform = `translate(${(v.l + dx).toFixed(2)}px,${(v.t + dy).toFixed(2)}px)`; } }), { lost: true });
     g.w = to.r - to.l; g.h = to.b - to.t; if (first === true || g.lost) { g.lost = false; g.set(to); return; }
     // The edge in front leaves first, the one behind follows, so it stretches and draws itself together again
-    const was = Object.fromEntries(Object.entries(g.parts).map(([k, s]) => [k, s.goal])), go = (k, front) => { if (was[k] !== to[k]) g.parts[k].to(to[k], front ? { response: .3, damping: .66 } : { response: .5, damping: .6 }); };
+    const was = Object.fromEntries(Object.entries(g.parts).map(([k, s]) => [k, s.goal])), go = (k, front) => { if (was[k] !== to[k]) g.parts[k].to(to[k], front ? { response: .28, damping: 1 } : { response: .42, damping: .94 }); };
     const right = to.l + to.r >= was.l + was.r, down = to.t + to.b >= was.t + was.b; go('l', !right); go('r', right); go('t', !down); go('b', down);
   };
   useLayoutEffect(() => { place(); }, [at]); useLayoutEffect(() => { place(); });

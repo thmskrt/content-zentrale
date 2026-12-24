@@ -15,13 +15,13 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
 
   // opening and closing, every frame of it
   let run1 = film(620); await w(30); await onto(); let l = await run1; const wide = l.map(f => f[1]); await w(300); const full = await look(); await t.shot('3-auf');
-  ok('the mouse unfolds it to 224 px', full.wide === 224 && full.cut === 0 && full.label === 1); ok('smoothly: ' + [...new Set(wide)].length + ' different widths, a little too far and back', [...new Set(wide)].length > 5 && Math.max(...wide) <= 224 + 16 && wide.every((x, k) => !k || x >= Math.min(222, wide[k - 1])));
+  ok('the mouse unfolds it to 224 px', full.wide === 224 && full.cut === 0 && full.label === 1); ok('smoothly: ' + [...new Set(wide)].length + ' different widths, never back', [...new Set(wide)].length > 5 && wide.every((x, k) => !k || x >= wide[k - 1]));
   ok('no sign moves, in no frame', full.x.join() === shut.x.join() && l.every(f => f.slice(2).join() === l[0].slice(2).join())); ok('and the page stays where it is', full.main === shut.main);
   run1 = film(700); await out(); l = await run1; ok('it closes as softly', l.at(-1)[1] === 72 && [...new Set(l.map(f => f[1]))].length > 5 && l.every((f, k) => !k || f[1] <= l[k - 1][1])); await t.shot('4-wieder-zu');
 
   // in a hurry
   await onto(); await w(25); await out(); l = await film(400); ok('passing across does not open it', l.every(f => f[1] === 72)); await onto(); await w(900); await out(); await w(50); await onto(); l = await film(400); ok('leaving for a moment does not close it', l.every(f => f[1] === 224));
-  run1 = film(1500); for (let k = 0; k < 9; k++) { await (k % 2 ? onto() : out()); await w(90 + k * 13); } l = await run1; const most = Math.max(...l.map((f, k) => k ? Math.abs(f[1] - l[k - 1][1]) / Math.max(1, (f[0] - l[k - 1][0]) / 16.7) : 0)); await w(500);
+  run1 = film(1500); for (let k = 0; k < 9; k++) { await (k % 2 ? onto() : out()); await w(90 + k * 13); } l = await run1; const most = Math.max(...l.map((f, k) => k ? Math.abs(f[1] - l[k - 1][1]) / Math.max(1, (f[0] - l[k - 1][0]) / 16.7) : 0)); await w(1000);
   ok(`in and out quickly ends shut, without a jump (${most.toFixed(0)} px a frame at most)`, (await look()).wide === 72 && !await open() && most < 60); await onto(); await w(900); ok('and the next time it opens', (await look()).wide === 224);
 
   // where one is

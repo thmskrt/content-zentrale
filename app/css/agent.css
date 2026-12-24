@@ -4,29 +4,29 @@
 @font-face { font-family: "Source Serif"; src: url("../fonts/source-serif.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Source Serif"; src: url("../fonts/source-serif-italic.woff2") format("woff2"); font-weight: 200 900; font-style: italic; font-display: swap; }
 
-:root { --chat: 0px; }
+:root { --chat: 0px; --ag: 0px; }
 .with-agent body { grid-template-columns: minmax(0, 1fr) auto; } .with-agent #top { grid-column: 1 / -1; } :is(.with-agent, .agent-over) #app { grid-area: 2 / 1; }
 /* Claude's own room: warm paper, by night warm grey, its orange, and a serif for what it says. The names are those of the app, so everything in here follows */
-#agent, .agent-gone {
+#agent {
   --room: light-dark(#faf9f5, #262624); --ink: light-dark(#141413, #faf9f5); --soft: light-dark(#6a685f, #b4b1a7); --faint: light-dark(#97948a, #85837b);
   --fill: light-dark(#f0eee6, #30302e); --fill-2: light-dark(#e6e3d8, #3d3d3a); --line: light-dark(#e3e0d5, #40403c); --clay: #d97757; --clay-deep: #b8552f;
   --plate: light-dark(#fff, #30302e); --edge: inset 0 0 0 1px light-dark(#e3e0d5, #42423e); --float: light-dark(#fff, #30302e); --says: "Source Serif", "New York", Georgia, serif;
   color: var(--ink);
 }
-#agent { position: relative; grid-area: 2 / 2; width: var(--chat); min-height: 0; } .agent-gone { position: fixed; z-index: 15; overflow: clip; transform-origin: 100% 50%; } .ag { transform-origin: 100% 50%; }
+#agent { position: relative; grid-area: 2 / 2; width: var(--chat); min-height: 0; overflow: clip; overflow-clip-margin: 60px; } /* the column always has its full width, how much of it one sees is --chat */
 #agent .pop { background: var(--float); } #agent ::selection { background: color-mix(in srgb, var(--clay) 34%, transparent); }
 #agent .pill:not(.ghost, :disabled) { background: var(--clay-deep); box-shadow: none; color: #fff; } #agent .pill.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line); } #agent[hidden] { display: none; }
 /* the page is a sheet in the frame, on this side too */
 .with-agent #app { border-top-right-radius: var(--r); }
 /* a narrow window: over the page */
-.agent-over #agent { grid-area: 2 / 1; justify-self: end; z-index: 15; height: 100%; border-top-left-radius: var(--r); box-shadow: -10px 0 50px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .62)); }
+.agent-over #agent { width: var(--ag); translate: calc(var(--ag) - var(--chat)) 0; grid-area: 2 / 1; justify-self: end; z-index: 15; height: 100%; border-top-left-radius: var(--r); box-shadow: -10px 0 50px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .62)); }
 .strip-btn.strip-agent { margin-right: 0; } .strip-btn.strip-agent::before { content: none; } .strip-agent .ic { scale: -1 1; } .strip-agent[aria-expanded="true"] { color: var(--ink); }
 
 /* what measures itself by the window has the column less */
 .with-agent { --page-w: calc(100vw - var(--chat)); --pad: clamp(16px, calc(var(--page-w) * .023), 34px); }
 .with-agent .toast, .agent-over .toast { left: calc((100vw - var(--chat)) / 2); max-width: calc(100vw - var(--chat) - 32px); } .with-agent .newer, .agent-over .newer { right: calc(var(--chat) + 24px); max-width: min(520px, calc(100vw - var(--chat) - 48px)); }
 
-.ag { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--room); border-top-left-radius: var(--r); overflow: hidden; } .with-agent .ag { margin-left: 8px; }
+.ag { display: flex; flex-direction: column; width: var(--ag); height: 100%; min-width: 0; background: var(--room); border-top-left-radius: var(--r); overflow: hidden; } .with-agent .ag { width: calc(var(--ag) - 8px); margin-left: 8px; }
 .ag-grip { position: absolute; z-index: 2; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; } .ag-grip::after { content: ""; position: absolute; left: 4px; top: 50%; width: 3px; height: 40px; margin-top: -20px; border-radius: 3px; background: var(--faint); opacity: 0; transition: opacity .15s; }
 .ag-grip:focus-visible { outline: 0; } :is(.ag-grip:focus-visible, .agent-pull .ag-grip)::after { opacity: 1; } .agent-pull, .agent-pull * { cursor: col-resize !important; user-select: none; }
 .ag-head { display: flex; align-items: center; gap: 2px; flex: none; min-height: 56px; padding: 8px 10px; }

@@ -33,27 +33,28 @@ const Agent = (() => {
     if (!limits.size) for (const s of document.styleSheets) for (const r of s.cssRules) if (r instanceof CSSMediaRule && /-width:\s*([7-9]\d\d|\d{4})px/.test(r.media.mediaText)) limits.set(r, r.media.mediaText);
     for (const [r, was] of limits) r.media.mediaText = was.replace(/(-width:\s*)(\d+)px/g, (all, a, n) => +n < 700 ? all : `${a}${+n + by}px`);
   }
-  function place() { const on = shows(), dock = on && !narrow(), w = wide(), html = document.documentElement; html.classList.toggle('with-agent', dock); html.classList.toggle('agent-over', on && !dock); html.style.setProperty('--chat', (on ? w : 0) + 'px'); root.hidden = !on; shift(dock ? w : 0); }
-  // Until it is out it slides, what the spring overshoots becomes width
-  const drawn = w => { const l = []; for (let k = 0, q = .38, z = .5, o = 2 * Math.PI / q, d = o * Math.sqrt(1 - z * z); k <= 40; k++) { const t = k / 40 * .9, x = k === 40 ? 0 : Math.exp(-z * o * t) * (Math.cos(d * t) + z * o / d * Math.sin(d * t)); l.push({ transform: x > 0 ? `translateX(${(x * w).toFixed(2)}px)` : `scaleX(${(1 - x * .32).toFixed(4)})` }); } return l; };
-  function flip(to) {
-    const on = shows(), next = to ?? !on; if (next === on) return; const from = root.getBoundingClientRect(), leaf = on && !calm.matches && !document.hidden ? root.firstElementChild?.cloneNode(true) : null, back = !next && root.contains(document.activeElement);
-    if (narrow()) A.over = next; else A.open = next; keep(); draw(); if (next) document.getElementById('agent-in')?.focus({ preventScroll: true }); else if (back) document.querySelector('.strip-agent')?.focus(); if (calm.matches || document.hidden) return;
-    // A drawer: it shoots out, stretches a little against its rail and settles. Its rail is the edge of the window, so there is never a gap
-    if (next) root.firstElementChild?.animate(drawn(root.offsetWidth), { duration: 900 });
-    else if (leaf) { const gone = document.createElement('div'); gone.className = 'agent-gone gone'; gone.inert = true; gone.style.cssText = `left:${from.x}px;top:${from.y}px;width:${from.width}px;height:${from.height}px`; for (const x of leaf.querySelectorAll('[id]')) x.removeAttribute('id'); gone.append(leaf); document.body.append(gone); leaf.querySelector('.ag-talk')?.scrollTo(0, 1e6); const off = () => gone.remove(); gone.animate([{ transform: 'none' }, { transform: 'scaleX(1.035)', offset: .3, easing: 'cubic-bezier(.5, 0, .9, .4)' }, { transform: `translateX(${from.width + 60}px)` }], { duration: 340, easing: 'ease-out', fill: 'forwards' }).finished.then(off, off); }
-    if (!narrow()) { const main = document.getElementById('main'); if (main) Bubbly.beads(main).filter(b => b.y - main.scrollTop < main.clientHeight && b.y + b.h > main.scrollTop).forEach((b, k) => b.e.animate([{ translate: `${(next ? 1 : -1) * (22 + Math.min(k, 9) * 5)}px 0` }, { translate: '0 0' }], { duration: 900, easing: Bubbly.soft })); }
+  // How far the column is out, from 0 to 1. A spring moves it and the page gives way by exactly as much, so both are one piece. It can be turned around at any moment and keeps its speed
+  const slide = Motion.spring(0, { rest: .0008, on: () => place() });
+  function place() {
+    const on = shows(), html = document.documentElement, p = slide.moving ? Math.max(0, Math.min(1, slide.x)) : +on, there = on || p > 0, dock = there && !narrow(), w = wide(), px = Math.round(w * p * devicePixelRatio) / devicePixelRatio;
+    html.classList.toggle('with-agent', dock); html.classList.toggle('agent-over', there && !dock); html.style.setProperty('--ag', w + 'px'); html.style.setProperty('--chat', px + 'px'); root.hidden = !there; shift(dock && p > .5 ? w : 0);
   }
-  addEventListener('resize', () => { if (!narrow()) A.over = false; if (!S.phone) { place(); paint(); } });
+  // speed: of a hand that let go of it, in widths per second
+  function flip(to, speed) {
+    const on = shows(), next = to ?? !on; if (next === on) return; const back = !next && root.contains(document.activeElement); if (!slide.moving) slide.set(+on);
+    if (narrow()) A.over = next; else A.open = next; keep(); slide.to(+next, { response: next ? .46 : .4, damping: 1, velocity: speed, done: ok => { if (ok) { place(); paint(); } } }); draw();
+    if (next) document.getElementById('agent-in')?.focus({ preventScroll: true }); else if (back) document.querySelector('.strip-agent')?.focus({ preventScroll: true });
+  }
+  addEventListener('resize', () => { if (!narrow()) A.over = false; if (!S.phone) { slide.set(+shows()); place(); paint(); } });
   let back = null;
   function Grip() {
     const set = w => { A.width = Math.max(MIN, Math.min(MAX, Math.round(w))); place(); paint(); }, most = () => Math.min(MAX, narrow() ? innerWidth - 80 : innerWidth - PAGE);
-    // Beyond its limits it stretches like rubber and springs back when it is let go
-    const loose = w => { const hi = Math.max(MIN, most()), over = w > hi ? w - hi : w < MIN ? w - MIN : 0; A.free = over && !calm.matches ? Math.round((over > 0 ? hi : MIN) + Motion.rubber(over, 90)) : null; A.width = Math.max(MIN, Math.min(MAX, Math.round(w))); place(); paint(); };
-    const hold = e => { if (e.button) return; e.preventDefault(); back?.stop(); const el = e.currentTarget, off = new AbortController(), o = { signal: off.signal }, speed = Motion.track(); let next = null, x = 0; el.setPointerCapture(e.pointerId); document.documentElement.classList.add('agent-pull');
+    // Beyond its limits it gives way less and less and comes back when it is let go. Whoever throws it to the edge closes it
+    const loose = w => { const hi = Math.max(MIN, most()), over = w > hi ? w - hi : w < MIN ? w - MIN : 0; A.free = over && !calm.matches ? Math.round((over > 0 ? hi : MIN) + Motion.rubber(over, over > 0 ? 48 : 130)) : null; A.width = Math.max(MIN, Math.min(MAX, Math.round(w))); place(); paint(); };
+    const hold = e => { if (e.button) return; e.preventDefault(); back?.stop(); const el = e.currentTarget, off = new AbortController(), o = { signal: off.signal }, speed = Motion.track(), held = wide(); let next = null, x = 0; el.setPointerCapture(e.pointerId); document.documentElement.classList.add('agent-pull');
       const end = () => {
-        off.abort(); cancelAnimationFrame(next); document.documentElement.classList.remove('agent-pull'); if (!x) return; loose(innerWidth - x); const at = wide(), v = A.free ? 0 : Math.max(-900, Math.min(900, -speed.v)); A.free = null; A.width = wide(); keep(); const to = A.width; if (calm.matches || (at === to && Math.abs(v) < 60)) { place(); paint(); return; }
-        back = Motion.spring(at, { rest: .4, on: w => { A.free = Math.round(w); place(); } }).to(to, { response: .4, damping: .42, velocity: v, done: () => { A.free = null; place(); paint(); } });
+        off.abort(); cancelAnimationFrame(next); document.documentElement.classList.remove('agent-pull'); if (!x) return; loose(innerWidth - x); const at = wide(), v = -speed.v; A.free = null; if (at < MIN && innerWidth - x + Motion.project(v) < MIN * .55) { A.width = held; slide.set(at / wide()); flip(false, v / wide()); return; } A.width = wide(); keep(); const to = A.width; if (calm.matches || at === to) { place(); paint(); return; }
+        back = Motion.spring(at, { rest: .4, on: w => { A.free = Math.round(w); place(); } }).to(to, { response: .38, damping: 1, done: () => { A.free = null; place(); paint(); } });
       };
       el.addEventListener('pointermove', q => { x = q.clientX; speed.add(x, q.timeStamp); next ||= requestAnimationFrame(() => { next = null; loose(innerWidth - x); }); }, o); el.addEventListener('pointerup', end, o); el.addEventListener('pointercancel', end, o); };
     return html`<div class="ag-grip" role="separator" aria-orientation="vertical" aria-label="Breite" tabindex="0" aria-valuemin=${MIN} aria-valuemax=${MAX} aria-valuenow=${wide()} onPointerDown=${hold} onDblClick=${() => { set(WIDE); keep(); }}
@@ -192,8 +193,8 @@ const Agent = (() => {
     const box = useRef(), low = useRef(true), [far, setFar] = useState(false), n = c.messages.length, live = c.live != null ? A.live[c.id] || '' : null, waits = live == null && c.messages.at(-1)?.who === 'ich'; let by = null;
     useEffect(() => { const e = box.current, o = new ResizeObserver(() => { if (low.current) e.scrollTop = e.scrollHeight; }); o.observe(e); return () => o.disconnect(); }, []); // the field below it grows and shrinks
     useLayoutEffect(() => { low.current = true; }, [c.id, n]);
-    useLayoutEffect(() => { const e = box.current; if (low.current) e.scrollTop = e.scrollHeight; }, [c.id, n, live]);
-    return html`<div class="ag-stage"><div class="ag-talk" ref=${box} tabindex="-1" onScroll=${e => { const x = e.currentTarget; const d = x.scrollHeight - x.scrollTop - x.clientHeight; low.current = d < 40; setFar(d > 160); }}>
+    useLayoutEffect(() => { const e = box.current; Bubbly.rise(e, c.id, () => { if (low.current) e.scrollTop = e.scrollHeight; }); }, [c.id, n, live]);
+    return html`<div class="ag-stage"><div class="ag-talk" ref=${box} tabindex="-1" onScroll=${e => { const x = e.currentTarget; const d = x.scrollHeight - x.scrollTop - x.clientHeight - Bubbly.sunk(x); low.current = d < 40; setFar(d > 160); }}>
       ${c.messages.map(m => { const was = by; if (m.by) by = m.by; return html`<${Said} key=${m.id} c=${c} m=${m} before=${was} />`; })}
       ${live != null && (live ? html`<article class="ag-it" aria-busy="true"><div class="ag-md"><${Written} text=${live} /></div><${Spark} s=${20} busy /></article>` : html`<${Thinks} c=${c} />`)}
       ${waits && html`<div class="ag-end"><span>Keine Antwort bekommen</span><${Again} c=${c} /></div>`}</div>
@@ -266,10 +267,13 @@ const Agent = (() => {
     return html`<${Grip} /><div class="ag">${S.mode === 'demo' ? html`<header class="ag-head"><div class="ag-title"><h2>Claude</h2></div><${Shut} /></header><div class="ag-new" /><div class="ag-off"><p>Claude spricht nur über deine eigenen Einträge, nicht über das Beispiel.</p><button class="pill small" onClick=${() => setMode('own')}>Zu meinen</button></div>`
       : p ? html`<${Project} key=${p.id} p=${p} />` : A.view === 'list' || A.view.project ? html`<${List} />` : html`<${ChatView} />`}</div>`;
   }
+  let stood = 2;
   function paint() {
-    if (S.phone) return; if (!root.isConnected) { document.body.append(root); Bubbly.watch(root); } place(); if (!shows()) { render(null, root); return; }
+    if (S.phone) return; if (!root.isConnected) { document.body.append(root); Bubbly.watch(root); } place(); if (!shows() && !slide.moving) { render(null, root); return; }
     if (S.own.state === 'ok' && !A.asked) { A.asked = true; ask('all').then(x => { Object.assign(A, x); if (A.chat) read(A.chat); paint(); }, () => { A.asked = false; }); }
     render(html`<${Column} />`, root);
+    // From the talk to the list of all of them one goes one place to the left, and back again
+    const place1 = A.view === 'list' ? 0 : A.view === 'chat' ? 2 : 1, dir = Math.sign(place1 - stood); stood = place1; if (dir && !calm.matches && !slide.moving) for (const e of root.querySelectorAll('.ag > :not(.ag-in)')) e.animate([{ opacity: 0, transform: `translateX(${dir * 22}px)` }, { opacity: 1, offset: .55 }, { opacity: 1, transform: 'none' }], { duration: 420, easing: Bubbly.soft });
   }
   zentrale.on('agent', x => {
     if (x.live) A.live[x.live.id] = x.live.text; if (x.chats) { A.chats = x.chats; A.projects = x.projects; }

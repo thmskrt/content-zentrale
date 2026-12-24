@@ -1,13 +1,13 @@
-// Everything on the Mac is a little soft: letters jump in and burst, the page trails behind the wheel and gives way at its ends, whatever appears grows out of its place and whatever leaves draws itself together.
+// Movement on the Mac follows physics and stays quiet: a thing has mass, a hand gives it speed, a spring brings it to rest. It never bounces by itself, only what was thrown may go a little too far. Whatever is moving can be turned around where it is and keeps its speed.
 // All of it lies on top of what the page does anyway. If one of these movements does not run, nothing is missing. The iPhone does not get this file (build/phone.mjs).
 
 const Bubbly = (() => {
-  const soft = Motion.curve(.42, .5, .9), off = () => calm.matches || document.hidden;
+  const soft = Motion.curve(.4, .96, .6), up = Motion.curve(.2, 1, .26), off = () => calm.matches || document.hidden;
 
   /* ---------- letters ---------- */
 
   // A field cannot move its letters one by one. So for the blink in which some of them move, the same text lies exactly over it and the field itself is transparent. Then the field takes over again
-  const LONG = 4000, MANY = 60, REST = 520, KIND = /^(text|search|url|email|)$/;
+  const LONG = 4000, MANY = 60, REST = 320, KIND = /^(text|search|url|email|)$/;
   const LOOK = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-optical-sizing', 'font-feature-settings', 'font-variation-settings', 'font-variant-numeric', 'letter-spacing', 'word-spacing', 'line-height', 'text-transform', 'text-indent', 'text-align', 'text-rendering', 'tab-size', 'overflow-wrap', 'word-break', 'direction', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left'];
   const field = e => (e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && KIND.test(e.getAttribute('type') || ''))) && !e.readOnly && !e.disabled ? e : null, cut = new Intl.Segmenter('de', { granularity: 'grapheme' });
   let top = null, was = null, busy = false; // was: what stood in the field before the key. busy: the keyboard puts a character together (´ and then e)
@@ -21,7 +21,7 @@ const Bubbly = (() => {
     box.className = 'bub'; box.popover = 'manual'; box.ariaHidden = 'true'; box.inert = true; page.className = 'bub-page' + (el.localName === 'input' ? ' one' : ''); over.className = 'bub-over'; bar.className = 'bub-bar';
     for (const k of LOOK) page.style.setProperty(k, cs.getPropertyValue(k)); box.style.color = ink; bar.style.background = cs.caretColor === 'auto' ? ink : cs.caretColor;
     const p = document.createElement('p'); p.append(text, over); page.append(p); over.append(bar); over.style.color = ink; box.append(page); document.body.append(box); box.showPopover();
-    const around = seenBy(el), glyphs = new Set(), spot = Motion.group({ x: 0, y: 0, h: 0 }, { response: .16, damping: .62, on: v => { const s = spot.parts.x, by = Math.min(1.6, Math.abs(s.v) / 1400); bar.style.transform = `translate(${v.x.toFixed(2)}px,${v.y.toFixed(2)}px) scale(${(1 + by).toFixed(3)},${(1 - by * .12).toFixed(3)})`; bar.style.height = v.h.toFixed(1) + 'px'; } });
+    const around = seenBy(el), glyphs = new Set(), spot = Motion.group({ x: 0, y: 0, h: 0 }, { response: .14, damping: 1, on: v => { bar.style.transform = `translate(${v.x.toFixed(2)}px,${v.y.toFixed(2)}px)`; bar.style.height = v.h.toFixed(1) + 'px'; } });
     let raf = 0, till = 0, first = true, at = '', clear = false;
     const s = {
       el, get text() { return text.data.slice(0, -1); },
@@ -38,8 +38,9 @@ const Bubbly = (() => {
       paint() { const l = [...glyphs].filter(g => g.i != null); CSS.highlights.set('bub', new Highlight(...l.map(g => { const r = document.createRange(); r.setStart(text, g.i); r.setEnd(text, g.i + g.n); return r; }))); const on = l.length > 0; if (on !== clear) { clear = on; el.toggleAttribute('data-bub', on); box.toggleAttribute('data-on', on); } },
       glyph(t, r, i = null) { const g = { i, n: t.length, r, el: document.createElement('b') }; g.el.textContent = t; g.put = q => { g.r = q; g.el.style.cssText = `left:${q.x}px;top:${q.y}px;height:${q.h}px;line-height:${q.h}px`; }; g.put(r); over.append(g.el); glyphs.add(g); return g; },
       drop(g) { glyphs.delete(g); g.el.remove(); },
-      burst(g, k = 0) { g.i = null; g.run?.cancel(); const side = (k % 2 ? 1 : -1) * (4 + k * 7 % 9); g.run = g.el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${side * .2}px,-.12em) scale(1.32,1.2) rotate(${side}deg)`, opacity: 1, offset: .32 }, { transform: `translate(${side * .8}px,.3em) scale(.1) rotate(${side * 3}deg)`, opacity: 0 }], { duration: 270, delay: k * 9, easing: 'ease-out', fill: 'both' }); g.run.finished.then(() => s.drop(g), () => {}); },
-      jump(g, k = 0) { g.run = g.el.animate([{ transform: 'translateY(.5em) scale(.2,.45)', opacity: 0 }, { opacity: 1, offset: .16 }, { transform: 'none', opacity: 1 }], { duration: 560, delay: k * 12, easing: soft, fill: 'both' }); g.run.finished.then(() => { s.drop(g); s.paint(); }, () => {}); },
+      // A letter that goes just sinks away, one that comes rises into its line. Small enough that one feels it more than one sees it
+      sink(g, k = 0) { g.i = null; const now = g.run ? getComputedStyle(g.el) : null, o = now?.opacity ?? 1, t = now?.transform ?? 'none'; g.run?.cancel(); g.run = g.el.animate([{ transform: t, opacity: o }, { transform: 'translateY(.1em) scale(.9)', opacity: 0 }], { duration: 150, delay: Math.min(k * 5, 60), easing: 'cubic-bezier(.3, 0, .6, 1)', fill: 'both' }); g.run.finished.then(() => s.drop(g), () => {}); },
+      lift(g, k = 0) { g.run = g.el.animate([{ transform: 'translateY(.2em) scale(.92)', opacity: 0 }, { opacity: 1, offset: .5 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: Math.min(k * 7, 160), easing: up, fill: 'both' }); g.run.finished.then(() => { s.drop(g); s.paint(); }, () => {}); },
       caret(from) { // from: where it stood before, for the first time
         const on = document.activeElement === el && el.selectionStart === el.selectionEnd; bar.hidden = !on; el.toggleAttribute('data-bubbar', on); if (!on) return; const i = Math.min(from ?? el.selectionStart, text.length - 1), r = s.rects(i, i + 1); if (!r) return;
         const to = { x: r.x - 1, y: r.y, h: r.h }; first ? spot.set(to) : spot.to(to); first = false;
@@ -59,10 +60,10 @@ const Bubbly = (() => {
     const gone = old.slice(a, old.length - z), come = now.slice(a, now.length - z), fresh = top?.el !== el, s = lay(el); if (!s) return;
     if (fresh || s.text !== old) { s.set(old); s.follow(); }
     const parts = (t, f) => { let k = 0; for (const x of cut.segment(t)) if (x.segment.trim() && k < MANY) f(x.segment, x.index, k++); };
-    if (gone && gone.length <= MANY) { const up = new Map([...s.glyphs].filter(g => g.i != null).map(g => [g.i, g])), l = []; parts(gone, (t, i, k) => { const had = up.get(a + i), r = had || s.rects(a + i, a + i + t.length); if (r) l.push([had || s.glyph(t, r), k]); }); const last = l.length - 1; for (const [g, k] of l) s.burst(g, last - k); }
+    if (gone && gone.length <= MANY) { const had1 = new Map([...s.glyphs].filter(g => g.i != null).map(g => [g.i, g])), l = []; parts(gone, (t, i, k) => { const had = had1.get(a + i), r = had || s.rects(a + i, a + i + t.length); if (r) l.push([had || s.glyph(t, r), k]); }); const last = l.length - 1; for (const [g, k] of l) s.sink(g, last - k); }
     if (fresh) s.caret(from); s.set(now);
     for (const g of [...s.glyphs]) if (g.i != null) { if (g.i >= a + gone.length) g.i += come.length - gone.length; else if (g.i >= a) { s.drop(g); continue; } const r = s.rects(g.i, g.i + g.n); if (r) g.put(r); }
-    if (come && come.length <= MANY) parts(come, (t, i, k) => { const r = s.rects(a + i, a + i + t.length); if (r) s.jump(s.glyph(t, r, a + i), k); });
+    if (come && come.length <= MANY) parts(come, (t, i, k) => { const r = s.rects(a + i, a + i + t.length); if (r) s.lift(s.glyph(t, r, a + i), k); });
     s.paint(); s.follow(); s.caret(); s.wake();
   }
   addEventListener('compositionstart', () => { busy = true; }, true); addEventListener('compositionend', () => { busy = false; }, true);
@@ -73,8 +74,8 @@ const Bubbly = (() => {
 
   /* ---------- scrolling ---------- */
 
-  // The blocks of a page hang together like beads on a rubber band: what comes in at the edge arrives a little late and swings into place. At the end the whole page gives way
-  const FAR = 54, GIVE = 110; let run = null;
+  // Every block has its own mass and hangs on a spring. Scrolling pulls it along, those that come in at the edge a little later than those one looks at, then the spring brings it home. At its ends the page gives way
+  const LATE = .085, FAR = 13, GIVE = 72; let run = null;
   const scrolls = e => { const o = getComputedStyle(e).overflowY; return (o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1; };
   function beads(box) {
     const H = box.clientHeight, view = box.getBoundingClientRect(), l = [];
@@ -89,21 +90,24 @@ const Bubbly = (() => {
   }
   function loose(box) {
     if (run?.box === box) return run; run?.end();
-    let l = [], from = 1e9, due = false; const s = { box, at: hand.box === box ? hand.at : box.scrollTop, t: performance.now() - 16 };
+    let l = [], from = 1e9, due = false; const s = { box, at: hand.box === box ? hand.at : box.scrollTop, t: performance.now() };
     const show = () => { if (due) return; due = true; queueMicrotask(() => {
-      due = false; if (run !== s) return; const H = box.clientHeight, up = box.scrollTop, L = lag.x, R = Motion.rubber(end.x, GIVE), left = Math.min(1, Math.max(0, box.scrollHeight - H - up) / 160);
-      for (const b of l) { const y = b.y - up, d = L > 0 ? Math.max(0, Math.min(1.3, y / H)) * left : Math.max(0, Math.min(1.3, 1 - (y + b.h) / H)), v = L * d + R; b.e.style.translate = Math.abs(v) < .05 ? '' : `0 ${v.toFixed(2)}px`; }
+      due = false; if (run !== s) return; const R = Motion.rubber(end.x, GIVE), left = Math.min(1, Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop) / 120); let on = end.moving;
+      for (const b of l) { on ||= b.s.moving; const v = (b.s.x > 0 ? b.s.x * left : b.s.x) + R; b.e.style.translate = Math.abs(v) < .05 ? '' : `0 ${v.toFixed(2)}px`; } if (!on) rest();
     }); };
-    const rest = () => { clearTimeout(s.bye); s.bye = setTimeout(() => { if (run === s && !lag.moving && !end.moving) s.end(); }, 160); }; // the wheel may go on at once
-    const lag = Motion.spring(0, { rest: .08, on: show }), end = Motion.spring(0, { rest: .08, on: show });
+    const rest = () => { clearTimeout(s.bye); s.bye = setTimeout(() => { if (run === s && !end.moving && !l.some(b => b.s.moving)) s.end(); }, 160); }; // the wheel may go on at once
+    const end = Motion.spring(0, { rest: .08, on: show });
     Object.assign(s, {
-      gather() { if (Math.abs(box.scrollTop - from) < box.clientHeight * .6) return; const old = new Set(l.map(b => b.e)); for (const e of old) e.style.translate = ''; from = box.scrollTop; l = beads(box); for (const b of l) { b.e.style.willChange = 'translate'; old.delete(b.e); } for (const e of old) e.style.willChange = ''; show(); },
-      moved() {
-        const t = performance.now(), dt = Math.max(8, t - s.t), v = (box.scrollTop - s.at) / dt; s.at = box.scrollTop; s.t = t; s.gather(); if (!v) { rest(); return; }
-        lag.to(Math.sign(v) * FAR * (1 - Math.exp(-Math.abs(v) / 2.6)), { response: .2, damping: 1 }); clearTimeout(s.off); s.off = setTimeout(() => lag.to(0, { response: .46, damping: .42, done: rest }), 70);
+      gather() {
+        if (Math.abs(box.scrollTop - from) < box.clientHeight * .6) return; const old = new Map(l.map(b => [b.e, b])); for (const e of old.keys()) e.style.translate = ''; from = box.scrollTop; l = beads(box);
+        for (const b of l) { b.s = old.get(b.e)?.s || Motion.spring(0, { rest: .05, on: show }); b.e.style.willChange = 'translate'; old.delete(b.e); } for (const [e, b] of old) { b.s.stop(); e.style.willChange = ''; } show();
       },
-      pull(by) { s.t = performance.now(); s.gather(); end.to(0, { response: .5, damping: .6, velocity: Math.max(-2600, Math.min(2600, end.v - by * 26)), done: rest }); },
-      end() { clearTimeout(s.off); clearTimeout(s.bye); lag.stop(); end.stop(); for (const b of l) { b.e.style.translate = ''; b.e.style.willChange = ''; } if (run === s) run = null; },
+      moved() {
+        const d = Math.max(-240, Math.min(240, box.scrollTop - s.at)), H = box.clientHeight, up = box.scrollTop; s.at = up; s.gather(); if (!d) { rest(); return; }
+        for (const b of l) { const y = b.y - up, far = Math.max(0, Math.min(1.2, d > 0 ? y / H : 1 - (y + b.h) / H)), x = b.s.x + d * far * LATE; if (!far && !b.s.x) continue; b.s.x = Math.max(-FAR, Math.min(FAR, x)); b.s.to(0, { response: .36 + .2 * far, damping: .95 }); }
+      },
+      pull(by) { s.gather(); end.to(0, { response: .5, damping: 1, velocity: Math.max(-1700, Math.min(1700, end.v - by * 24)) }); },
+      end() { clearTimeout(s.bye); end.stop(); for (const b of l) { b.s.stop(); b.e.style.translate = ''; b.e.style.willChange = ''; } if (run === s) run = null; },
     });
     return run = s;
   }
@@ -117,14 +121,27 @@ const Bubbly = (() => {
 
   /* ---------- what appears and what leaves ---------- */
 
-  const POP = '.pop:not(.bub)', NEW = 'li, .ag-me, .ag-card, .task, [role="row"]';
+  const POP = '.pop:not(.bub)', NEW = 'li, .ag-card, .task, [role="row"]';
   // A small window grows out of the button it belongs to
   const root = e => { const by = [...document.querySelectorAll('[aria-expanded="true"]')].filter(b => !b.closest('.guide') && !e.contains(b)).map(b => b.getBoundingClientRect()).filter(r => r.width), r = e.getBoundingClientRect(), near = b => Math.hypot(b.x + b.width / 2 - r.x - r.width / 2, b.y + b.height / 2 - r.y - r.height / 2), b = by.sort((x, y) => near(x) - near(y))[0]; return b ? `${Math.max(0, Math.min(r.width, b.x + b.width / 2 - r.x))}px ${b.y + b.height / 2 < r.y + r.height / 2 ? 0 : r.height}px` : '50% 0'; };
-  const leave = (e, inn, frames, o) => { if (e.isConnected) return; e.classList.add('gone'); e.inert = true; for (const x of [e, ...e.querySelectorAll('[id]')]) x.removeAttribute('id'); inn.append(e); if (e.popover) e.showPopover(); (o.of || e).animate(frames, { fill: 'forwards', ...o.with }).finished.then(() => e.remove(), () => e.remove()); };
-  const small = [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.03,.97)', opacity: 1, offset: .3 }, { transform: 'scale(.72,.6)', opacity: 0 }];
+  // Sheets, small windows and the notice hang on one spring each: 0 is gone, 1 is there. If one of them is called back while it still leaves, it turns around where it is
+  const POSE = {
+    veil(e, x) { const s = e.querySelector('.sheet'); e.style.opacity = x === 1 ? '' : Math.min(1, Math.max(0, x)).toFixed(3); if (s) s.style.transform = x === 1 ? '' : `translateY(${((1 - x) * 14).toFixed(2)}px) scale(${(.965 + .035 * x).toFixed(4)})`; },
+    pop(e, x) { e.style.opacity = x === 1 ? '' : Math.min(1, Math.max(0, x * 1.3)).toFixed(3); e.style.transform = x === 1 ? '' : `scale(${(.93 + .07 * x).toFixed(4)})`; },
+    toast(e, x) { e.style.opacity = x === 1 ? '' : Math.min(1, Math.max(0, x * 1.2)).toFixed(3); e.style.transform = x === 1 ? '' : `translate(-50%, ${((1 - x) * 22).toFixed(2)}px) scale(${(.97 + .03 * x).toFixed(4)})`; },
+  }, SPEED = { veil: [.38, .3], pop: [.28, .2], toast: [.44, .3] }, body = new WeakMap(), going = new Map();
+  const kindOf = e => e.matches('.veil') ? 'veil' : e.matches('.toast') ? 'toast' : e.matches(POP) ? 'pop' : null, nameOf = (e, k) => k === 'pop' ? 'pop' + e.getAttribute('aria-label') : k;
+  function enter(e, k, there) {
+    const old = going.get(nameOf(e, k)), s = Motion.spring(there ? 1 : 0, { rest: .004, on: x => POSE[k](e, x) }); body.set(e, s); if (old) { s.x = old.s.x; s.v = old.s.v; old.s.stop(); old.e.remove(); going.delete(nameOf(e, k)); }
+    if (k === 'pop') e.style.transformOrigin = root(e); if (there) return; POSE[k](e, s.x); s.to(1, { response: SPEED[k][0], damping: .92 });
+  }
+  function leave(e, k, inn) {
+    const s = body.get(e) || Motion.spring(1, { rest: .004, on: x => POSE[k](e, x) }), name = nameOf(e, k); e.classList.add('gone'); e.inert = true; for (const x of e.querySelectorAll('[id]')) x.removeAttribute('id'); inn.append(e); if (e.popover) e.showPopover();
+    going.get(name)?.e.remove(); going.set(name, { e, s }); s.to(0, { response: SPEED[k][1], damping: 1, done: ok => { if (ok && going.get(name)?.e === e) going.delete(name); if (ok) e.remove(); } });
+  }
   let quiet = 0; // a new page brings its own movement
   // Where the neighbours were, so that they glide together or apart
-  const glide = (l, before) => l.forEach((e, k) => { const r = e.getBoundingClientRect(), x = before[k].x - r.x, y = before[k].y - r.y; if (Math.abs(x) + Math.abs(y) > 1 && Math.abs(y) < innerHeight) e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 700, delay: Math.min(k, 8) * 14, easing: soft, fill: 'backwards' }); });
+  const glide = (l, before) => l.forEach((e, k) => { const r = e.getBoundingClientRect(), x = before[k].x - r.x, y = before[k].y - r.y; if (Math.abs(x) + Math.abs(y) > 1 && Math.abs(y) < innerHeight) e.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], { duration: 600, easing: soft }); });
   const after = e => { const l = []; for (let x = e; x && l.length < 14; x = x.nextElementSibling) l.push(x); return l; };
   const seen = new MutationObserver(list => {
     if (off()) return; const come = [], gone = [];
@@ -134,20 +151,34 @@ const Bubbly = (() => {
       if (!e.matches('.veil, .toast, ' + POP)) continue;
       // Preact takes signs and pictures out of what it lets go. The record of it, read backwards, puts them back
       for (let k = list.length - 1; k >= 0; k--) { const q = list[k]; if (!e.contains(q.target)) continue; for (const x of [...q.removedNodes].reverse()) if (!x.isConnected && !x.parentNode && !x.contains(e)) q.target.insertBefore(x, q.nextSibling?.parentNode === q.target ? q.nextSibling : null); }
-      if (e.matches('.veil')) { if (S.sheet) continue; const sheet = e.querySelector('.sheet'); leave(e, document.body, [{ opacity: 1 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { with: { duration: 280 } }); sheet?.animate([{ transform: 'none' }, { transform: 'translateY(-8px) scale(1.012)', offset: .28 }, { transform: 'translateY(54px) scale(.86)' }], { duration: 280, easing: 'ease-in', fill: 'forwards' }); }
-      else if (e.matches(POP)) leave(e, m.target.isConnected ? m.target : document.body, small, { with: { duration: 190, easing: 'ease-in-out' } });
-      else if (e.matches('.toast')) leave(e, document.body, [{ transform: 'translateX(-50%)', opacity: 1 }, { transform: 'translate(-50%,-10px) scale(1.03)', opacity: 1, offset: .3 }, { transform: 'translate(-50%,70px) scale(.8)', opacity: 0 }], { with: { duration: 300, easing: 'ease-in' } });
+      const k = kindOf(e); if (k === 'veil' && S.sheet) continue; leave(e, k, k === 'pop' && m.target.isConnected ? m.target : document.body);
     }
-    for (const e of come) if (e.matches(POP)) requestAnimationFrame(() => { if (!e.isConnected) return; e.style.transformOrigin = root(e); e.animate([{ transform: 'scale(.5,.36)', opacity: 0 }, { opacity: 1, offset: .14 }, { transform: 'none', opacity: 1 }], { duration: 760, easing: soft }); });
+    for (const e of come) { const k = kindOf(e); if (k) enter(e, k, k === 'veil' && gone.some(([x]) => x.matches('.veil'))); }
+    // The answer comes up out of the ground, every paragraph of it once
+    if (!gone.some(([e]) => e.matches('.ag-it'))) for (const e of come) if (e.matches('.ag-it, .thinks, [aria-busy="true"] > .ag-md > *')) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+    for (const e of come) if (e.matches('.ag-me')) e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, offset: .5 }, { opacity: 1, transform: 'none' }], { duration: 420, easing: soft });
     // One thing more or less in a list: it jumps in, and the others make room. A whole list that comes anew just stands there
     if (performance.now() < quiet) return; const one = come.filter(e => e.matches(NEW)), less = gone.filter(([e, m]) => e.matches(NEW) && m.target.isConnected);
     if (one.length && one.length < 5) {
       const l = one.flatMap(e => after(e.nextElementSibling)).filter((e, k, all) => all.indexOf(e) === k && !one.includes(e)); one.forEach(e => { e.style.display = 'none'; }); const before = l.map(e => e.getBoundingClientRect()); one.forEach(e => { e.style.display = ''; }); glide(l, before);
-      one.forEach((e, k) => { if (e.offsetHeight && e.offsetHeight < innerHeight * .7) e.animate([{ transform: 'translateY(18px) scale(.8)', opacity: 0 }, { opacity: 1, offset: .16 }, { transform: 'none', opacity: 1 }], { duration: 760, delay: k * 45, easing: soft, fill: 'backwards' }); });
+      one.forEach((e, k) => { if (e.offsetHeight && e.offsetHeight < innerHeight * .7) e.animate([{ transform: 'translateY(6px) scale(.98)', opacity: 0 }, { opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 460, delay: k * 30, easing: soft, fill: 'backwards' }); });
     } else if (!one.length && less.length === 1) { const [e, m] = less[0], l = after(m.nextSibling?.parentNode === m.target ? m.nextSibling.nodeType === 1 ? m.nextSibling : m.nextSibling.nextElementSibling : null); if (l.length) { m.target.insertBefore(e, l[0]); const before = l.map(x => x.getBoundingClientRect()); e.remove(); seen.takeRecords(); glide(l, before); } }
   });
   // Text of an answer that is just coming in stays out of it: it is written, not dealt
   const watch = e => seen.observe(e, { childList: true, subtree: true }); watch(document.getElementById('app'));
 
-  return { soft, watch, beads, get typing() { return !!top; }, get scrolling() { return !!run; } };
+  /* ---------- the conversation ---------- */
+
+  // What is written pushes up what stands above it. Everything that is to be seen hangs on one spring, so the lines of an answer flow instead of jumping line by line
+  const flows = new WeakMap();
+  function rise(box, id, down) {
+    let f = flows.get(box); f?.show(0); down(); const first = box.firstElementChild, y = (first?.offsetTop ?? 0) - box.scrollTop, was = f && f.id === id ? f.y : null;
+    if (!f) { flows.set(box, f = { l: [], s: Motion.spring(0, { rest: .06, on: x => f.show(x) }) }); f.show = x => { box.toggleAttribute('data-flows', !!x && f.fits); for (const e of f.l) e.style.translate = x ? `0 ${x.toFixed(2)}px` : ''; }; }
+    const d = was == null ? box.childElementCount < 3 && box.querySelector('.ag-me') ? 40 : 0 : was - y; f.id = id; f.y = y; f.fits = box.scrollHeight <= box.clientHeight; if (d < 1 || off() || run?.box === box || performance.now() - hand.t < 400) { f.show(f.s.x); return; }
+    const v = box.getBoundingClientRect(); f.l = [...box.children].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > v.y - 200 && r.y < v.bottom + 200; }); f.s.x = Math.min(180, f.s.x + d); f.show(f.s.x); f.s.to(0, { response: .5, damping: 1 });
+  }
+
+  const sunk = box => Math.max(0, flows.get(box)?.s.x || 0); // by how much it reaches further down than it is long
+
+  return { soft, rise, sunk, watch, beads, get typing() { return !!top; }, get scrolling() { return !!run; } };
 })();
