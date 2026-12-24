@@ -288,7 +288,7 @@ function window() {
   const { screen } = require('electron'), seen = b.width && screen.getAllDisplays().some(d => b.x < d.workArea.x + d.workArea.width - 80 && b.x + b.width > d.workArea.x + 80 && b.y >= d.workArea.y - 10 && b.y < d.workArea.y + d.workArea.height - 80);
   win = new BrowserWindow({
     width: b.width || 1360, height: b.height || 880, ...(seen && { x: b.x, y: b.y }), minWidth: 820, minHeight: 600, show: false, title: 'Content-Zentrale', backgroundColor: '#000000',
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 18 },
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 25 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { try { openOutside(url); } catch { /* stays closed */ } return { action: 'deny' }; });

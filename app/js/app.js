@@ -3,7 +3,7 @@
 function App() {
   const v = S.tab === 'neu' ? NewTab : { start: Start, plan: Plan, analyse: Analyse, radar: Radar, engine: EnginePage, video: Video }[here().v] || Start;
   if (S.gate) return html`<${S.gate} />`;
-  return html`<${Guide} /><${Glow} />
+  return html`<${Guide} /><${Glow} /><${Press} />
     <main id="main" class=${tintOf().trim()} tabindex="-1" aria-labelledby=${'tab-' + S.tab}><${v} key=${S.mode + S.tab + here().v + (here().id || '')} /></main>
     ${S.sheet?.type === 'create' && html`<${CreateSheet} />`}${S.sheet?.type === 'search' && html`<${SearchSheet} />`}${S.sheet?.type === 'connect' && html`<${ConnectSheet} />`}${S.sheet?.type === 'phone' && html`<${PhoneSheet} />`}${S.sheet?.type === 'seen' && html`<${SeenSheet} />`}${S.sheet?.type === 'link' && html`<${LinkSheet} />`}
     <${Newer} /><${Toast} />`;
@@ -22,7 +22,7 @@ addEventListener('keydown', e => {
   if (typing || S.sheet || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); openSheet({ type: 'search' }); }
   else if (e.key.toLowerCase() === 'n') { e.preventDefault(); openSheet({ type: 'create' }); }
-  else if (/^[1-9]$/.test(e.key)) { const id = tabIds()[e.key - 1]; if (id && id !== S.tab) go({}, id); }
+  else if (/^[1-9]$/.test(e.key)) { const id = tabIds()[e.key - 1]; if (id && id !== S.tab) visit(id); }
 });
 
 const MENU = {

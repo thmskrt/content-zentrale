@@ -166,9 +166,20 @@ function usePop(before) {
 // Which platform the current tab is about. The house has the lights of all its channels
 const tintOf = () => { const c = chan(S.tab); return c ? ' on-' + c.p : ''; };
 const GLOWS = { yt: '#ff0033', tt: '#25f4ee', ig: '#e1306c', sc: '#ffe600', tw: '#9146ff', x: '#8fa5bd' };
+// Three lights in the colours of the platform, on the house tab in those of all channels. They stand behind the page and, stronger, behind the guide
+const lights = () => { const c = chan(S.tab), all = [...new Set(ownOpen().map(x => x.p))], l = all.length ? all : ['yt']; return [0, 1, 2].map(k => html`<i key=${k} style=${`--g:${c ? `var(--g${k + 1})` : GLOWS[l[k % l.length]]}`} />`); };
 function Glow() {
-  const c = chan(S.tab), all = [...new Set(ownOpen().map(x => x.p))], l = all.length ? all : ['yt'];
-  return html`<div class=${'glow' + tintOf()} key=${c ? c.p : 'alle' + l.join('')} aria-hidden="true">${[0, 1, 2].map(k => html`<i key=${k} style=${`--g:${c ? `var(--g${k + 1})` : GLOWS[l[k % l.length]]}`} />`)}</div>`;
+  const c = chan(S.tab);
+  return html`<div class=${'glow' + tintOf()} key=${c ? c.p : 'alle'} aria-hidden="true">${lights()}</div>`;
+}
+// The mark of the platform, pressed into the ground of the page: a recess with the shadow of its upper edge in it and light on the lower one. The house tab has the Z
+function Press() {
+  const p = chan(S.tab)?.p, d = MARKS[p] || MARKS.z;
+  return html`<svg class="press" key=${MARKS[p] ? p : 'z'} viewBox="-1 -1 26 26" aria-hidden="true"><defs>
+    <clipPath id="press-in"><path d=${d} /></clipPath><filter id="press-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".34" /></filter>
+    <linearGradient id="press-fall" x1="0" y1="0" x2=".35" y2="1"><stop class="p-deep" offset="0" /><stop class="p-low" offset="1" /></linearGradient></defs>
+    <path class="p-rim" d=${d} transform="translate(.07 .1)" /><path class="p-ground" d=${d} /><path fill="url(#press-fall)" d=${d} />
+    <g clip-path="url(#press-in)"><path class="p-shade" fill-rule="evenodd" filter="url(#press-soft)" transform="translate(.2 .34)" d=${'M-9-9H33V33H-9Z' + d} /></g></svg>`;
 }
 // While somebody works elsewhere the light rests, and so does the graphics card
 addEventListener('blur', () => document.documentElement.classList.add('away')); addEventListener('focus', () => document.documentElement.classList.remove('away'));
@@ -290,7 +301,7 @@ function Guide() {
   const v = sectionNow(), [ref, hold] = useGuide();
   const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id ? 'page' : null} onClick=${() => { if (v === id && here().v !== 'video') restoreScroll(0); else goSection(id); }}>
     <${Icon} n=${ic} s=${24} /><span>${t}</span></button>`;
-  return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-in">
+  return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-lights" aria-hidden="true">${lights()}</div><div class="g-in">
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${sectionsNow().map(btn)}
     <div class="g-end">${S.mode === 'demo' && html`<${Mode} />`}<${Errands} hold=${hold} /><${Renew} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="nav-link" s=${24} /><span>Verbinden</span></button></div>

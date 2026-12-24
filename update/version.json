@@ -1,9 +1,8 @@
 {
-  "version": "1.15.1",
+  "version": "1.15.6",
   "gen": 1,
-  "sha256": "444cd94eee04abbd1094d0c505ec0936a32afbae92de3d4efe2a6bb1e712d18d",
+  "sha256": "0ae7dde9c76f9944f8e9f8a33994f086b003b9ba8b8314904a1840cdb8ce5d3f",
   "notes": [
-    "Die Seitenleiste ist ruhiger: nur noch ein Hauch Farbe",
-    "Das Z steht jetzt ganz oben"
+    "Das Z oben links ist deutlich größer"
   ]
 }

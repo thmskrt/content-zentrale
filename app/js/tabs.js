@@ -2,7 +2,9 @@
 // stands in tabs.css. Here is what css cannot know: opening, closing, and taking a tab along the row.
 
 const tabIds = () => ['alle', ...openTabs().map(c => c.id), ...(S.tab === 'neu' ? ['neu'] : [])];
-const stepTab = d => { const l = tabIds(), id = l[(l.indexOf(S.tab) + d + l.length) % l.length]; if (id !== S.tab) go({}, id); };
+// Another tab always begins on its first page, Create or Start, wherever one was in it before
+const visit = id => go({ v: 'start' }, id);
+const stepTab = d => { const l = tabIds(), id = l[(l.indexOf(S.tab) + d + l.length) % l.length]; if (id !== S.tab) visit(id); };
 
 // A channel that opens gets its tab at the end of the row, one that already has a tab stays where it is
 function openTab(c) {
@@ -12,7 +14,7 @@ function openTab(c) {
 // The next tab moves up to where the closed one was
 function closeTab(c) {
   const was = S.tab, l = tabIds(), k = l.indexOf(c.id); c.open = false; c.closed = Date.now(); saveChannels();
-  if (was === c.id) go({}, l[k + 1] || l[k - 1]); else draw();
+  if (was === c.id) visit(l[k + 1] || l[k - 1]); else draw();
   toast(`${c.own ? tabName(c) : c.name} geschlossen`, () => { c.open = true; saveChannels(); was === c.id ? go({}, c.id) : draw(); });
 }
 let cameFrom = 'alle'; // the new-tab page leads back there
@@ -83,7 +85,7 @@ function turnPage() {
 
 function Tab({ id, c }) {
   const ref = useRef(), on = S.tab === id, name = c ? c.own ? tabName(c) : c.name : id === 'alle' ? 'Start' : 'Neuer Tab', close = () => c ? closeTab(c) : closeNew();
-  const show = () => { if (id === 'alle' ? S.tab !== id || here().v !== 'start' : S.tab !== id) go(id === 'alle' ? { v: 'start' } : {}, id); }; // the house is the way home, whatever stood there last
+  const show = () => { if (S.tab !== id || (id === 'alle' && here().v !== 'start')) visit(id); }; // the house is the way home, whatever stood there last
   useLayoutEffect(() => { const el = ref.current; TabRow.enter(el); return () => TabRow.leave(el); }, []);
   // As in a browser, a tab changes when the button goes down. The click is there for the keyboard and for VoiceOver
   return html`<div class=${`tab ${c ? 'chan' : id}${on ? ' on' : ''}`} data-id=${id} data-kind=${c ? c.own ? 'own' : 'seen' : id} ref=${ref}
@@ -103,7 +105,7 @@ function Strip() {
   useLayoutEffect(() => { row.current.ready = true; });
   useLayoutEffect(() => TabRow.inView(row.current), [S.tab]);
   return html`<div class="strip">
-    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${42} follow /></button>
+    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${64} follow /></button>
     <div class="tabs" role="tablist" aria-label="Tabs" key=${S.mode + S.own.state} ref=${row} onKeyDown=${keys}>
       ${tabIds().map(id => html`<${Tab} key=${id} id=${id} c=${chan(id)} />`)}
     </div>
