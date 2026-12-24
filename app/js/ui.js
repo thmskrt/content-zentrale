@@ -172,6 +172,15 @@ function Glow() {
   const c = chan(S.tab);
   return html`<div class=${'glow' + tintOf()} key=${c ? c.p : 'alle'} aria-hidden="true">${lights()}</div>`;
 }
+// The mark of the platform, pressed into the ground of the page: a recess with the shadow of its upper edge in it and light on the lower one. The house tab has the Z
+function Press() {
+  const p = chan(S.tab)?.p, d = MARKS[p] || MARKS.z;
+  return html`<svg class="press" key=${MARKS[p] ? p : 'z'} viewBox="-1 -1 26 26" aria-hidden="true"><defs>
+    <clipPath id="press-in"><path d=${d} /></clipPath><filter id="press-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".34" /></filter>
+    <linearGradient id="press-fall" x1="0" y1="0" x2=".35" y2="1"><stop class="p-deep" offset="0" /><stop class="p-low" offset="1" /></linearGradient></defs>
+    <path class="p-rim" d=${d} transform="translate(.07 .1)" /><path class="p-ground" d=${d} /><path fill="url(#press-fall)" d=${d} />
+    <g clip-path="url(#press-in)"><path class="p-shade" fill-rule="evenodd" filter="url(#press-soft)" transform="translate(.2 .34)" d=${'M-9-9H33V33H-9Z' + d} /></g></svg>`;
+}
 // While somebody works elsewhere the light rests, and so does the graphics card
 addEventListener('blur', () => document.documentElement.classList.add('away')); addEventListener('focus', () => document.documentElement.classList.remove('away'));
 
