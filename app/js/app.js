@@ -21,7 +21,7 @@ addEventListener('keydown', e => {
   if (typing || S.sheet || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); openSheet({ type: 'search' }); }
   else if (e.key.toLowerCase() === 'n') { e.preventDefault(); openSheet({ type: 'create' }); }
-  else if (/^[1-9]$/.test(e.key)) { const id = tabIds()[e.key - 1]; if (id && id !== S.tab) go({}, id); }
+  else if (/^[1-9]$/.test(e.key)) { const id = tabIds()[e.key - 1]; if (id && id !== S.tab) visit(id); }
 });
 
 const MENU = {

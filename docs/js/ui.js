@@ -166,9 +166,11 @@ function usePop(before) {
 // Which platform the current tab is about. The house has the lights of all its channels
 const tintOf = () => { const c = chan(S.tab); return c ? ' on-' + c.p : ''; };
 const GLOWS = { yt: '#ff0033', tt: '#25f4ee', ig: '#e1306c', sc: '#ffe600', tw: '#9146ff', x: '#8fa5bd' };
+// Three lights in the colours of the platform, on the house tab in those of all channels. They stand behind the page and, stronger, behind the guide
+const lights = () => { const c = chan(S.tab), all = [...new Set(ownOpen().map(x => x.p))], l = all.length ? all : ['yt']; return [0, 1, 2].map(k => html`<i key=${k} style=${`--g:${c ? `var(--g${k + 1})` : GLOWS[l[k % l.length]]}`} />`); };
 function Glow() {
-  const c = chan(S.tab), all = [...new Set(ownOpen().map(x => x.p))], l = all.length ? all : ['yt'];
-  return html`<div class=${'glow' + tintOf()} key=${c ? c.p : 'alle' + l.join('')} aria-hidden="true">${[0, 1, 2].map(k => html`<i key=${k} style=${`--g:${c ? `var(--g${k + 1})` : GLOWS[l[k % l.length]]}`} />`)}</div>`;
+  const c = chan(S.tab);
+  return html`<div class=${'glow' + tintOf()} key=${c ? c.p : 'alle'} aria-hidden="true">${lights()}</div>`;
 }
 // While somebody works elsewhere the light rests, and so does the graphics card
 addEventListener('blur', () => document.documentElement.classList.add('away')); addEventListener('focus', () => document.documentElement.classList.remove('away'));
@@ -276,7 +278,7 @@ function Guide() {
   const v = here().v === 'video' ? here().back || 'start' : here().v;
   const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
     <${Icon} n=${ic} s=${24} /><span>${t}</span></button>`;
-  return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-in">
+  return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-lights" aria-hidden="true">${lights()}</div><div class="g-in">
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${list.map(btn)}
     <div class="g-end">${S.mode === 'demo' && html`<${Mode} />`}<${Errands} hold=${hold} /><${Renew} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="nav-link" s=${24} /><span>Verbinden</span></button></div>

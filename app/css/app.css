@@ -4,7 +4,7 @@
   color-scheme: light dark; --tint: var(--ink);
   /* The typeface of the device: on the Mac and the iPhone that is San Francisco. Nothing is loaded for it */
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Inter", "Helvetica Neue", Arial, sans-serif;
-  --paper: light-dark(#fff, #131316);
+  --paper: light-dark(#fff, #0a0a0c);
   /* the frame of tabs and sections around the page, always darker than the page */
   --side: light-dark(#ececf0, #060607);
   --ink: light-dark(#000, #fff);
@@ -124,13 +124,19 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 #app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 0; --rail: 64px; }
 /* The guide: a bar of signs that unfolds over the page (useGuide in ui.js says when, data-open). Everything in it always lies where it lies when it is open, and is only uncovered:
    no sign ever moves, nothing is laid out anew. The ground slides, the rest is cut by clip-path, all with the same curve */
-.guide { --wide: 200px; --shut: calc(var(--wide) - var(--rail)); --go: .3s var(--ease); --rest: color-mix(in srgb, var(--ink) 76%, transparent); --tone: color-mix(in srgb, var(--hue, var(--side)) 7%, var(--side)); position: relative; z-index: 10; min-height: 0; }
+.guide { --wide: 200px; --shut: calc(var(--wide) - var(--rail)); --go: .3s var(--ease); --rest: color-mix(in srgb, var(--ink) 86%, transparent); --tone: color-mix(in srgb, var(--hue, var(--side)) 7%, var(--side)); position: relative; z-index: 10; min-height: 0; }
 .guide[data-open] { --shut: 0px; --go: .36s var(--ease); }
 .g-tone { position: absolute; inset: 0 auto 0 0; width: var(--wide); translate: calc(var(--shut) * -1); color: var(--tone); background: currentcolor; transition: translate var(--go), color .25s; pointer-events: none; }
 .g-tone::before { content: ""; position: absolute; inset: 0; box-shadow: .5px 0 0 light-dark(rgb(0 0 0 / .14), rgb(255 255 255 / .16)), 10px 0 50px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .62)), 2px 0 10px light-dark(rgb(0 0 0 / .07), rgb(0 0 0 / .3)); opacity: 0; transition: opacity var(--go); } .guide[data-open] > .g-tone::before { opacity: 1; }
 /* where the frame of tabs and sections turns, the page has a round corner */
 .g-tone::after { content: ""; position: absolute; left: 100%; top: 0; width: 14px; height: 14px; border-top-left-radius: 14px; box-shadow: 0 0 0 14px currentcolor; clip-path: inset(0); }
-.g-in { position: absolute; inset: 0 auto 0 0; isolation: isolate; width: var(--wide); display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; overflow: hidden auto; scrollbar-width: none; clip-path: inset(0 var(--shut) 0 0); transition: clip-path var(--go); }
+/* The lights of the platform behind the signs, they breathe. The page itself only keeps a breath of them (--k at .glow) */
+.g-lights { position: absolute; inset: 0 auto 0 0; width: var(--wide); overflow: hidden; clip-path: inset(0 var(--shut) 0 0); transition: clip-path var(--go); pointer-events: none; }
+.g-lights i { position: absolute; left: 32px; width: 230px; height: 230px; margin: -115px; border-radius: 50%; background: radial-gradient(closest-side, var(--g), color-mix(in srgb, var(--g) 42%, transparent) 38%, color-mix(in srgb, var(--g) 12%, transparent) 70%, transparent); will-change: transform, opacity; animation: pulse 5.2s ease-in-out infinite alternate; }
+.g-lights i:nth-child(1) { top: 46%; } .g-lights i:nth-child(2) { top: 72%; left: 8px; animation-duration: 6.7s; animation-delay: -3.1s; } .g-lights i:nth-child(3) { top: 98%; left: 52px; animation-duration: 4.6s; animation-delay: -1.4s; }
+@keyframes pulse { from { opacity: .16; transform: scale(.72); } to { opacity: .5; transform: scale(1.12); } }
+.away .g-lights i { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .g-lights i { animation: none !important; opacity: .3; } }
+.g-in { position: absolute; inset: 0 auto 0 0; isolation: isolate; width: var(--wide); display: flex; flex-direction: column; gap: 4px; padding: 16px 8px 10px; overflow: hidden auto; scrollbar-width: none; clip-path: inset(0 var(--shut) 0 0); transition: clip-path var(--go); }
 .g { position: relative; isolation: isolate; display: flex; align-items: center; height: 48px; flex: none; border-radius: 14px; font-size: 15px; font-weight: 600; text-align: left; white-space: nowrap; color: var(--rest); transform-origin: 24px 50%; transition: color .2s; }
 .g > .ic { width: 24px; height: 24px; margin: 0 12px; } .g > span:not(.er-n) { margin-left: 4px; opacity: 0; translate: -8px; transition: opacity .12s, translate var(--go); } .guide[data-open] .g > span:not(.er-n) { opacity: 1; translate: none; transition: opacity .24s .05s, translate var(--go); }
 /* Where one is: a tile in the colour of the platform, on the house tab in that of the writing. The rim holds a light tile against light ground */
@@ -139,7 +145,7 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 .g::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: var(--ink); clip-path: inset(0 var(--shut) 0 0 round 14px); opacity: 0; transition: opacity .15s, clip-path var(--go); }
 .g:focus-visible { outline: none; } .g:focus-visible:focus-visible::before { right: var(--shut); clip-path: none; background: none; opacity: 1; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--tone); }
 /* The logo stands on the page itself, one piece of metal, in the light it throws a shadow */
-.g-end { position: sticky; bottom: -10px; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin: auto 0 -10px; padding-bottom: 10px; background: var(--tone); transition: background-color .25s; }
+.g-end { position: sticky; bottom: -10px; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin: auto 0 -10px; padding-bottom: 10px; } @media (max-height: 640px) { .g-end { background: var(--tone); } }
 .mode { display: flex; }
 .guide .mode { gap: 2px; margin-bottom: 4px; opacity: 0; pointer-events: none; transition: opacity .12s; } .guide[data-open] .mode { opacity: 1; pointer-events: auto; transition: opacity .24s .05s; }
 .mode button { min-height: 36px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 650; text-align: center; color: var(--soft); transition: background .2s, color .2s; }
@@ -148,7 +154,7 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 @media (min-width: 641px) { body { background: var(--strip); } #app { position: relative; background: var(--page); overflow: clip; } }
 .page-old { position: fixed; overflow: clip; pointer-events: none; will-change: transform, opacity; }
 /* A little light of the platform behind the page, slowly on its way. Only moved, never painted anew, and it rests while nobody looks (html.away) */
-.glow { grid-area: 1 / 2; position: relative; overflow: clip; pointer-events: none; animation: dawn 1.1s ease-out; --k: 1; } @keyframes dawn { from { opacity: 0; } }
+.glow { grid-area: 1 / 2; position: relative; overflow: clip; pointer-events: none; animation: dawn 1.1s ease-out; --k: .5; } @keyframes dawn { from { opacity: 0; } }
 .glow i { position: absolute; width: 78vmax; height: 78vmax; margin: -39vmax 0 0 -39vmax; border-radius: 50%; background: radial-gradient(closest-side, light-dark(color-mix(in srgb, var(--g) calc(11% * var(--k)), transparent), color-mix(in srgb, var(--g) calc(17% * var(--k)), transparent)), light-dark(color-mix(in srgb, var(--g) calc(6% * var(--k)), transparent), color-mix(in srgb, var(--g) calc(9.5% * var(--k)), transparent)) 36%, light-dark(color-mix(in srgb, var(--g) calc(2% * var(--k)), transparent), color-mix(in srgb, var(--g) calc(3% * var(--k)), transparent)) 68%, transparent); will-change: transform; animation: drift 34s ease-in-out infinite alternate; }
 .glow i:nth-child(1) { left: 84%; top: 2%; } .glow i:nth-child(2) { left: 14%; top: 92%; animation-name: drift2; animation-duration: 43s; } .glow i:nth-child(3) { left: 58%; top: 60%; animation-name: drift3; animation-duration: 51s; }
 .glow::after { content: ""; position: absolute; inset: 0; background: url("../img/grain.png"); opacity: .5; } /* keeps the long gradients from showing steps */
@@ -157,6 +163,9 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 @keyframes drift3 { from { transform: translate(-18vw, 10vh) scale(.8); } to { transform: translate(18vw, -20vh); } }
 .away .glow i { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .glow i { animation: none !important; } }
 #app:has(> main > .page.radar) .glow { visibility: hidden; } /* the watch room has a light of its own */
+/* the mark of the house, pressed into the ground of every page */
+#app::before { content: ""; grid-area: 1 / 2; align-self: end; justify-self: end; width: min(56vh, 44vw); aspect-ratio: 1; margin: 0 5vw 5vh 0; background: url("../img/z/mark.webp") center / contain no-repeat; opacity: .075; pointer-events: none; }
+#app:has(> main > .page.radar)::before { content: none; }
 .guide { grid-area: 1 / 1; } main { grid-area: 1 / 2; position: relative; }
 main { scrollbar-gutter: stable; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; min-width: 0; padding: 20px var(--pad) 96px clamp(18px, 2vw, 30px); }
 .page { max-width: 1680px; }

@@ -2,7 +2,7 @@
 // large, then those he observes. The field finds one of them or opens another one.
 
 const HOSTS = [['yt', /youtu\.?be/], ['tt', /tiktok\./], ['ig', /instagram\./], ['sc', /snapchat\./], ['tw', /twitch\./], ['x', /(^|\/|\.)(x|twitter)\.com/]];
-const showChannel = c => { if (S.phone || !c.open) openTab(c); else go({}, c.id); };
+const showChannel = c => { if (S.phone || !c.open) openTab(c); else visit(c.id); };
 
 // The connection behind a channel. It would bring the channel back with the next numbers, so the two go together
 const tied = c => S.mode === 'own' && c.own && !!WANTS[c.p] && !!stateOf(c.p).signed && (isLive(c) || !D().channels.some(x => x !== c && x.own && x.p === c.p));
