@@ -25,11 +25,11 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 /* what scrolls under it fades into the dark instead of ending at a line. On the way to the radar the dark turns into its night */
 .hd::before, .hd::after { content: ""; position: absolute; inset: 0 0 -34px; z-index: -1; opacity: calc(1 - var(--night, 0)); background: linear-gradient(rgb(var(--sky)) 0, rgb(var(--sky)) calc(var(--top) - 14px), rgb(var(--sky) / .82) calc(var(--top) + 14px), rgb(var(--sky) / .5) 72%, transparent); --sky: 0 0 0; } .hd::after { --sky: 6 19 26; opacity: var(--night, 0); }
 .hd-row { display: flex; justify-content: space-between; gap: 8px; } .hd-row > * { pointer-events: auto; }
-.chips { position: relative; isolation: isolate; display: flex; min-width: 0; height: 50px; padding: 4px; border-radius: 25px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
+.chips { position: relative; isolation: isolate; display: flex; min-width: 0; height: 50px; padding: 4px; border-radius: var(--r); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
 .dock-lens { background: linear-gradient(180deg, rgb(255 255 255 / .34), rgb(255 255 255 / .13)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 0 0 .5px rgb(255 255 255 / .22), inset 0 -6px 10px -8px rgb(255 255 255 / .5), 0 3px 12px rgb(0 0 0 / .3); }
-.chip { position: relative; display: flex; align-items: center; gap: 8px; flex: none; height: 42px; padding: 0 13px 0 7px; border-radius: 21px; font-size: 14.5px; font-weight: 650; letter-spacing: -.004em; color: rgb(255 255 255 / .7); white-space: nowrap; transition: color .2s, background .2s; } .chip[aria-selected="true"] { color: #fff; background: rgb(255 255 255 / .2); } .chip::after { content: ""; position: absolute; inset: -4px 0; } .chip.add { width: 44px; padding: 0; justify-content: center; } .chips.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / .15)); mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / .15)); }
+.chip { position: relative; display: flex; align-items: center; gap: 8px; flex: none; height: 42px; padding: 0 13px 0 7px; border-radius: var(--r); font-size: 14.5px; font-weight: 650; letter-spacing: -.004em; color: rgb(255 255 255 / .7); white-space: nowrap; transition: color .2s, background .2s; } .chip[aria-selected="true"] { color: #fff; background: rgb(255 255 255 / .2); } .chip::after { content: ""; position: absolute; inset: -4px 0; } .chip.add { width: 44px; padding: 0; justify-content: center; } .chips.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / .15)); mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / .15)); }
 .chip.z { width: 48px; padding: 0; justify-content: center; }
-.rnd { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.rnd { width: 50px; height: 50px; border-radius: var(--r); display: grid; place-items: center; flex: none; }
 .z-fly { position: absolute; left: 0; top: 0; width: 252px; height: 252px; pointer-events: none; will-change: transform; }
 
 /* ---------- bar ---------- */
@@ -37,11 +37,12 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 .dock-row { position: absolute; z-index: 3; left: 0; right: 0; bottom: max(14px, calc(var(--low) - 8px)); display: flex; justify-content: center; gap: 10px; padding: 0 16px; pointer-events: none; } .dock-row > * { pointer-events: auto; }
 /* somebody else's channel is a single page, there is nothing to choose between */
 .dock-row:has(.dk:only-of-type) { justify-content: flex-end; } .dock:has(.dk:only-of-type) { display: none; }
-.dock { position: relative; isolation: isolate; display: flex; flex: 0 1 calc(var(--n) * 88px); height: 64px; padding: 4px; border-radius: 32px; touch-action: none; }
-.dock-lens { position: absolute; z-index: -1; left: 0; top: 4px; height: 56px; border-radius: 28px; will-change: transform; }
+.dock { position: relative; isolation: isolate; display: flex; flex: 0 1 calc(var(--n) * 88px); height: 64px; padding: 4px; border-radius: var(--r); touch-action: none; }
+.dock.away .dock-lens { display: none; }
+.dock-lens { position: absolute; z-index: -1; left: 0; top: 4px; height: 56px; border-radius: var(--r); will-change: transform; }
 .dk { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 650; letter-spacing: 0; color: #fff; opacity: calc(.62 + .38 * var(--on, 0)); }
 .dk-ic { display: grid; } .dk-ic > * { grid-area: 1 / 1; opacity: calc(1 - var(--on, 0)); } .dk-ic > * + * { opacity: var(--on, 0); }
-.plus { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; flex: none; box-shadow: var(--metal-edge), 0 10px 30px rgb(0 0 0 / .5); }
+.plus { width: 64px; height: 64px; border-radius: var(--r); display: grid; place-items: center; flex: none; box-shadow: var(--metal-edge), 0 10px 30px rgb(0 0 0 / .5); }
 
 /* ---------- Start ---------- */
 
@@ -54,7 +55,7 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 .over { position: absolute; inset: 0; overflow: hidden; background: #000; transform-origin: 0 0; will-change: transform; pointer-events: auto; } .over.leaving { pointer-events: none; }
 #main { height: 100%; padding: 0 16px calc(var(--low) + 60px + var(--under, 0px)); overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; view-transition-name: none; } .stage.work { view-transition-name: none; }
 /* the picture whole across the top, it runs out into the dark, and there the title stands. A long title makes the stage higher */
-.video .stage-wrap { margin: 0 -16px; --sh: 232px; --up: 112px; } .video .stage { border-radius: 0 0 34px 34px; } .stage.work { min-height: calc(344px + var(--top)); } .stage.work:not(.online) > .stage-in { padding-top: calc(var(--top) + 164px); }
+.video .stage-wrap { margin: 0 -16px; --sh: 232px; --up: 112px; } .video .stage { border-radius: 0 0 var(--r) var(--r); } .stage.work { min-height: calc(344px + var(--top)); } .stage.work:not(.online) > .stage-in { padding-top: calc(var(--top) + 164px); }
 .stage.work:not(.online, .pack, .clip) .stage-pic { inset: 0 0 auto; height: calc(56.25vw + var(--top) + 24px); mask-image: linear-gradient(#000 44%, transparent 97%); -webkit-mask-image: linear-gradient(#000 44%, transparent 97%); } .stage.work:not(.online, .pack, .clip) .stage-pic::after { background: linear-gradient(rgb(0 0 0 / .4), transparent 36%); }
 .stage.work:not(.online, .pack) .stage-when { position: static; height: auto; margin: 0 0 11px; } .stage.clip .stage-pic img:not(.blur) { top: calc(var(--top) + 14px); right: 14px; } .stage.clip.work:not(.online, .pack, .prompting, .rolling) > .scrub { margin-right: 0; }
 .stage.online { height: min(66vh, 540px); } .stage.prompting { height: min(76vh, 640px); }
@@ -71,10 +72,10 @@ input, select, textarea { font-size: max(16px, 1em); } .task-in { font-size: 16p
 
 .veil.sheet-room { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; overflow: hidden; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
 .sheet-room.leaving { pointer-events: none; }
-.sheet-room > .sheet { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 640px; max-height: calc(100% - var(--top) - 12px - var(--kb, 0px)); padding: 0; border-radius: 38px 38px 0 0; background: linear-gradient(180deg, #28282a, #1a1a1b 120px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 0 0 .5px rgb(255 255 255 / .1), 0 -20px 60px rgb(0 0 0 / .5); animation: none; overflow: visible; will-change: transform; }
+.sheet-room > .sheet { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 640px; max-height: calc(100% - var(--top) - 12px - var(--kb, 0px)); padding: 0; border-radius: var(--r) var(--r) 0 0; background: linear-gradient(180deg, #28282a, #1a1a1b 120px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 0 0 .5px rgb(255 255 255 / .1), 0 -20px 60px rgb(0 0 0 / .5); animation: none; overflow: visible; will-change: transform; }
 .sheet-room > .sheet::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 420px; background: #1a1a1b; }
 .grab { flex: none; width: 40px; height: 5px; margin: 9px auto 5px; border-radius: 3px; background: rgb(255 255 255 / .34); }
-.sheet-in { min-height: 0; max-height: none; mask-image: none; -webkit-mask-image: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 14px 22px calc(26px + var(--low)); border-radius: 38px 38px 0 0; }
+.sheet-in { min-height: 0; max-height: none; mask-image: none; -webkit-mask-image: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 14px 22px calc(26px + var(--low)); border-radius: var(--r) var(--r) 0 0; }
 .typing .sheet-in { padding-bottom: 20px; }
 .newtab .seg-ctl { display: flex; width: 100%; } .newtab .seg-ctl button { flex: 1; text-align: center; min-height: 44px; font-size: 15px; }
 .search-sheet .sheet-in { padding: 6px 10px calc(20px + var(--low)); } .search-sheet .sheet-in { min-height: 46vh; }
@@ -96,5 +97,5 @@ main.gate { min-height: 100dvh; background: #000; color: #fff; display: flex; fl
 .gate p { font-size: 18px; line-height: 1.45; color: #b5b5b5; text-wrap: pretty; } .gate .wrong { color: #fff; font-weight: 650; }
 .gate ol { list-style: none; counter-reset: g; margin: 6px 0; } .gate li { counter-increment: g; display: grid; grid-template-columns: 40px 1fr; padding: 15px 0; border-top: 1px solid rgb(255 255 255 / .2); font-size: 18px; line-height: 1.4; } .gate li::before { content: counter(g); font-size: 28px; line-height: 1; font-weight: 800; }
 .gate .pill { background: #fff; color: #000; min-height: 56px; font-size: 18px; justify-content: center; } .gate .pill.ghost { background: rgb(255 255 255 / .18); color: #fff; } .gate .quiet { color: #b5b5b5; } .gate :focus-visible { outline-color: #fff; }
-.gate form { display: grid; gap: 10px; } .gate form input { min-height: 56px; padding: 0 18px; border-radius: 16px; background: rgb(255 255 255 / .14); color: #fff; font-size: 17px; }
-.scan { position: relative; aspect-ratio: 1; border-radius: 28px; overflow: hidden; background: #1a1a1a; } .scan video { width: 100%; height: 100%; object-fit: cover; } .scan i { position: absolute; inset: 14%; border: 4px solid #fff; border-radius: 24px; }
+.gate form { display: grid; gap: 10px; } .gate form input { min-height: 56px; padding: 0 18px; border-radius: var(--r); background: rgb(255 255 255 / .14); color: #fff; font-size: 17px; }
+.scan { position: relative; aspect-ratio: 1; border-radius: var(--r); overflow: hidden; background: #1a1a1a; } .scan video { width: 100%; height: 100%; object-fit: cover; } .scan i { position: absolute; inset: 14%; border: 4px solid #fff; border-radius: var(--r); }

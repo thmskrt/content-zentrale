@@ -25,13 +25,12 @@ addEventListener('keydown', e => {
 });
 
 const MENU = {
-  start: () => go({ v: 'start' }, 'alle'), make: () => { const c = chan(S.tab); go({ v: 'start' }, c?.own ? c.id : ownOpen()[0]?.id || 'neu'); },
-  engine: () => { const c = chan(S.tab); go({ v: 'engine' }, c?.own ? c.id : ownOpen()[0]?.id || 'neu'); },
+  start: () => goSection('start'), make: () => goSection('make'), engine: () => goSection('engine'),
   create: () => openSheet({ type: 'create' }), search: () => openSheet({ type: 'search' }), connect: (type = 'connect') => { const show = () => openSheet({ type }); if (S.mode === 'demo') { setMode('own'); setTimeout(show, 500); } else show(); },
   phone: () => MENU.connect('phone'),
   tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), close: closeCurrent, demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),
 };
-zentrale.on('menu', what => { if (MENU[what]) MENU[what](); else { const c = chan(S.tab), tab = S.tab === 'neu' || (c && !c.own) ? 'alle' : S.tab; go({ v: what }, tab); } });
+zentrale.on('menu', what => { if (MENU[what]) MENU[what](); else goSection(what); });
 zentrale.on('yt', takeYt);
 zentrale.on('update', n => { S.waits = n; draw(); });
 zentrale.on('full', on => document.documentElement.classList.toggle('full', on));

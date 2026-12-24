@@ -34,6 +34,8 @@ Colour always means something:
 - Nothing hangs in the empty. An empty page keeps its frame, says what is known already and when it fills. An element with nothing to choose is left out, and what stands somewhere already is not said again.
 - One metal button per view (`.pill`), everything else is `.ghost`, `.quiet` or `.round`. What can be done with a picture lies on it, in `.glass`. On the iPhone the way on lies at the bottom, under the thumb.
 - Surfaces: `--plate` with `--edge` (a card), `--well` (a field on a card), `--float` with `--float-edge` (small windows), `.lit` (ground with a light that follows the pointer, only for the one large card). Never give a `select` its own `background`, its arrow is in there.
+- One corner for everything: `border-radius: var(--r)`, with the continuous corner of Apple (`corner-shape`, set once for everything in `app.css`). No other radius, also no capsules. Really round are only faces, dots, the ball and spinners (`border-radius: 50%; corner-shape: round`), and bars thinner than 6 px keep 3 px.
+- The sections on the left are always the same. Plan, Analyse, Radar and Engine exist once, for all channels, and live in the house (`S.tab === 'alle'`, `placeOf` in `store.js`). The tab of an own channel is its Create page, the tab of a watched one its videos.
 - Movement only by `translate`, `scale`, `opacity` or `element.animate`, no `filter` on anything large or moving. A variable that changes while something moves is registered with `inherits: false`.
 
 ## The entry (`data.js`, travels to the iPhone)

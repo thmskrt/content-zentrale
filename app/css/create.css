@@ -2,7 +2,7 @@
 
 /* ---------- the composer ---------- */
 
-.mk-box { color-scheme: dark; border-radius: var(--r-l); padding: 20px clamp(20px, 2.4vw, 34px) 22px; color: #fff; background: linear-gradient(180deg, #1a1a1c, #0b0b0c); }
+.mk-box { color-scheme: dark; border-radius: var(--r); padding: 20px clamp(20px, 2.4vw, 34px) 22px; color: #fff; background: linear-gradient(180deg, #1a1a1c, #0b0b0c); }
 .mk-box::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--grain); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 .5px rgb(255 255 255 / .14); pointer-events: none; transition: box-shadow .2s; }
 /* the light above it has a little of the platform's colour */
 .mk-box.lit::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--g1, #fff) 20%, rgb(255 255 255 / .15)), color-mix(in srgb, var(--g2, #fff) 7%, rgb(255 255 255 / .055)) 42%, transparent); }
@@ -12,13 +12,13 @@
 .mk-text ::placeholder { color: #85858b; }
 .mk-form > footer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: clamp(18px, 3.4vh, 40px); }
 .mk-to { flex: 1; } .mk-form .pen.says { background: none; box-shadow: none; color: var(--ink); } .mk-form .pen.says:disabled { color: var(--faint); }
-.mk-to .termin-b { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 17px 0 14px; background: none; border-radius: 99px; color: var(--soft); font-size: 14px; font-weight: 650; letter-spacing: -.002em; transition: color .2s, background .2s; } .mk-to .termin-b[aria-expanded="true"] { background: var(--fill-2); color: var(--ink); }
-.place .termin-b { min-height: 38px; padding: 0 15px; border-radius: 99px; background: var(--fill); color: var(--ink); font-weight: 700; } @media (hover: hover) { .mk-to .termin-b:hover { color: var(--ink); } .place .termin-b:hover { background: var(--fill-2); } }
+.mk-to .termin-b { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 17px 0 14px; background: none; border-radius: var(--r); color: var(--soft); font-size: 14px; font-weight: 650; letter-spacing: -.002em; transition: color .2s, background .2s; } .mk-to .termin-b[aria-expanded="true"] { background: var(--fill-2); color: var(--ink); }
+.place .termin-b { min-height: 38px; padding: 0 15px; border-radius: var(--r); background: var(--fill); color: var(--ink); font-weight: 700; } @media (hover: hover) { .mk-to .termin-b:hover { color: var(--ink); } .place .termin-b:hover { background: var(--fill-2); } }
 .mk-none { margin-top: 26px; color: var(--soft); font-size: 17px; font-weight: 550; }
 
 /* ---------- what is being made ---------- */
 
-.mk-next { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 14fr); border-radius: var(--r-l); overflow: clip; background: var(--plate); box-shadow: var(--edge); position: relative; }
+.mk-next { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 14fr); border-radius: var(--r); overflow: clip; background: var(--plate); box-shadow: var(--edge); position: relative; }
 .mk-next::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .1)); pointer-events: none; } .mk-pic .thumb::before { content: none; }
 /* the picture fills its side, however tall the words beside it are, but is never lower than its own shape */
 .mk-pic { position: relative; display: block; min-height: 100%; } .mk-pic::before { content: ""; display: block; padding-top: 56.25%; } .mk-pic .thumb { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
@@ -31,8 +31,8 @@
 .mk-in .seg span { color: var(--soft); font-size: 13px; } .mk-in .seg.on span { color: var(--ink); }
 .mk-next.clip { grid-template-columns: auto minmax(0, 1fr); } .mk-next.clip .mk-pic { width: 158px; } .mk-next.clip .mk-pic::before { padding-top: 177.78%; }
 .mk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 4px 34px; margin-top: 16px; }
-.mk-row { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; padding: 9px 0; border-radius: 14px; } .mk-row .thumb { border-radius: 11px; } .mk-row > .ic { color: var(--faint); transition: translate .25s var(--ease), color .2s; }
-.mk-row.clip .thumb { width: 40px; aspect-ratio: 9 / 16; border-radius: 8px; justify-self: center; }
+.mk-row { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; align-items: center; gap: 16px; width: 100%; padding: 9px 0; border-radius: var(--r); } .mk-row .thumb { border-radius: var(--r); } .mk-row > .ic { color: var(--faint); transition: translate .25s var(--ease), color .2s; }
+.mk-row.clip .thumb { width: 40px; aspect-ratio: 9 / 16; border-radius: var(--r); justify-self: center; }
 .mk-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 17px; line-height: 1.2; font-weight: 700; letter-spacing: -.005em; } .mk-t > span { display: flex; flex-wrap: wrap; gap: 0 9px; margin-top: 4px; color: var(--soft); font-size: 14px; } .mk-t em { font-style: normal; font-weight: 650; color: color-mix(in srgb, var(--c, var(--ink)) 84%, var(--ink)); }
 /* too narrow for all the names: only the current step keeps its own */
 @container (max-width: 500px) { .mk-in .seg span { visibility: hidden; } .mk-in .seg.on span { visibility: visible; } .mk-in .seg:nth-last-child(-n + 2).on { text-align: right; } .mk-in .seg:nth-last-child(-n + 2).on span { direction: rtl; } }
@@ -44,12 +44,12 @@
 .create-sheet .ref { margin: 0 0 14px; }
 .mk-one { margin: -2px 0 18px; font-size: 24px; line-height: 1.1; letter-spacing: -.014em; } .mk-one b { font-weight: 800; }
 .mk-for { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 20px; }
-.mk-for button { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 72px; padding: 10px 14px; border-radius: 20px; background: var(--fill); color: var(--soft); font-size: 14px; line-height: 1.25; transition: box-shadow .2s; } .mk-for b { display: block; font-size: 17px; font-weight: 750; letter-spacing: -.005em; color: var(--ink); } .mk-for button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-for button { display: flex; align-items: center; gap: 13px; min-width: 0; min-height: 72px; padding: 10px 14px; border-radius: var(--r); background: var(--fill); color: var(--soft); font-size: 14px; line-height: 1.25; transition: box-shadow .2s; } .mk-for b { display: block; font-size: 17px; font-weight: 750; letter-spacing: -.005em; color: var(--ink); } .mk-for button > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-for [aria-pressed="true"] { box-shadow: inset 0 0 0 2.5px var(--ink); background: var(--paper); }
 
 /* ---------- iPhone ---------- */
 
-.phone .mk-box { margin: 0; padding: 18px 18px 16px; border-radius: 28px; } .phone .mk-text { font-size: 28px; }
+.phone .mk-box { margin: 0; padding: 18px 18px 16px; border-radius: var(--r); } .phone .mk-text { font-size: 28px; }
 .phone .mk-form > footer { gap: 14px; margin-top: 18px; } .phone .mk-form .seg-ctl { display: flex; width: 100%; } .phone .mk-form .seg-ctl button { flex: 1; min-height: 44px; font-size: 15px; text-align: center; }
 .phone .mk-to { flex: 1 0 100%; } .phone .mk-to .termin-b { min-height: 44px; padding-left: 4px; } .phone .mk-form > footer > .pill { width: 100%; min-height: 56px; font-size: 18px; }
 .phone .mk-next:not(.clip) { grid-template-columns: minmax(0, 1fr); } .phone .mk-in h3:not(.sr) { font-size: 27px; } .phone .mk-in { padding: 18px 18px 8px; } .phone .mk-in .pill { width: 100%; }

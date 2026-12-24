@@ -83,7 +83,7 @@ function turnPage() {
 
 function Tab({ id, c }) {
   const ref = useRef(), on = S.tab === id, name = c ? c.own ? tabName(c) : c.name : id === 'alle' ? 'Start' : 'Neuer Tab', close = () => c ? closeTab(c) : closeNew();
-  const show = () => { if (S.tab !== id) go({}, id); };
+  const show = () => { if (id === 'alle' ? S.tab !== id || here().v !== 'start' : S.tab !== id) go(id === 'alle' ? { v: 'start' } : {}, id); }; // the house is the way home, whatever stood there last
   useLayoutEffect(() => { const el = ref.current; TabRow.enter(el); return () => TabRow.leave(el); }, []);
   // As in a browser, a tab changes when the button goes down. The click is there for the keyboard and for VoiceOver
   return html`<div class=${`tab ${c ? 'chan' : id}${on ? ' on' : ''}`} data-id=${id} data-kind=${c ? c.own ? 'own' : 'seen' : id} ref=${ref}

@@ -220,7 +220,7 @@ const gateStep = text => /Skript/.test(text) ? 'skript' : /Rohschnitt/.test(text
 function openErrand({ i, step, jobs, svc, bad }) {
   if (svc) { openSheet({ type: 'connect', p: svc }); return; }
   if (jobs.some(j => j.state === 'ready')) please('jobs', 'seen', i ? i.id : null, step); if (bad?.error.kind === 'ok') step = gateStep(bad.error.text);
-  if (!i) { const c = chan(String(jobs[0].about || '').split('/')[0]) || chan(S.tab), own = c?.own ? c : ownOpen()[0]; if (own) go({ v: 'engine' }, own.id); return; }
+  if (!i) { const c = chan(String(jobs[0].about || '').split('/')[0]) || chan(S.tab), own = c?.own ? c : ownOpen()[0]; if (own) go({ v: 'engine' }, 'alle'); return; }
   const home = chan(homeOf(i)), tab = S.tab !== 'neu' && scoped().includes(i) ? S.tab : home?.open ? home.id : 'alle'; if (tab === S.tab) { openVideo(i.id, step); return; }
   const h = S.at[tab] ||= { v: 'start' }; if (h.v !== 'video') { h.back = h.v; h.backScroll = h.scroll; } go({ v: 'video', id: i.id, step: step || null }, tab);
 }
@@ -250,10 +250,14 @@ function Errands({ hold }) {
 /* ---------- guide ---------- */
 
 // id, name, sign in the bar of the iPhone (has a filled one beside it), sign in the guide and in the search
-const SECTIONS = [['start', 'Start', 'house', 'nav-start'], ['plan', 'Plan', 'calendar-blank', 'nav-plan'], ['analyse', 'Analyse', 'chart-line-up', 'nav-analyse'], ['radar', 'Radar', 'binoculars', 'nav-radar']];
-// The first section has two names: the house tab starts with an overview, a channel with its Create page
-// What the engine is taught belongs to one channel, so its page only stands there (teach.js), and only on the Mac
-const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple', 'nav-create'], ...SECTIONS.slice(1), ...(canEngine() ? [['engine', 'Engine', 'graduation-cap', 'nav-engine']] : [])];
+// Always the same list, whatever tab is open: the house, the place where things are made, and what is about all channels together
+const SECTIONS = [['start', 'Start', 'house', 'nav-start'], ['make', 'Create', 'pencil-simple', 'nav-create'], ['plan', 'Plan', 'calendar-blank', 'nav-plan'], ['analyse', 'Analyse', 'chart-line-up', 'nav-analyse'], ['radar', 'Radar', 'binoculars', 'nav-radar'], ['engine', 'Engine', 'graduation-cap', 'nav-engine']];
+// What the engine is taught stays on the Mac (teach.js)
+const sectionsNow = () => SECTIONS.filter(s => s[0] !== 'engine' || canEngine());
+// Which of them one is in. Create is the tab of an own channel, nobody else's channel is a section
+let lastOwn = null; // the own channel one was at last, Create leads back there
+const sectionNow = () => { const c = chan(S.tab), h = here(), v = h.v === 'video' ? h.back || 'start' : h.v; if (c?.own) lastOwn = c.id; return S.tab === 'neu' || (c && !c.own) ? null : c ? 'make' : v; };
+const goSection = id => id === 'make' ? go({ v: 'start' }, (ownOpen().find(c => c.id === (chan(S.tab)?.own ? S.tab : lastOwn)) || ownOpen()[0])?.id || 'neu') : go({ v: id }, 'alle');
 // The guide is a narrow bar of signs. It unfolds over the page while the mouse is on it, while one walks through it with the Tab key, and as long as the list of errands hangs on it.
 // Passing across does not open it, and leaving for a moment does not close it. All movement is in app.css and can turn round at any point, here is only decided whether
 function useGuide() {
@@ -271,14 +275,12 @@ function useGuide() {
   return [ref, me.hold];
 }
 function Guide() {
-  const c = chan(S.tab), foreign = c && !c.own;
-  const list = foreign ? [['start', 'Videos', 'film-strip', 'film-strip']] : sectionsFor(S.tab), [ref, hold] = useGuide();
-  const v = here().v === 'video' ? here().back || 'start' : here().v;
-  const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
+  const v = sectionNow(), [ref, hold] = useGuide();
+  const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id ? 'page' : null} onClick=${() => { if (v === id && here().v !== 'video') restoreScroll(0); else goSection(id); }}>
     <${Icon} n=${ic} s=${24} /><span>${t}</span></button>`;
   return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-in">
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
-    ${list.map(btn)}
+    ${sectionsNow().map(btn)}
     <div class="g-end">${S.mode === 'demo' && html`<${Mode} />`}<${Errands} hold=${hold} /><${Renew} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="nav-link" s=${24} /><span>Verbinden</span></button></div>
   </div></nav>`;
 }
@@ -317,7 +319,7 @@ function SearchSheet() {
   const list = [
     ...D().items.filter(i => t ? hit(i.title) || i.titles?.some(hit) || hit(Secs.scriptOf(i)) : i.state === 'work').sort((a, b) => hit(b.title) - hit(a.title)).map(i => ({ key: i.id, i, run: () => openVideo(i.id) })),
     ...D().channels.filter(c => t ? hit(c.name) || hit(PLATFORMS[c.p].name) || hit(c.handle || '') : c.open).map(c => ({ key: 'c' + c.id, c, run: () => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); } })),
-    ...(t ? sectionsFor(S.tab).filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
+    ...(t ? sectionsNow().filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => goSection(s[0]) })) : []),
   ].slice(0, 8);
   const keys = e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setK(x => (x + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % (list.length || 1)); }
