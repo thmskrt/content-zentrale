@@ -2,7 +2,7 @@
 
 .pen { width: 44px; height: 44px; flex: none; border-radius: var(--r); display: grid; place-items: center; background: var(--plate); box-shadow: var(--edge); transition: filter .2s, opacity .2s; position: relative; }
 .pen:disabled { color: var(--faint); } .pen.says { display: inline-flex; align-items: center; gap: 9px; width: auto; height: 46px; padding: 0 19px 0 16px; border-radius: var(--r); font-size: 15px; font-weight: 700; letter-spacing: -.002em; white-space: nowrap; }
-.pen.busy::after, .job-spin { content: ""; border-radius: 50%; corner-shape: round; corner-shape: round; border: 2.5px solid var(--fill-2); border-top-color: var(--ink); animation: turn .9s linear infinite; }
+.pen.busy::after, .job-spin { content: ""; border-radius: 50%; corner-shape: round;  border: 2.5px solid var(--fill-2); border-top-color: var(--ink); animation: turn .9s linear infinite; }
 .pen.busy::after { position: absolute; inset: 0; }
 @keyframes turn { to { transform: rotate(1turn); } }
 @media (hover: hover) { .pen:not(:disabled):hover { filter: brightness(var(--lift)); } }
@@ -10,7 +10,7 @@
 .jobs { display: grid; gap: 10px; margin: 22px 0; }
 .job { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; min-height: 60px; padding: 12px 52px 12px 14px; border-radius: var(--r); background: var(--fill); overflow: hidden; }
 .job p { flex: 1 1 160px; min-width: 0; font-size: 15px; } .job b { display: block; font-weight: 700; letter-spacing: -.003em; } .job p span { color: var(--soft); }
-.job-spin { width: 20px; height: 20px; flex: none; } .job-dot { width: 10px; height: 10px; margin: 0 5px; border-radius: 50%; corner-shape: round; corner-shape: round; background: var(--faint); flex: none; }
+.job-spin { width: 20px; height: 20px; flex: none; } .job-dot { width: 10px; height: 10px; margin: 0 5px; border-radius: 50%; corner-shape: round;  background: var(--faint); flex: none; }
 .job-bar { position: absolute; inset: auto 0 0; height: 3px; background: var(--fill-2); } .job-bar b { height: 100%; background: var(--ink); transition: width .3s linear; }
 .job > .job-x { position: absolute; top: 14px; right: 11px; } .job-x { width: 32px; height: 32px; border-radius: var(--r); display: grid; place-items: center; color: var(--soft); flex: none; }
 
@@ -36,7 +36,7 @@
 .say.me { justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: var(--r); background: var(--paper); box-shadow: var(--edge); } .say.me em { margin-bottom: 1px; }
 .offer-card { display: grid; gap: 12px; margin-top: 10px; padding: 14px; border-radius: var(--r); background: var(--paper); box-shadow: var(--edge); } .offer-card.dropped > :not(footer) { opacity: .45; }
 .offer-card footer { display: flex; gap: 8px; flex-wrap: wrap; } .offer-card footer span { font-size: 13px; font-weight: 650; color: var(--soft); }
-.thinks { display: flex; align-items: center; gap: 10px; color: var(--soft); font-size: 14px; } .thinks i { width: 16px; height: 16px; border-radius: 50%; corner-shape: round; corner-shape: round; border: 2px solid var(--fill-2); border-top-color: var(--ink); animation: turn .9s linear infinite; }
+.thinks { display: flex; align-items: center; gap: 10px; color: var(--soft); font-size: 14px; } .thinks i { width: 16px; height: 16px; border-radius: 50%; corner-shape: round;  border: 2px solid var(--fill-2); border-top-color: var(--ink); animation: turn .9s linear infinite; }
 .chat .job { background: var(--paper); margin-bottom: 10px; }
 .chat-in { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 38px; align-items: end; padding: 6px 6px 6px 0; border-radius: var(--r); background: var(--paper); box-shadow: var(--edge); }
 .chat-in .grow { max-height: 180px; overflow-y: auto; } .chat-in .grow > * { padding: 8px 6px 8px 16px; font-size: 15px; line-height: 22px; } .chat-in .round { width: 38px; height: 38px; } #chat-in::placeholder { white-space: nowrap; }

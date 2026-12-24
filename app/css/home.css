@@ -21,13 +21,13 @@
 .sum h1.sum-say { font-size: clamp(38px, 5.2vw, 82px); line-height: 1; letter-spacing: -.022em; font-weight: 800; margin-left: -.03em; text-wrap: balance; }
 .sum-why { max-width: 44ch; margin-top: 18px; font-size: 19px; line-height: 1.42; letter-spacing: -.003em; color: var(--soft); text-wrap: pretty; }
 .sum-wait { display: block; position: relative; height: 14px; background: radial-gradient(circle at 50% 50%, var(--faint) 1.4px, transparent 1.9px) 0 50% / 13px 14px repeat-x; } .bare .sum-wait { margin: 56px 0 0; }
-.sum-wait::before { content: ""; position: absolute; left: 0; top: -2px; width: 18px; height: 18px; border-radius: 50%; corner-shape: round; corner-shape: round; background: var(--ball); box-shadow: 0 0 0 7px var(--paper); }
+.sum-wait::before { content: ""; position: absolute; left: 0; top: -2px; width: 18px; height: 18px; border-radius: 50%; corner-shape: round;  background: var(--ball); box-shadow: 0 0 0 7px var(--paper); }
 .dawn .chs { margin: 0; } .dawn .ch { min-height: 66px; padding: 0 0 4px; border: 0; grid-template-columns: 46px minmax(132px, 210px) minmax(60px, 1fr) auto; } .dawn .ch-v { font-size: 17px; font-weight: 650; }
 .way { position: relative; z-index: 1; color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; white-space: nowrap; } .way::after { content: ""; position: absolute; inset: -12px -8px; } .way:disabled { color: var(--faint); }
 
 /* the way of the views, stretched to its place. The dot is no part of the drawing, so it stays round */
 .trace { position: relative; display: block; min-width: 0; height: 46px; } .trace svg { display: block; width: 100%; height: 100%; overflow: visible; } .trace .line { vector-effect: non-scaling-stroke; stroke-width: 2.25; }
-.trace > i { position: absolute; right: -6px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; corner-shape: round; corner-shape: round; background: var(--ball); box-shadow: 0 0 0 2.5px var(--paper); }
+.trace > i { position: absolute; right: -6px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; corner-shape: round;  background: var(--ball); box-shadow: 0 0 0 2.5px var(--paper); }
 .trace.big { height: clamp(76px, 13vh, 136px); margin-top: 24px; } .trace.big .line { stroke-width: 3; } .trace.big > i { right: -8px; width: 16px; height: 16px; margin-top: -8px; }
 
 /* ---------- one line per channel ---------- */

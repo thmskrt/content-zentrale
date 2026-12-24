@@ -11,7 +11,7 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
   await out(); await at('analyse', 'yt'); const shut = await look(); await t.shot('1-zu');
   ok('a bar of 64 px, only signs, all on one axis: ' + [...new Set(shut.x)].join(), shut.wide === 64 && shut.cut === 136 && shut.label === 0 && shut.x.length > 6 && shut.x.every(x => x === 32)); ok('the page begins right beside it', shut.main.startsWith('64,46,'));
   ok('what is covered does not catch the mouse', await run(() => !document.elementFromPoint(100, 190).closest('.guide') && !!document.elementFromPoint(32, 190).closest('.g')));
-  ok('the names are there for VoiceOver', (await T('.guide .g').allInnerTexts()).join() === 'Create,Plan,Analyse,Radar,Engine,Update,Verbinden');
+  ok('the names are there for VoiceOver', (await T('.guide .g').allInnerTexts()).join() === 'Start,Create,Plan,Analyse,Radar,Engine,Update,Verbinden');
 
   // opening and closing, every frame of it
   let run1 = film(620); await w(30); await onto(); let l = await run1; const wide = l.map(f => f[1]); await w(300); const full = await look(); await t.shot('3-auf');
@@ -26,7 +26,7 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
 
   // where one is
   const lens = () => run(() => { const a = document.querySelector('.guide .lens').getBoundingClientRect(), b = document.querySelector('.guide [aria-current="page"]').getBoundingClientRect(); return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)); });
-  await T('.guide .g').nth(3).click(); await w(150); const way = await lens(); await w(800); ok(`the tile glides to the section one opens (${way.toFixed(1)} px to go)`, way > .5 && await lens() < .6 && await run(() => here().v === 'radar')); await out(); await w(500); ok('and lies right when it is shut', await lens() < .6);
+  await T('.guide .g').nth(4).click(); await w(150); const way = await lens(); await w(800); ok(`the tile glides to the section one opens (${way.toFixed(1)} px to go)`, way > .5 && await lens() < .6 && await run(() => here().v === 'radar')); await out(); await w(500); ok('and lies right when it is shut', await lens() < .6);
   // contrast, measured from the picture itself: the sign against what it stands on, and the tile against nothing but its neighbours
   const paint = () => run(() => { const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, px = c => { g.fillStyle = '#000'; g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }, lum = a => .2126 * lin(a[0]) + .7152 * lin(a[1]) + .0722 * lin(a[2]), con = (a, b) => { a = lum(a); b = lum(b); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
     const q = document.querySelector('.guide'), on = q.querySelector('[aria-current="page"]'), off = q.querySelector('.g:not([aria-current])'), css = (e, s) => getComputedStyle(e, s), lens = q.querySelector('.lens'), tile = css(lens, '::after'), tiles = tile.backgroundImage === 'none' ? [tile.backgroundColor] : tile.backgroundImage.match(/rgba?\([^)]+\)/g), rim = css(lens, '::before'), tone = px(css(q.querySelector('.g-tone')).color);
@@ -34,10 +34,10 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
     return { sign: Math.min(...tiles.map(c => con(px(c), px(css(on).color)))), rest: con(rest, tone), tile: Math.max(con(px(tiles[0]), tone), rim.backgroundImage === 'none' ? con(px(rim.backgroundColor), tone) : 0), tone: tone.join() }; });
   for (const c of ['light', 'dark']) {
     await p.emulateMedia({ colorScheme: c }); const tones = []; let low = { sign: 99, rest: 99, tile: 99 }; await out();
-    for (const [v, tab] of [['start', 'alle'], ...PLACES.map(id => ['plan', id]), ['radar', 'yt'], ['radar', 'sc'], ['radar', 'alle']]) { await at(v, tab); const x = await paint(); if (v !== 'radar') tones.push(x.tone); for (const k in low) low[k] = Math.min(low[k], x[k]); }
+    for (const [v, tab] of [['start', 'alle'], ...PLACES.map(id => ['start', id]), ['radar', 'yt'], ['radar', 'sc'], ['radar', 'alle']]) { await at(v, tab); const x = await paint(); if (v !== 'radar') tones.push(x.tone); for (const k in low) low[k] = Math.min(low[k], x[k]); }
     ok(`${c}: the sign one is at is readable on its tile (${low.sign.toFixed(1)}), so are the others (${low.rest.toFixed(1)}), the tile stands out (${low.tile.toFixed(1)})`, low.sign >= 4.5 && low.rest >= 4.5 && low.tile >= 3); ok('every place has a tone of its own', new Set(tones).size === 6);
   }
-  await p.emulateMedia({ colorScheme: 'light' }); await at('start', 'v'); ok('a watched channel has its one section', (await T('.guide .g').allInnerTexts())[0] === 'Videos' && await T('.guide [aria-current="page"]').count() === 1);
+  await p.emulateMedia({ colorScheme: 'light' }); await at('start', 'v'); ok('a watched channel is none of the sections, all of them stay in reach', await T('.guide .g').count() === 8 && await T('.guide [aria-current="page"]').count() === 0);
 
   // keyboard
   await at('plan', 'yt'); await run(() => document.querySelector('.guide .g').focus()); await w(300); ok('a focus that comes by itself opens nothing', !await open()); await p.keyboard.press('Tab'); await w(600); ok('the Tab key does', await open() && (await look()).wide === 200); await t.shot('5-tasten'); await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await w(700); ok('and Enter opens the section', await run(() => here().v === 'analyse'));
@@ -45,7 +45,7 @@ const { channel } = require('./help.js'), PLACES = ['yt', 'tt', 'ig', 'sc', 'tw'
 
   // what the engine does hangs on it
   await run(() => { S.jobs = [{ id: 'j', kind: 'x', title: 'Titel', state: 'running', at: 1, step: 'idee' }]; draw(); }); await onto(); await w(500); await T('.g-jobs').click(); await w(400); await out(); await w(600); const pop = await T('.er-pop').boundingBox(); ok('it stays open as long as the list beside it is', await open() && pop.x >= 192 && pop.x < 210); await t.shot('6-liste');
-  await T('.guide .g').nth(1).click(); await w(500); ok('and can be used meanwhile', await run(() => here().v === 'plan') && await T('.er-pop').count() === 0); await out(); await w(600); ok('then it shuts', !await open());
+  await T('.guide .g').nth(2).click(); await w(500); ok('and can be used meanwhile', await run(() => here().v === 'plan') && await T('.er-pop').count() === 0); await out(); await w(600); ok('then it shuts', !await open());
 
   // the smallest window, the example
   await p.setViewportSize({ width: 820, height: 600 }); await run(() => { S.jobs = [{ id: 'j', kind: 'x', title: 'Titel', state: 'running', at: 1, step: 'idee' }]; draw(); }); await w(400); await t.shot('7-klein'); const inside = () => run(() => { const q = document.querySelector('.g-in'); return q.scrollHeight <= q.clientHeight && [...q.querySelectorAll('.g')].every(e => { const r = e.getBoundingClientRect(); return r.top >= 46 && r.bottom <= innerHeight; }); }); ok('everything is in reach in the smallest window', await inside() && (await look()).main.startsWith('64,46,756'));
