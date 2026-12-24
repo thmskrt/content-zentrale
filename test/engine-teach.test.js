@@ -47,7 +47,7 @@ test('feeding a text: kept, read once, its notes go along, the piece itself does
   const p = st().feed[0]; assert.deepEqual([p.kind, p.title, p.words, p.like, p.for[0]], ['text', 'Leerer Flur', 12, true, 'skript']); assert(p.takes.startsWith('Der erste Satz nennt')); assert.equal(await a.text('yt', id), text); assert.deepEqual(await a.feed('yt', { text: ' ' + text }), { same: id });
   const b = f.asked.find(b => b.task === 'stil'), said = JSON.stringify(b.messages); assert(said.includes('Genau dieser Anfang') && said.includes('<piece>')); const s = e.teach.brief('yt', 'skript'); assert(/<examples>[\s\S]*In this direction:\n- "Leerer Flur" \(the person says: Genau dieser Anfang\): Der erste Satz/.test(s)); assert(!s.includes('3:14')); assert(!e.teach.brief('yt', 'verpackung').includes('<examples>'), 'only where it helps');
   await a.piece('yt', id, { takes: 'Meine eigenen Worte' }); assert(e.teach.brief('yt', 'skript').includes('Meine eigenen Worte')); await a.piece('yt', id, { like: false }); assert(/Away from this:\n- "Leerer Flur"/.test(e.teach.brief('yt', 'skript'))); await wait(40); assert.equal(f.asked.filter(b => b.task === 'stil').length, 1, 'own words are not read over');
-  a.unfeed('yt', id); assert.equal(st().feed.length, 0); assert(!e.teach.brief('yt', 'skript').includes('Leerer Flur')); a.refeed('yt', id); assert.equal(st().feed.length, 1); assert(fs.existsSync(path.join(dir, 'Stilproben', 'yt', id + '.txt')));
+  a.unfeed('yt', id); assert.equal(st().feed.length, 0); assert(!e.teach.brief('yt', 'skript').includes('Leerer Flur')); a.refeed('yt', id); assert.equal(st().feed.length, 1); assert(fs.existsSync(path.join(dir, 'Stilproben', 'alle', id + '.txt')));
   await assert.rejects(a.feed('yt', { text: '  ' }), /noch nichts/); const page = await a.feed('yt', { text: '<!DOCTYPE html><title>x</title><p>Nur der Text zählt.</p>' }); assert.equal(await a.text('yt', page.id), 'Nur der Text zählt.');
 });
 
@@ -82,7 +82,7 @@ test('with access to Google a video brings its numbers', async t => {
 test('without Claude a piece is kept and read as soon as there is one, a restart reads it only once', async t => {
   const o = await begin(t, { on: false }), { id } = await o.a.feed('yt', { text: 'Ein Satz.' }); assert(await until(() => o.job('stil')?.state === 'needs')); assert.equal(o.st().feed.length, 1);
   await o.e.claude.connect(o.f.CLAUDE); o.e.jobs.wake(['login']); assert(await o.read(id)); assert.equal(o.f.asked.length, 1); o.e.start(); await wait(60); assert.equal(o.f.asked.length, 1);
-  o.e.box; const x = o.boxes.stil; x.yt.feed[0].read = null; o.e.parts.teach.start(); assert(await until(() => o.f.asked.length === 2), 'what was never read is read at the next start');
+  o.e.box; const x = o.boxes.stil; x.alle.feed[0].read = null; o.e.parts.teach.start(); assert(await until(() => o.f.asked.length === 2), 'what was never read is read at the next start');
 });
 
 test('a pile of pieces is read one after the other and does not hold up the person', async t => {
@@ -90,7 +90,7 @@ test('a pile of pieces is read one after the other and does not hold up the pers
 });
 
 test('what was thrown away is gone for good after a month', async t => {
-  const { e, a, st, read, dir } = await begin(t), { id } = await a.feed('yt', { text: 'Weg damit.' }); await read(id); a.unfeed('yt', id); const file = path.join(dir, 'Stilproben', 'yt', id + '.txt'); e.parts.teach.start(); await wait(20); assert(fs.existsSync(file));
+  const { e, a, st, read, dir } = await begin(t), { id } = await a.feed('yt', { text: 'Weg damit.' }); await read(id); a.unfeed('yt', id); const file = path.join(dir, 'Stilproben', 'alle', id + '.txt'); e.parts.teach.start(); await wait(20); assert(fs.existsSync(file));
   e.clock = () => Date.now() + 31 * 864e5; e.parts.teach.start(); assert(await until(() => !fs.existsSync(file))); assert.equal(st().feed.length, 0);
 });
 
@@ -111,7 +111,7 @@ test('a sample is written while one watches, and grows old when something change
 test('look and voice as the other parts get them', async t => {
   const { e, a, st, said } = await begin(t); assert.deepEqual(e.teach.look('yt'), { font: 'Playfair Display', second: 'Archivo Black', paper: '#000000', ink: '#ffffff', accent: '#ffffff', bw: true });
   a.look('yt', { font: 'Anton', accent: '#ff0000', paper: 'schwarz', second: 'Comic Sans', bw: 'nein', x: 1 }); assert.deepEqual(e.teach.look('yt'), { font: 'Anton', second: 'Archivo Black', paper: '#000000', ink: '#ffffff', accent: '#ff0000', bw: true });
-  a.voice('yt', { id: 'v1', name: 'Adam' }); assert.deepEqual(e.teach.voice('yt'), { id: 'v1', name: 'Adam' }); assert.equal(said.findLast(x => x[0] === 'style')[1].voice.name, 'Adam'); assert.equal(st().fonts.length, 6); assert(e.teach.brief('yt', 'stimme').includes('The voice: Adam.')); assert.equal(e.teach.voice('other'), null);
+  a.voice('yt', { id: 'v1', name: 'Adam' }); assert.deepEqual(e.teach.voice('yt'), { id: 'v1', name: 'Adam' }); assert.equal(said.findLast(x => x[0] === 'style')[1].voice.name, 'Adam'); assert.equal(st().fonts.length, 6); assert(e.teach.brief('yt', 'stimme').includes('The voice: Adam.')); assert.deepEqual(e.teach.voice('other'), { id: 'v1', name: 'Adam' }, 'a channel the Mac has not stored yet belongs to the same brand');
 });
 
 test('reading what the net has: broken pages, other alphabets, addresses', () => {
