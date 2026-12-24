@@ -14,8 +14,8 @@ const Agent = (() => {
   const { useMemo } = htmPreact, WIDE = 380, MIN = 320, MAX = 560, PAGE = 720, NARROW = 1100; // PAGE: what the page keeps at least, NARROW: below that the column lies over it
   const kept = (() => { try { return JSON.parse(localStorage.agent) || {}; } catch { return {}; } })();
   // open: beside the page, remembered. over: above it in a narrow window, only for now. view: 'chat', 'list' or { project }
-  const A = { open: kept.open !== false, over: false, width: kept.width || WIDE, model: kept.model || null, chat: kept.chat || null, view: 'chat', chats: [], projects: [], data: {}, live: {}, text: {}, into: null, asked: false, hits: null, q: '' };
-  const keep = () => { try { localStorage.agent = JSON.stringify({ open: A.open, width: A.width, model: A.model, chat: A.chat }); } catch { /* then not */ } };
+  const A = { open: kept.open !== false, over: false, width: kept.width || WIDE, model: kept.model || null, effort: kept.effort || null, chat: kept.chat || null, view: 'chat', chats: [], projects: [], data: {}, live: {}, text: {}, into: null, asked: false, hits: null, q: '' };
+  const keep = () => { try { localStorage.agent = JSON.stringify({ open: A.open, width: A.width, model: A.model, effort: A.effort, chat: A.chat }); } catch { /* then not */ } };
   const narrow = () => innerWidth < NARROW, shows = () => !S.phone && !S.gate && (narrow() ? A.over : A.open);
   const ask = (what, ...a) => engine('agent', what, ...a), does = (what, ...a) => ask(what, ...a).catch(e => toast(saidBy(e))), view = () => { const h = here(); return { tab: S.tab, v: h.v, id: h.id, step: h.step }; };
 
@@ -91,20 +91,24 @@ const Agent = (() => {
 
   /* ---------- who answers ---------- */
 
-  const CLAUDE = [['opus', 'Opus', 'Am klügsten'], ['sonnet', 'Sonnet', 'Schnell und stark'], ['haiku', 'Haiku', 'Am schnellsten']];
+  const CLAUDE = [['fable', 'Fable', 'Am stärksten, verbraucht mehr'], ['opus', 'Opus', 'Klug, für fast alles'], ['sonnet', 'Sonnet', 'Schnell und stark'], ['haiku', 'Haiku', 'Am schnellsten']];
+  // How long it thinks before it answers. Google knows only the first three
+  const EFFORT = [['low', 'Schnell'], ['medium', 'Normal'], ['high', 'Gründlich'], ['xhigh', 'Sehr gründlich'], ['max', 'Maximal']];
   // Through whom a Claude would answer, as decided on the Mac (way in main/engine/agent.js)
   const through = () => { const e = S.engine; return e.writer?.by === 'claude' && e.claude?.on ? 'claude' : e.abo?.on ? 'abo' : e.claude?.on ? 'claude' : null; };
   const googles = () => S.engine.writer?.names?.[S.engine.writer.best] || 'Gemini';
-  const choice = () => [...(through() ? CLAUDE.map(x => x[0]) : []), ...(S.engine.gemini?.on ? ['gemini'] : [])];
-  const model = () => { const l = choice(); return l.includes(A.model) ? A.model : writerPlace() === 'gemini' && l.includes('gemini') ? 'gemini' : l[0]; };
+  const claudes = () => { const w = through(); return CLAUDE.filter(x => w && (x[0] !== 'fable' || w === 'abo' && S.engine.abo.fable)); }; // Fable only where the subscription has it
+  const choice = () => [...claudes().map(x => x[0]), ...(S.engine.gemini?.on ? ['gemini'] : [])];
+  const model = () => { const l = choice(); return l.includes(A.model) ? A.model : writerPlace() === 'gemini' && l.includes('gemini') ? 'gemini' : l.includes('opus') ? 'opus' : l[0]; };
+  const efforts = () => model() === 'gemini' ? EFFORT.slice(0, 3) : EFFORT, effort = () => { const l = efforts(), k = EFFORT.findIndex(x => x[0] === A.effort); return l[k < 0 ? 1 : Math.min(k, l.length - 1)]; };
   const named = m => m === 'gemini' ? googles() : CLAUDE.find(x => x[0] === m)?.[1];
   const who = () => model() === 'gemini' ? 'Gemini' : 'Claude';
   function Models() {
-    const { open, by, close, flip, room } = usePop(), now = model(), l = choice(), way = through(), g = QUOTA.abo(), pick = m => { A.model = m; keep(); close(true); paint(); };
-    if (l.length === 1) return html`<span class="ag-model">${named(now)}</span>`;
-    const one = (m, name, about) => html`<button type="button" role="menuitemradio" key=${m} data-first=${m === now} aria-checked=${m === now} onClick=${() => pick(m)}><span><b>${name}</b>${about}</span>${m === now && html`<${Icon} n="check" s=${16} />`}</button>`;
-    return html`<span ...${room}><button type="button" class="ag-model" ref=${by} aria-haspopup="menu" aria-expanded=${open} aria-label=${`Modell: ${named(now)}`} onClick=${flip}>${named(now)}<${Icon} n="caret-down" s=${12} /></button>
-      ${open && html`<${Pop} by=${by} label="Modell" cls="ag-pop" onClose=${() => close()}>${way && html`<div role="menu"><p>${way === 'abo' ? `Dein Claude-Abo${g?.share ? ', gerade ausgeschöpft' : ''}` : `Mit deinem Schlüssel, ${QUOTA.claude()?.says || ''}`}</p>${CLAUDE.map(([m, n, t]) => one(m, n, t))}</div>`}${l.includes('gemini') && html`<div role="menu"><p>Google, kostenlos</p>${one('gemini', googles(), null)}</div>`}</${Pop}>`}</span>`;
+    const { open, by, close, flip, room } = usePop(), now = model(), l = choice(), way = through(), g = QUOTA.abo(), [deep, says] = effort(), pick = x => { Object.assign(A, x); keep(); paint(); }; // stays open, there are two things to choose
+    const one = (m, name, about) => html`<button type="button" role="menuitemradio" key=${m} data-first=${m === now} aria-checked=${m === now} onClick=${() => pick({ model: m })}><span><b>${name}</b>${about}</span>${m === now && html`<${Icon} n="check" s=${16} />`}</button>`;
+    return html`<span ...${room}><button type="button" class="ag-model" ref=${by} aria-haspopup="menu" aria-expanded=${open} aria-label=${`Modell: ${named(now)}, Denktiefe: ${says}`} onClick=${flip}><span>${named(now)}</span><i>${says}</i><${Icon} n="caret-down" s=${12} /></button>
+      ${open && html`<${Pop} by=${by} label="Modell und Denktiefe" cls="ag-pop" onClose=${() => close()}>${way && html`<div role="menu"><p>${way === 'abo' ? `Dein Claude-Abo${g?.share ? ', gerade ausgeschöpft' : ''}` : `Mit deinem Schlüssel, ${QUOTA.claude()?.says || ''}`}</p>${claudes().map(([m, n, t]) => one(m, n, t))}</div>`}${l.includes('gemini') && html`<div role="menu"><p>Google, kostenlos</p>${one('gemini', googles(), null)}</div>`}
+        <div role="menu" class="ag-deep"><p>Denktiefe</p>${efforts().map(([e, n]) => html`<button type="button" role="menuitemradio" key=${e} aria-checked=${e === deep} onClick=${() => pick({ effort: e })}><span>${n}</span>${e === deep && html`<${Icon} n="check" s=${16} />`}</button>`)}</div></${Pop}>`}</span>`;
   }
 
   /* ---------- moving about ---------- */
@@ -113,8 +117,10 @@ const Agent = (() => {
   function open(id, into = null) { Object.assign(A, { chat: id, view: 'chat', into: id ? null : into }); keep(); if (id && !A.data[id]) read(id); paint(); document.getElementById('agent-in')?.focus({ preventScroll: true }); }
   const key = () => A.chat || 'neu';
   async function send(text = A.text[key()] || '') {
-    const t = text.trim(), k = key(), m = model(); if (!t || !m || A.data[A.chat]?.live != null || A.sending) return; A.sending = true; A.text[k] = '';
-    try { const id = await ask('send', A.chat, { text: t, model: m, project: A.into, here: view() }); if (!A.chat && k === 'neu') { A.chat = id; A.into = null; keep(); } } catch (e) { A.text[k] = t; toast(saidBy(e)); }
+    const t = text.trim(), k = key(), m = model(); if (!t || !m || A.data[A.chat]?.live != null || A.sending) return;
+    if (/^\/(modell?|effort|denktiefe)\b/i.test(t)) { A.text[k] = ''; paint(); document.querySelector('.ag-model[aria-expanded="false"]')?.click(); return; } // as one knows it from Claude Code
+    A.sending = true; A.text[k] = '';
+    try { const id = await ask('send', A.chat, { text: t, model: m, effort: effort()[0], project: A.into, here: view() }); if (!A.chat && k === 'neu') { A.chat = id; A.into = null; keep(); } } catch (e) { A.text[k] = t; toast(saidBy(e)); }
     A.sending = false; paint();
   }
   const remove = c => { does('remove', c.id).then(() => toast('Gespräch gelöscht', () => does('remove', c.id, false).then(() => open(c.id)))); if (A.chat === c.id) { A.chat = null; keep(); } delete A.data[c.id]; paint(); };
@@ -125,7 +131,7 @@ const Agent = (() => {
     const e = m.error, fix = ['login', 'money', 'limit', 'quota'].includes(e.kind) && e.service, on = S.engine[e.service]?.on;
     return html`<div class="ag-bad" role="alert"><p>${e.text}</p>${m === c.messages.at(-1) && html`<footer>${fix && html`<button class="pill small" onClick=${() => openSheet({ type: 'connect', p: e.service })}>${e.kind === 'login' && !on ? 'Verbinden' : 'Beheben'}</button>`}<${Again} c=${c} /></footer>`}</div>`;
   }
-  const Again = ({ c }) => model() && html`<button class="pill small ghost" onClick=${() => does('again', c.id, { model: model(), here: view() })}>Noch einmal</button>`;
+  const Again = ({ c }) => model() && html`<button class="pill small ghost" onClick=${() => does('again', c.id, { model: model(), effort: effort()[0], here: view() })}>Noch einmal</button>`;
   function Said({ c, m, before }) {
     if (m.who === 'ich') return html`<article class="ag-me"><p>${m.text}</p></article>`;
     if (m.error) return html`<${Fault} c=${c} m=${m} />`;

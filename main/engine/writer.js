@@ -48,7 +48,7 @@ class GeminiText {
     }
   }
   async send(model, { what, system, contents, schema, effort, signal, onText }, plain) {
-    const deep = effort === 'high' && model === BEST ? 'XHIGH' : effort.toUpperCase(), rules = [...system, ...(plain ? [`Answer with JSON only, without anything around it, in exactly this shape (JSON Schema):\n${JSON.stringify(schema)}`] : []), `TASK: ${what}`];
+    const deep = !['high', 'xhigh', 'max'].includes(effort) ? effort.toUpperCase() : model === BEST ? 'XHIGH' : 'HIGH', rules = [...system, ...(plain ? [`Answer with JSON only, without anything around it, in exactly this shape (JSON Schema):\n${JSON.stringify(schema)}`] : []), `TASK: ${what}`];
     const body = { systemInstruction: { parts: rules.map(text => ({ text })) }, contents, generationConfig: { maxOutputTokens: LONG, thinkingConfig: { thinkingLevel: deep }, ...(schema && { responseMimeType: 'application/json', ...(!plain && { responseJsonSchema: schema }) }) } };
     const r = await this.gemini.call(`/models/${model}:streamGenerateContent?alt=sse`, { method: 'POST', body, signal, ms: PATIENCE, texts: true }).catch(e => { if (e.daily) this.gemini.count(model, 0, e.limit); throw e; }); this.gemini.count(model, 1);
     let text = '', end = null, no = null;

@@ -27,6 +27,17 @@ test('agent: the chosen model goes to the subscription, to the key and to nobody
   x.e.call('writer', 'choose', 'abo'); await x.e.call('abo', 'connect'); for (const m of ['opus', 'sonnet', 'haiku']) { await x.say(null, 'b', { model: m }); q = x.f.asked.at(-1); assert.equal(q.by, 'abo'); assert.equal(q.model, m); } assert.equal(x.e.claude.spent, paid, 'the subscription costs nothing on top');
   x.e.call('writer', 'choose', 'claude'); await x.say(null, 'c'); assert.equal(x.f.asked.at(-1).model, 'claude-opus-5-6');
 });
+test('agent: how long it thinks goes along, to everybody in their own words', async t => {
+  const x = await begin(t), of = async more => { await x.say(null, 'a', more); return x.f.asked.at(-1); }; let q = await of({}); assert.equal(q.output_config.effort, 'medium'); assert.equal(q.max_tokens, 32000); q = await of({ effort: 'max' }); assert.equal(q.output_config.effort, 'max'); assert.equal(q.max_tokens, 64000); assert.equal((await of({ effort: 'rm -rf' })).output_config.effort, 'medium');
+  await x.e.call('gemini', 'connect', x.f.GEMINI); assert.equal((await of({ model: 'gemini', effort: 'max' })).effort, 'XHIGH'); assert.equal((await of({ model: 'gemini', effort: 'low' })).effort, 'LOW');
+  x.e.call('writer', 'choose', 'abo'); await x.e.call('abo', 'connect'); assert.equal((await of({ effort: 'xhigh' })).effort, 'xhigh');
+  const c = await x.say(null, '/model'); assert.ok(x.last(c).text, 'a text with a slash is a text'); await x.say(c, '/hilfe'); assert.ok(x.last(c).text);
+});
+test('agent: Fable only where the subscription has it, and its limit stops nobody else', async t => {
+  const x = await begin(t); await x.e.call('abo', 'connect'); x.e.call('writer', 'choose', 'abo'); assert.equal(x.e.abo.state().fable, false); const n = x.f.asked.length, c = await x.say(null, 'a', { model: 'fable' }); assert.match(x.last(c).error.text, /nicht enthalten/); assert.equal(x.f.asked.length, n);
+  x.f.mode.plan = 'max'; await x.e.call('abo', 'connect'); assert.equal(x.e.abo.state().fable, true); const d = await x.say(null, 'b', { model: 'fable' }); assert.equal(x.last(d).by, 'Claude Fable'); assert.equal(x.f.asked.at(-1).model, 'fable');
+  x.f.mode.abo = 'fable'; await x.say(d, 'c', { model: 'fable' }); assert.match(x.last(d).error.text, /Mit Opus geht es weiter/); assert.equal(x.e.abo.state().until, null); await x.say(d, 'd', { model: 'opus' }); assert.ok(x.last(d).text); assert.equal(x.e.claude.spent, 0);
+});
 test('agent: what the models cost', () => {
   let m = {}; const c = new Claude({ vault: { get: () => ({}) }, mem: { get: () => m, set: x => { m = x; } } }), M = 1e6; assert.equal(c.note({ input_tokens: 5e4, output_tokens: M }, 'claude-haiku-5-5').toFixed(4), '0.5050'); assert.equal(c.note({ input_tokens: 2e5, output_tokens: M }, 'claude-haiku-5-5').toFixed(4), '2.6000');
   assert.equal(c.note({ input_tokens: M, output_tokens: M, cache_read_input_tokens: M }, 'claude-sonnet-5-6').toFixed(2), '12.10'); assert.deepEqual(PRICE['claude-opus-5-6'], [4, 20, .2, 5]);

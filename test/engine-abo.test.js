@@ -6,6 +6,7 @@ const SHAPE = obj({ names: list(str('Name')), more: or(str()) }), begin = async 
 test('abo: no key and no detour gets through, a conversation becomes one message', () => {
   assert.deepEqual(clean({ PATH: 'a', HOME: 'b', ANTHROPIC_API_KEY: 'x', ANTHROPIC_BASE_URL: 'x', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDECODE: '1', CLAUDE_CONFIG_DIR: 'c' }), { PATH: 'a', HOME: 'b', CLAUDE_CONFIG_DIR: 'c' });
   assert.deepEqual(told('x'), [{ type: 'text', text: 'x' }]); const l = told([{ role: 'user', content: 'Eins' }, { role: 'assistant', content: 'Zwei' }, { role: 'user', content: [{ type: 'text', text: 'Drei', cache_control: {} }] }]).map(b => b.text); assert.deepEqual(l.slice(1), ['The person:', 'Eins', 'You:', 'Zwei', 'Now answer this:', 'Drei']);
+  assert.equal(told([{ role: 'user', content: [{ type: 'text', text: '<now>' }, { type: 'text', text: '/model' }] }]).at(-1).text, 'The person writes:\n/model', 'not a command of Claude Code'); assert.equal(told('Und/oder')[0].text, 'Und/oder');
 });
 test('abo: connecting says what is missing, and it writes from then on', async t => {
   const x = await setup(t, { on: false, mode: { abo: 'out' } }), go = () => x.e.call('abo', 'connect'); await assert.rejects(go(), /noch nicht mit deinem Abo/); assert.match(x.e.abo.state().line, /^'.*claude code' auth login$/); x.f.mode.abo = 'key'; await assert.rejects(go(), /mit einem Schlüssel/); assert.ok(!x.e.abo.on);

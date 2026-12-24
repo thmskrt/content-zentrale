@@ -1,8 +1,8 @@
 {
-  "version": "1.16.0",
+  "version": "1.16.1",
   "gen": 1,
-  "sha256": "a4d76e2ec0a5224f9e37e525c3cc0233f097b8f98cddd12e3f3c85a24cb6b18d",
+  "sha256": "5cbe0f9897b12f438d7d3f101d36ddf3b408cc07fd3ee906eee51cecbb573b9c",
   "notes": [
-    "Alles einfacher: ein Plan, eine Analyse und eine Engine für alle Kanäle, Create wie dein Profil, Ideen mit Potential und Claude als Chat rechts"
+    "Im Chat wählst du jetzt neben dem Modell auch die Denktiefe, und „/model“ öffnet die Auswahl."
   ]
 }
