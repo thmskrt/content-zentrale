@@ -215,7 +215,7 @@ function begin() {
   images = new Images({ vault: vault('bilder'), mem: shelf('bilder'), fetch: get, items: () => data.all.items.filter(i => !engine?.covers(i)), save: b => data.addPicture(grey(b)), done: (was, now) => { adopt([['items', was.id, was, now]]); phone.soon(); }, tell: s => say('images', s), ...(TEST && { pause: 60 }) });
   update = new Update({ Z, fetch: get, tell: n => say('update', n) });
   engine = new Engine({ dir, base: path.join(TEST ? path.join(dir, 'Filme') : app.getPath('videos'), 'Content-Zentrale'), data, adopt: l => { adopt(l); phone.soon(); }, vault, shelf, fetch: get, images, room, picture: b => data.addPicture(b), grey, fit: (b, side) => { const i = nativeImage.createFromBuffer(b), { width, height } = i.getSize(), f = side / Math.max(width, height); return f < 1 ? i.resize(width > height ? { width: side } : { height: side }).toJPEG(86) : i.toJPEG(90); },
-    say: (name, x) => { if (name === 'jobs') awake(x.some(j => j.state === 'running')); say(name, x); }, seen: () => ({ radar: data.all.radar, found: scout.box.get(), numbers: cache.get() }), youtube: async id => (await tube.videos([id]))[0], show: (p, file) => TEST ? undefined : file ? shell.showItemInFolder(p) : shell.openPath(p), ...(TEST && { abo: { paths: TEST.abo ? [TEST.abo] : [], shell: null }, rest: [80, 80, 80, 80], retries: 0, calm: 60 }) });
+    say: (name, x) => { if (name === 'jobs') awake(x.some(j => j.state === 'running')); say(name, x); }, seen: () => ({ radar: data.all.radar, found: scout.box.get(), numbers: cache.get(), nets: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.api.ready ? n.box.get() : null])) }), youtube: async id => (await tube.videos([id]))[0], show: (p, file) => TEST ? undefined : file ? shell.showItemInFolder(p) : shell.openPath(p), ...(TEST && { abo: { paths: TEST.abo ? [TEST.abo] : [], shell: null }, rest: [80, 80, 80, 80], retries: 0, calm: 60 }) });
   data.after = (list, before) => engine.changed(list, before); if (TEST) globalThis.ENGINE = engine;
   app.setAboutPanelOptions({ applicationVersion: Z.version, version: '', credits: 'Symbole der Seitenleiste: Bharat Icons und Magnific, www.flaticon.com' });
   { const i = nativeImage.createFromPath(path.join(PAGE, 'img/icon.png')); if (!i.isEmpty()) app.dock?.setIcon(i); } // so an update can bring a new icon too
@@ -281,7 +281,7 @@ function offerInstall() {
 }
 
 const OUTSIDE = /^https:\/\/((www|studio)\.)?(youtube\.com|socialblade\.com|instagram\.com|tiktok\.com|console\.cloud\.google\.com|developers\.tiktok\.com|developers\.facebook\.com|github\.com|dash\.cloudflare\.com|platform\.claude\.com|elevenlabs\.io|aistudio\.google\.com|myaccount\.google\.com)\//;
-function openOutside(url) { if (OUTSIDE.test(url) || (/^https:\/\//.test(url) && data.all.items.some(i => i.sources?.some(s => s.url === url)))) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
+function openOutside(url) { if (OUTSIDE.test(url) || (/^https:\/\//.test(url) && engine.agent.said(url)) || (/^https:\/\//.test(url) && data.all.items.some(i => i.sources?.some(s => s.url === url)))) return TEST ? undefined : shell.openExternal(url); throw new Error('Diese Adresse öffnet die Zentrale nicht.'); }
 
 function window() {
   const spot = path.join(dir, 'fenster.json'); let b = {}; try { b = JSON.parse(fs.readFileSync(spot, 'utf8')); } catch { /* first start */ }
@@ -329,7 +329,7 @@ function menu() {
     { label: 'Bearbeiten', submenu: [{ role: 'undo', label: 'Widerrufen' }, { role: 'redo', label: 'Wiederholen' }, { type: 'separator' }, { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einsetzen' }, { role: 'selectAll', label: 'Alles auswählen' }, { type: 'separator' }, { label: 'Suchen', accelerator: 'CmdOrCtrl+K', click: tell('search') }] },
     { label: 'Darstellung', submenu: [
       ...[['start', 'Start'], ['make', 'Create'], ['plan', 'Plan'], ['analyse', 'Analyse'], ['radar', 'Radar'], ['engine', 'Engine']].map(([id, label], k) => ({ label, accelerator: `CmdOrCtrl+${k + 1}`, click: tell(id) })), { type: 'separator' },
-      { label: 'Beispiel ein- oder ausblenden', click: tell('demo') }, { type: 'separator' },
+      { label: 'Beispiel ein- oder ausblenden', click: tell('demo') }, { label: 'Claude ein- oder ausblenden', accelerator: 'CmdOrCtrl+J', click: tell('agent') }, { type: 'separator' },
       { role: 'resetZoom', label: 'Originalgröße' }, { role: 'zoomIn', label: 'Vergrößern' }, { role: 'zoomOut', label: 'Verkleinern' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Vollbild' },
       ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
     { label: 'Fenster', role: 'windowMenu' },

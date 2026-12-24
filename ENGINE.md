@@ -96,6 +96,10 @@ A window nobody sees. `Studio.can.<what> = async (x, kit) => result` in `app/js/
 
 The conversation: `Aside: ({ i }) => html\`<${Chat} i=${i} step="stimme" about=${…} onAbout=${…} Offer=${VoiceOffer} hints=${['ruhiger']} />\``. What one could be talking about right now is kept in `here()`, so that it survives a redraw.
 
+## The conversation (`main/engine/agent.js`, `app/js/agent.js`)
+
+A column beside every page, only on the Mac. One file per chat in `Gespraeche/`, projects in `projekte.json`. What it knows is put together in `now()`, field by field: nothing gets in that is not named there, and foreign text sits in `<foreign>`. It never changes anything by itself: `check()` turns an answer into proposals, and only a click on `Übernehmen` calls `take`. To let it propose something new, add it to the schema, to `check()`, `take`, `undo` and to `Proposal` on the page. Never add deleting, publishing or buying. The column takes width from the page, so `shift()` moves the page's `@media` limits along; `100vw` has to be `var(--page-w, 100vw)`.
+
 ## Tests
 
 `test/engine-<part>.test.js` (node, no window, with `const { setup, item, until, wait } = require('./mac.js')`) and `test/<part>.e2e.js` (real app, `test/help.js`). Answers of the stand-ins for Claude and Google: `test/fake/answers/<part>.js`, by `what`. `t.f.asked` holds every request to Claude or Google for a text (`by: 'google'`, `by: 'abo'`), `t.f.spoken` every one to ElevenLabs and Google (`kind: 'google'`).

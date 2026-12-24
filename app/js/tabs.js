@@ -108,6 +108,6 @@ function Strip() {
       ${tabIds().map(id => html`<${Tab} key=${id} id=${id} c=${chan(id)} />`)}
     </div>
     <button class="strip-btn" aria-label="Neuer Tab" title="Neuer Tab" onClick=${() => MENU.tab()}><${Icon} n="plus" s=${15} /></button>
-    <button class="strip-btn find" aria-label="Suchen" title="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${17} /></button>
+    <button class="strip-btn find" aria-label="Suchen" title="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${17} /></button><${Agent.Button} />
   </div>`;
 }
