@@ -2,6 +2,7 @@
 // Every dot is a real video, every ray a real channel. What a score means is written down in signal.js.
 
 const { Radar, Watched, removeWatched } = (() => {
+Object.assign(ICONS, { 'eye-slash': 'M56.88,31.93A12,12,0,1,0,39.12,48.07l16,17.65C20.67,88.66,5.72,121.58,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212a131.34,131.34,0,0,0,51-10l20.09,22.1a12,12,0,0,0,17.76-16.14ZM128,188c-29.59,0-55.47-10.73-76.91-31.88A130.69,130.69,0,0,1,29.52,128c5.27-9.31,18.79-29.9,42-44.29l90.09,99.11A109.33,109.33,0,0,1,128,188Zm123-55.12c-.36.81-9,20-28,39.16a12,12,0,1,1-17-16.9A130.48,130.48,0,0,0,226.48,128a130.36,130.36,0,0,0-21.57-28.12C183.46,78.73,157.59,68,128,68c-3.35,0-6.7.14-10,.42a12,12,0,1,1-2-23.91c3.93-.34,8-.51,12-.51,36,0,68.63,13.67,94.49,39.52,19.35,19.35,28.11,38.8,28.48,39.61A12.08,12.08,0,0,1,251,132.88Z' });
 const WATCH = 'https://www.youtube.com/watch?v=', RAYS = 14, DOTS = 60, MORE = 4;
 const times = f => (f < 10 ? nf1.format(f) : num(f)) + '×', percent = f => num(f * 100) + ' %', glue = t => t.replace(/ /g, '\u00a0');
 const scan = () => S.mode === 'own' ? S.yt.radar || {} : {};
@@ -12,10 +13,10 @@ zentrale.on('radar', r => { S.yt.radar = r; draw(); });
 // Worked out once and kept until something in it has changed, the page is drawn far more often than that
 let read0 = {};
 function reading() {
-  const d = D(), foreign = d.channels.filter(c => !c.own), raw = (S.mode === 'own' ? scan().found : d.found) || [], judged = Signal.judged(d.log);
+  const d = D(), all0 = d.channels.filter(c => !c.own), foreign = all0.filter(c => !c.mute), raw = (S.mode === 'own' ? [...scan().found || [], ...scan().aside || []] : d.found) || [], judged = Signal.judged(d.log);
   let sum = 0; for (const r of d.radar) sum += r.views + r.title.length; for (const i of d.items) sum += i.title.length + (i.from ? 7 : 0);
-  const key = [S.mode, +TODAY, d.items.length, d.radar.length, sum, scan().at, raw.length, judged.map(l => l.id + l.radar), foreign.map(c => c.id + c.name + c.usual + c.fans + c.cover)].join('|'); if (read0.key === key) return read0;
-  const topics = Signal.topics(d), no = new Set(judged.filter(l => l.radar !== 'yes').map(l => l.id.slice(2))), have = new Set(foreign.flatMap(c => [c.yt, c.handle?.toLowerCase()]));
+  const key = [S.mode, +TODAY, d.items.length, d.radar.length, sum, scan().at, raw.length, judged.map(l => l.id + l.radar), all0.map(c => [c.id, c.name, c.usual, c.fans, c.cover, c.mute])].join('|'); if (read0.key === key) return read0;
+  const topics = Signal.topics(d), no = new Set(judged.filter(l => l.radar !== 'yes').map(l => l.id.slice(2))), have = new Set(all0.flatMap(c => [c.yt, S.yt.watched?.[c.id]?.id, c.handle?.toLowerCase()]).filter(Boolean));
   const found = raw.filter(f => !no.has(f.id) && !have.has(f.id) && !have.has(f.handle?.toLowerCase())), by = new Map(), all = [];
   for (const r of d.radar) { if (!by.has(r.ch)) by.set(r.ch, []); by.get(r.ch).push(r); }
   const srcs = [...foreign.map(c => ({ id: c.id, c, name: c.name, face: c.cover, fans: c.fans, usual: c.usual, videos: by.get(c.id) || [] })), ...found.map(f => ({ id: f.id, f, name: f.name, face: f.face, fans: f.fans, usual: f.usual, near: f.near, videos: f.videos.map(v => ({ ...v, id: plainId('r', v.vid) })) }))];
@@ -24,7 +25,9 @@ function reading() {
     for (const v of s.videos) if (Signal.outlier({ ...v, usual: s.usual })) { const t = Signal.near(v.title, topics), fit = 1 - (1 - t.f) * (1 - .35 * s.near); all.push({ ...v, s, hit: t.hits[0], fit, p: Signal.potential({ views: v.views, usual: s.usual, fans: s.fans, at: v.at, fit }) }); }
   }
   all.sort((a, b) => b.p.score - a.p.score || (a.id < b.id ? -1 : 1));
-  return read0 = { key, all, srcs, found, foreign };
+  // What he does not want to see here, latest first. Whoever he watches by now is not refused any longer
+  const hidden = [...all0.filter(c => c.mute).map(c => ({ id: c.id, c, name: c.name, d: c.mute })), ...judged.filter(l => l.radar === 'no').reverse().map(l => { const id = l.id.slice(2), f = raw.find(f => f.id === id); return { id, l, f, name: f?.name || l.name, face: f?.face || l.face, handle: f?.handle || l.handle, d: l.d }; }).filter(h => !have.has(h.id) && !have.has(h.handle?.toLowerCase()))].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+  return read0 = { key, all, srcs, found, foreign, hidden };
 }
 const notedAs = id => D().items.find(i => i.from === id);
 
@@ -33,7 +36,7 @@ const notedAs = id => D().items.find(i => i.from === id);
 // Verdicts lie beside the daily figures: that kind is saved, backed up and synced already, and nothing there looks at entries without a channel
 function verdict(f, radar) {
   const l = D().log, id = 'r-' + f.id, k = l.findIndex(x => x.id === id); if (k >= 0) l.splice(k, 1); if (!radar) { own.drop('log', id); return; }
-  const row = { id, radar, name: f.name, d: iso(new Date()).slice(0, 10), words: (f.hits || []).slice(0, 3).map(h => h.id) }; l.push(row); own.save('log', row);
+  const row = { id, radar, name: f.name, ...(radar === 'no' && { handle: f.handle || null, face: f.face || null }), d: iso(new Date()), words: (f.hits || []).slice(0, 3).map(h => h.id) }; l.push(row); own.save('log', row);
 }
 function follow(f) {
   const c = { id: 'k' + uid().slice(1), p: 'yt', own: false, open: false, seen: true, name: f.name, handle: f.handle || f.id, yt: f.id, fans: f.fans, usual: f.usual, cover: f.face || null };
@@ -42,7 +45,19 @@ function follow(f) {
   for (const v of f.videos) { const id = plainId('r', v.vid), r = here0.get(id); if (r) { r.ch = c.id; own.save('radar', r); } else D().radar.push({ id, vid: v.vid, ch: c.id, title: v.title, cover: v.cover, at: iso(new Date(v.at)), views: v.views, auto: true }); }
   toast(`${f.name} steht jetzt bei deinen Kanälen`, () => { unlist(c); verdict(f, null); });
 }
-function refuse(f) { verdict(f, 'no'); toast(`${f.name} kommt nicht wieder`, () => verdict(f, null)); }
+// Hiding is about the radar only. A channel he watches goes on being watched and keeps its tab, one that was found does not come back
+const muted = (c, on) => { const x = chan(c.id); if (!x) return; if (on) x.mute = iso(new Date()); else delete x.mute; own.save('channels', x); };
+function hide(s) { const set = on => s.c ? muted(s.c, on) : verdict(s.f, on ? 'no' : null); set(true); toast(`${s.name} ist ausgeblendet`, () => set(false)); }
+function show(h) {
+  const l = h.l && { ...h.l }; if (h.c) muted(h.c, false); else verdict({ id: h.id }, null);
+  toast(h.c || h.f ? `${h.name} ist wieder da` : `${h.name} darf wieder vorgeschlagen werden`, () => { if (h.c) muted(h.c, true); else { D().log.push(l); own.save('log', l); } });
+}
+// What was clicked is gone afterwards. Whoever works with the keyboard goes on with what has moved up in its place
+function nextTo(e, change) {
+  const row = e.currentTarget.closest('[data-idea], [data-found], li'), room = row?.parentElement, k = room ? [...room.children].indexOf(row) : 0; change();
+  requestAnimationFrame(() => { if (document.activeElement && document.activeElement !== document.body) return; const l = room?.isConnected ? room.children : []; const x = l[Math.min(k, l.length - 1)]; (x?.querySelector('.hush, .hush-b') || x?.querySelector('.pill') || document.querySelector('.radar .away-b'))?.focus({ preventScroll: true }); });
+}
+const Hush = ({ s }) => html`<button class="hush" aria-label=${`Kanal ${s.name} ausblenden`} title="Kanal ausblenden" onClick=${e => nextTo(e, () => hide(s))}><${Icon} n="eye-slash" s=${17} /></button>`;
 function unlist(c) {
   const d = D(), k = d.channels.indexOf(c), gone = d.radar.filter(r => r.ch === c.id && !r.kept && S.mode === 'own'); if (k < 0) return [k, []];
   d.channels.splice(k, 1); own.drop('channels', c.id); d.radar = d.radar.filter(r => !gone.includes(r)); for (const r of gone) if (!r.auto) own.drop('radar', r.id); delete taken[c.id]; return [k, gone];
@@ -84,21 +99,30 @@ function layOut({ all, srcs }, top) {
 }
 const light = id => { for (const e of document.querySelectorAll('[data-lit]')) e.removeAttribute('data-lit'); if (id) for (const e of document.querySelectorAll(`[data-dot="${CSS.escape(id)}"]`)) e.dataset.lit = ''; };
 
+// The channel a ray belongs to. Its picture alone has no name, so a click says who it is and what can be done with it
+function Rim({ s, at: [x, y], first, off, onLook }) {
+  const { open, by, close, flip, room } = usePop(), p = coverUrl(s.face, false, 96);
+  return html`<span class="rim-room" ...${room}><button class=${'rim' + (s.f ? ' new' : '') + (off ? ' off' : '')} ref=${by} data-still tabindex=${first ? 0 : -1} style=${`left:${x}%;top:${y}%`} title=${s.name} aria-label=${`Kanal ${s.name}, ${s.f ? 'neu gefunden' : 'beobachtest du'}`} aria-expanded=${open} onClick=${flip} onPointerEnter=${() => onLook(s.id)} onPointerLeave=${() => onLook(null)} onFocus=${() => onLook(s.id)} onBlur=${() => onLook(null)}>
+      ${p ? html`<img src=${p} alt="" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; }} />` : ''}<b aria-hidden="true">${s.name.replace('@', '')[0]?.toUpperCase()}</b></button>
+    ${open && html`<${Pop} by=${by} label=${s.name} cls="rim-pop" onClose=${() => close()}><h3>${s.name}</h3><p>${s.f ? 'Neu gefunden' : 'Beobachtest du'}${s.fans ? ` · ${glue(short(s.fans) + ' Abos')}` : ''}</p>
+      <footer><button class="pill small" data-first onClick=${() => { close(true); if (s.f) { follow(s.f); draw(); } else visit(s.c); }}>${s.f ? 'Beobachten' : 'Öffnen'}</button><button class="pill small ghost" onClick=${() => { close(true); hide(s); }}>Ausblenden</button></footer></${Pop}>`}</span>`;
+}
+
 function Scope({ r, top, busy, onPick }) {
-  const { rays, dots } = layOut(r, top), [on, setOn] = useState(null), box = useRef(), sweep = useRef(), cur = on && dots.find(d => d.i.id === on), me = D().channels.find(c => c.own && c.p === 'yt') || D().channels.find(c => c.own);
+  const { rays, dots } = layOut(r, top), [on, setOn] = useState(null), [who, setWho] = useState(null), box = useRef(), sweep = useRef(), cur = on && dots.find(d => d.i.id === on), me = D().channels.find(c => c.own && c.p === 'yt') || D().channels.find(c => c.own);
   const src = me && faceOf(me);
   // The hand turns only while something is being searched. At the end it does not stop dead, it fades
   useEffect(() => { const e = sweep.current; if (!e || calm.matches) return; if (!busy) return; const a = e.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 3600, iterations: Infinity }), b = e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'forwards' }); return () => { const c = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }); c.finished.then(() => { a.cancel(); b.cancel(); c.cancel(); }, () => {}); }; }, [busy]);
-  const move = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...box.current.querySelectorAll('.dot')]; l[(l.indexOf(document.activeElement) + d + l.length) % l.length]?.focus(); };
+  const move = e => { if (e.target.closest('.pop')) return; const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const l = [...box.current.querySelectorAll(document.activeElement.classList.contains('rim') ? '.rim' : '.dot')]; l[(l.indexOf(document.activeElement) + d + l.length) % l.length]?.focus(); };
   return html`<div class=${'scope' + (busy ? ' busy' : '')} ref=${box} role="group" aria-label=${dots.length ? `Radar: ${dots.length} Videos von ${new Set(dots.map(d => d.i.s.id)).size} Kanälen` : 'Radar, noch leer'} onKeyDown=${move}>
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <defs><radialGradient id="depth"><stop offset="0" stop-color="#123542" /><stop offset="1" stop-color="#081a22" /></radialGradient></defs>
       <circle class="ticks" cx="50" cy="50" r=${OUT + 1.6} pathLength="360" /><circle class="disc" cx="50" cy="50" r=${OUT} />${[.75, .5, .25].map(f => html`<circle class="ring" cx="50" cy="50" r=${ring(f)} />`)}
-      ${rays.map(({ s, deg }) => { const [a, b] = spot(deg, IN), [x, y] = spot(deg, OUT); return html`<line key=${s.id} class=${'ray' + (cur?.i.s.id === s.id ? ' on' : '')} x1=${a} y1=${b} x2=${x} y2=${y} />`; })}
+      ${rays.map(({ s, deg }) => { const [a, b] = spot(deg, IN), [x, y] = spot(deg, OUT); return html`<line key=${s.id} class=${'ray' + ((cur ? cur.i.s.id : who) === s.id ? ' on' : '')} x1=${a} y1=${b} x2=${x} y2=${y} />`; })}
     </svg>
     <i class="sweep" ref=${sweep} aria-hidden="true" />
     <span class="mid" aria-hidden="true">${src ? html`<img src=${src} alt="" />` : ''}</span>
-    ${rays.map(({ s, deg }) => { const [x, y] = spot(deg, 45), p = coverUrl(s.face, false, 96); return html`<span key=${s.id} class=${'rim' + (s.f ? ' new' : '') + (cur && cur.i.s.id !== s.id ? ' off' : '')} style=${`left:${x}%;top:${y}%`} title=${s.name}>${p ? html`<img src=${p} alt="" draggable=${false} onError=${e => { e.currentTarget.style.visibility = 'hidden'; }} onLoad=${e => { e.currentTarget.style.visibility = ''; }} />` : ''}<b aria-hidden="true">${s.name.replace('@', '')[0]?.toUpperCase()}</b></span>`; })}
+    ${rays.map(({ s, deg }, k) => html`<${Rim} key=${s.id} s=${s} at=${spot(deg, 45)} first=${!k} off=${cur && cur.i.s.id !== s.id} onLook=${setWho} />`)}
     ${dots.map(({ i, x, y, d, big }, k) => html`<button key=${i.id} class=${'dot' + (notedAs(i.id) ? ' done' : '') + (on === i.id ? ' on' : '')} data-dot=${i.id} data-still tabindex=${k ? -1 : 0} style=${`left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--d:${d.toFixed(2)};--p:${(i.p.score / 100).toFixed(2)}`} aria-label=${`${i.title}, ${i.s.name}, Potential ${i.p.score}`}
       onPointerEnter=${e => e.pointerType !== 'touch' && setOn(i.id)} onPointerLeave=${() => setOn(null)} onFocus=${() => setOn(i.id)} onBlur=${() => setOn(null)} onClick=${() => onPick(i)}><i />${big && html`<b>${i.p.score}</b>`}</button>`)}
     ${cur && html`<span class=${'call' + (cur.x > 50 ? ' left' : '') + (cur.y > 70 ? ' up' : '')} style=${`left:${cur.x}%;top:${cur.y}%`} aria-hidden="true"><b>${cur.i.title}</b><span>${cur.i.s.name}</span></span>`}
@@ -114,7 +138,14 @@ const REASONS = {
   fresh: x => x.p.days < 1 ? html`<b>${short(x.views)}</b> Aufrufe am ersten Tag` : html`<b>${short(x.views)}</b> Aufrufe, ${short(x.p.perDay)} am Tag`,
   fit: x => x.hit?.like ? html`Wie dein <b>„${x.hit.like}“</b>` : x.hit ? html`Dein Thema: <b>${x.hit.say}</b>` : x.s.c ? 'Von einem Kanal, den du beobachtest' : 'Neues Thema für dich',
 };
-const Why = ({ x, only }) => html`<ul class="why">${(only || Object.keys(REASONS)).filter(k => x.p.part[k] != null && (k !== 'lift' || x.p.factor)).map(k => html`<li key=${k}><span class="part" style=${`--most:${Signal.MOST[k]};--is:${x.p.part[k].toFixed(3)}`} aria-hidden="true"><i /></span><span>${REASONS[k](x)}</span></li>`)}</ul>`;
+const given = (x, k) => x.p.part[k] != null && (k !== 'lift' || x.p.factor);
+const Why = ({ x }) => html`<ul class="why">${Object.keys(REASONS).filter(k => given(x, k)).map(k => html`<li key=${k}><span class="part" style=${`--most:${Signal.MOST[k]};--is:${x.p.part[k].toFixed(3)}`} aria-hidden="true"><i /></span><span>${REASONS[k](x)}</span></li>`)}</ul>`;
+// The number on the card, behind it how it comes about
+function Score({ x }) {
+  const { open, by, close, flip, room } = usePop();
+  return html`<span class="score-room" ...${room}><button class="score" ref=${by} aria-label=${`Potential ${x.p.score} von 100, so kommt es zustande`} title="So kommt der Wert zustande" aria-expanded=${open} onClick=${flip}><b>${x.p.score}</b></button>
+    ${open && html`<${Pop} by=${by} label="So kommt der Wert zustande" cls="why-pop" onClose=${() => close()}><h3>Potential ${x.p.score} <span>von 100</span></h3><${Why} x=${x} /></${Pop}>`}</span>`;
+}
 const linkOf = r => r.link || ((chan(r.ch)?.p || 'yt') === 'yt' && /^[\w-]{5,}$/.test(r.vid || '') ? WATCH + r.vid : null), onSite = r => S.mode === 'own' && linkOf(r) ? () => zentrale.open(linkOf(r)).catch(say) : null;
 function Shot({ r, big }) {
   const open = onSite(r), pic = html`<span class="thumb">${r.cover || !open ? html`<${Pic} i=${r} big=${big} pos=${r.pos} />` : html`<${Pic} i=${r} />`}</span>`;
@@ -123,13 +154,12 @@ function Shot({ r, big }) {
 const Note = ({ id, onNote }) => notedAs(id) ? html`<p class="noted"><${Icon} n="check" s=${16} />Als Idee gemerkt</p>` : html`<button class="pill small ghost" onClick=${onNote}>Als Idee merken</button>`;
 // The same on a small card, there it lies on the picture
 const NoteOn = ({ id, onNote }) => notedAs(id) ? html`<span class="round glass note-on" role="img" aria-label="Als Idee gemerkt" title="Als Idee gemerkt"><${Icon} n="check" s=${18} /></span>` : html`<button class="round glass note-on" aria-label="Als Idee merken" title="Als Idee merken" onClick=${onNote}><${Icon} n="lightbulb" s=${19} /></button>`;
-const Who = ({ s, at }) => html`<p class="who"><${Face} c=${s.c || { p: 'yt', name: s.name, cover: s.face }} s=${24} /><span><b>${s.name}</b> · ${ago(at)}</span></p>`;
+const Who = ({ s, at }) => html`<div class="who"><${Face} c=${s.c || { p: 'yt', name: s.name, cover: s.face }} s=${24} /><span><b>${s.name}</b> · ${ago(at)}</span><${Hush} s=${s} /></div>`;
 
 function Idea1({ x, top }) {
   return html`<article class=${'out' + (top ? ' top' : '')} data-idea=${x.id} tabindex="-1" onPointerEnter=${e => e.pointerType !== 'touch' && light(x.id)} onPointerLeave=${() => light(null)}>
-    <div class="out-side"><${Shot} r=${x} big=${top} />${top && html`<${Note} id=${x.id} onNote=${() => remember(x)} />`}</div>
-    <div class="out-in"><h3>${x.title}</h3><p class="score"><span class="sr">Potential </span><b>${x.p.score}</b><span>von 100</span></p>
-      <${Who} s=${x.s} at=${x.at} /><${Why} x=${x} only=${top ? null : ['lift', 'fit']} /></div>${!top && html`<${NoteOn} id=${x.id} onNote=${() => remember(x)} />`}
+    <${Shot} r=${x} big=${top} />
+    <div class="out-in"><h3>${x.title}</h3><${Score} x=${x} /><${Who} s=${x.s} at=${x.at} /><ul class="because">${['lift', 'fit'].filter(k => given(x, k)).map(k => html`<li key=${k}>${REASONS[k](x)}</li>`)}</ul>${top && html`<${Note} id=${x.id} onNote=${() => remember(x)} />`}</div>${!top && html`<${NoteOn} id=${x.id} onNote=${() => remember(x)} />`}
   </article>`;
 }
 
@@ -139,7 +169,8 @@ function AddChannel() {
   const [t, setT] = useState(''), [wrong, setWrong] = useState('');
   const add = e => {
     e.preventDefault(); const c = readChannel(t); if (!c) return; if (c.video) { setWrong('Das ist der Link zu einem Video. Nimm den Link zum Kanal oder seinen @namen.'); return; }
-    const old = D().channels.find(x => x.p === c.p && x.handle?.toLowerCase() === c.handle.toLowerCase()), f = c.p === 'yt' && reading().found.find(x => x.handle?.toLowerCase() === c.handle.toLowerCase());
+    const old = D().channels.find(x => x.p === c.p && x.handle?.toLowerCase() === c.handle.toLowerCase()), f = c.p === 'yt' && [...reading().found, ...reading().hidden.map(h => h.f)].find(x => x?.handle?.toLowerCase() === c.handle.toLowerCase());
+    if (old?.mute) { setT(''); setWrong(''); show({ c: old, name: old.name }); return; }
     if (old) { setWrong(old.own ? 'Das ist dein eigener Kanal.' : `${old.name} steht schon hier.`); return; }
     setT(''); setWrong(''); if (f) { follow(f); return; }
     D().channels.push({ id: 'k' + uid().slice(1), p: c.p, own: false, open: false, seen: true, name: c.name, handle: c.handle, takt: PLATFORMS[c.p].wide ? 1 : 3, usual: 0, fans: 0 }); saveChannels(); draw();
@@ -147,10 +178,17 @@ function AddChannel() {
   return html`<form class="add" onSubmit=${add}><label class="sr" for="radar-add">Kanal hinzufügen</label><input id="radar-add" autocomplete="off" autocapitalize="off" spellcheck=${false} placeholder="@name oder Link" value=${t} onInput=${e => { setT(e.currentTarget.value); setWrong(''); }} /><button class="pill" disabled=${!t.trim()}>Hinzufügen</button></form>
     ${wrong && html`<p class="wrong" role="alert">${wrong}</p>`}`;
 }
+const visit = c => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); };
 function Listed({ c }) {
   const own1 = S.mode === 'own', w = S.yt.watched?.[c.id], y = S.yt;
   const line = c.missing ? `${PLATFORMS[c.p].name} findet diesen Namen nicht. Entferne ihn und nimm den Link zum Kanal.` : c.usual ? html`üblich <b>${short(c.usual)}</b> Aufrufe` : !own1 || w ? 'Noch keine Videos' : c.p === 'ig' && y.net.ig?.looks ? 'Wird geladen' : c.p !== 'yt' ? `${PLATFORMS[c.p].name} verrät nichts über fremde Kanäle, trag die Zahlen selbst ein` : !y.signed ? 'Wartet auf YouTube, oder trag Videos selbst ein' : y.busy || !y.trouble ? 'Wird geladen' : 'Ließ sich nicht laden';
-  return html`<li class=${c.missing ? 'bad' : ''}><button class="listed" onClick=${() => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); }}><${Face} c=${c} s=${44} /><span><b>${c.name}</b><span>${line}</span></span></button><button class="drop-x" aria-label=${`${c.name} entfernen`} title="Entfernen" onClick=${() => removeWatched(c)}><${Icon} n="x" s=${15} /></button></li>`;
+  return html`<li class=${c.missing ? 'bad' : ''}><button class="listed" onClick=${() => visit(c)}><${Face} c=${c} s=${44} /><span><b>${c.name}</b><span>${line}</span></span></button>${c.mute ? html`<button class="pill small ghost" aria-label=${`${c.name} einblenden`} onClick=${e => nextTo(e, () => show({ c, name: c.name }))}>Einblenden</button>` : html`<${Hush} s=${{ c, name: c.name }} />`}<button class="drop-x" aria-label=${`${c.name} entfernen`} title="Entfernen" onClick=${() => removeWatched(c)}><${Icon} n="x" s=${15} /></button></li>`;
+}
+// Out of the way, but nothing is lost: everybody he has hidden can be brought back from here
+function Away({ list }) {
+  const [open, setOpen] = useState(false);
+  return html`<section class="away-ch"><button class="quiet away-b" aria-expanded=${open} onClick=${() => setOpen(!open)}>Ausgeblendet <b>${num(list.length)}</b><${Icon} n="caret-down" s=${14} /></button>
+    ${open && html`<ul class="list">${list.map(h => h.c ? html`<${Listed} key=${h.id} c=${h.c} />` : html`<li key=${h.id}><div class="listed"><${Face} c=${{ p: 'yt', name: h.name || '?', cover: h.face }} s=${44} /><span><b>${h.name}</b><span>Vorschlag</span></span></div><button class="pill small ghost" aria-label=${`${h.name} einblenden`} onClick=${e => nextTo(e, () => show(h))}>Einblenden</button></li>`)}</ul>`}</section>`;
 }
 
 /* ---------- new channels ---------- */
@@ -158,15 +196,15 @@ function Listed({ c }) {
 const plainList = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l.at(-1);
 function reasonsFor(f) {
   const like = f.hits.find(h => h.like), rest = f.hits.filter(h => !h.like), says = own => [...new Set(rest.filter(h => own === h.id.startsWith('f:')).map(h => `„${h.say.replace(/ …/, '\u00a0…')}“`))].slice(0, 2), about = says(false), form = says(true);
-  return [f.tip && html`Wird von <b>${f.tip}</b> empfohlen`, like && html`Macht Videos wie dein <b>„${like.like}“</b>`, about.length > 0 && html`Erzählt über <b>${plainList(about)}</b>`, form.length > 0 && html`Titel wie <b>${plainList(form)}</b>`].filter(Boolean).slice(0, 2);
+  return [f.tip && html`Wird von <b>${f.tip}</b> empfohlen`, like && html`Macht Videos wie dein <b>„${like.like}“</b>`, about.length > 0 && html`Erzählt über <b>${plainList(about)}</b>`, form.length > 0 && html`Titel wie <b>${plainList(form)}</b>`].filter(Boolean).slice(0, 1);
 }
 function Newcomer({ f, not }) {
   const v = f.videos.find(v => !not.has(plainId('r', v.vid))) || f.videos[0], id = v && plainId('r', v.vid);
   return html`<article class="fresh-ch" data-found=${f.id}>
-    <header><${Face} c=${{ p: 'yt', name: f.name, cover: f.face }} s=${52} /><div><h3>${f.name}</h3><p>${f.fans ? html`<b>${glue(short(f.fans))}</b> Abos, letzte Videos bei ` : 'Letzte Videos bei '}<b>${glue(short(f.typical))}</b> Aufrufen</p></div></header>
+    <header><${Face} c=${{ p: 'yt', name: f.name, cover: f.face }} s=${52} /><div><h3>${f.name}</h3><p>${f.fans ? html`<b>${glue(short(f.fans))}</b> Abos, ` : ''}meist <b>${glue(short(f.typical))}</b> Aufrufe</p></div></header>
     <ul>${reasonsFor(f).map(t => html`<li>${t}</li>`)}</ul>
     ${v && html`<div class="best"><${Shot} r=${{ ...v, id }} /><p><b>${v.title}</b><span>${glue(short(v.views) + ' Aufrufe')} · ${glue(ago(v.at))}</span></p></div>`}
-    <footer><button class="pill small light" onClick=${() => { follow(f); draw(); }}>Beobachten</button><button class="pill small ghost" onClick=${() => { refuse(f); draw(); }}>Nicht für mich</button></footer>
+    <footer><button class="pill small light" onClick=${() => { follow(f); draw(); }}>Beobachten</button><button class="pill small ghost hush-b" onClick=${e => nextTo(e, () => hide({ f, name: f.name }))}><${Icon} n="eye-slash" s=${16} />Ausblenden</button></footer>
   </article>`;
 }
 
@@ -203,14 +241,15 @@ function Radar() {
   };
   return html`<div class=${'page radar' + (r.all.length ? '' : ' bare')}>
     <aside class="watchman" ref=${side}><${Scope} r=${r} top=${top} busy=${!!scan().busy} onPick=${pick} />
-      ${r.all.length > 0 && html`<div class="legend"><p>Großer Punkt: viel Potential. Nah an der Mitte: passt zu deinen Themen.</p><ul>${r.foreign.length > 0 && html`<li><i class="l-rim" />Beobachtest du</li>`}${r.found.length > 0 && html`<li><i class="l-rim new" />Neu gefunden</li>`}${r.all.some(x => notedAs(x.id)) && html`<li><i class="l-dot done" />Schon deine Idee</li>`}</ul></div>`}
+      ${r.all.length > 0 && html`<div class="legend"><p>Großer Punkt: viel Potential. Nah an der Mitte: passt zu deinen Themen.</p><ul>${r.srcs.some(s => s.f) && html`<li><i class="l-rim new" />Neu gefundener Kanal</li>`}${r.all.some(x => notedAs(x.id)) && html`<li><i class="l-dot done" />Schon deine Idee</li>`}</ul></div>`}
       ${r.all.length > 0 && html`<${Status} />`}</aside>
     <div class="reads">
       ${top.length ? html`<header class="lead"><h1>${HEADS[top.length]}</h1></header><div class="tops">${top.map(x => html`<${Idea1} key=${x.id} x=${x} top />`)}</div>` : html`<${Nothing} r=${r} />`}${!r.all.length && html`<${Status} told=${!scan().at} />`}
       ${more.length > 0 && html`<div class="outs">${more.map(x => html`<${Idea1} key=${x.id} x=${x} />`)}</div>`}
       ${list.length > n && html`<button class="pill ghost load" onClick=${() => grow(n + MORE)}>Mehr laden</button>`}
-      <section class="shelf"><header><h2>Kanäle, die du beobachtest</h2></header><p class="sub-p">Was dort weit über dem Üblichen liegt, erscheint hier als Idee.</p><${AddChannel} />${r.foreign.length > 0 && html`<ul class="list">${r.foreign.map(c => html`<${Listed} key=${c.id} c=${c} />`)}</ul>`}</section>
+      <section class="shelf"><header><h2>Kanäle, die du beobachtest</h2></header>${!r.foreign.length && html`<p class="sub-p">Was dort weit über dem Üblichen liegt, erscheint hier als Idee.</p>`}<${AddChannel} />${r.foreign.length > 0 && html`<ul class="list">${r.foreign.map(c => html`<${Listed} key=${c.id} c=${c} />`)}</ul>`}</section>
       ${r.found.length > 0 && html`<section class="shelf"><header><h2>Neue Kanäle für dich</h2></header><div class="newcomers">${r.found.slice(0, news).map(f => html`<${Newcomer} key=${f.id} f=${f} not=${shown} />`)}</div>${r.found.length > news && html`<button class="pill ghost load" onClick=${() => setNews(news + MORE)}>Mehr laden</button>`}</section>`}
+      ${r.hidden.length > 0 && html`<${Away} list=${r.hidden} />`}
     </div></div>`;
 }
 

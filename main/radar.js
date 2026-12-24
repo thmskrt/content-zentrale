@@ -58,7 +58,9 @@ class Scout {
     for (const c of channels) if (c.p === 'yt') { ids.add(c.yt).add(watched[c.id]?.id).add((c.handle || '').replace(/^@/, '')); handles.add(c.handle?.toLowerCase()); }
     for (const v of S.judged(log)) ids.add(v.id.slice(2)); return c => ids.has(c.id) || (!!c.handle && handles.has(c.handle.toLowerCase()));
   }
-  state() { const b = this.box.get(), known = this.known(); return { at: b.at || 0, busy: this.busy, trouble: this.trouble, seen: this.seen, left: this.left, found: (b.found || []).filter(c => !known(c)) }; }
+  // aside: suggestions he has hidden. The page keeps them out of sight and can bring them back at once
+  refused() { const no = new Set(S.judged(this.entries().log).filter(l => l.radar === 'no').map(l => l.id.slice(2))); return (this.box.get().found || []).filter(c => no.has(c.id)); }
+  state() { const b = this.box.get(), known = this.known(); return { at: b.at || 0, busy: this.busy, trouble: this.trouble, seen: this.seen, left: this.left, found: (b.found || []).filter(c => !known(c)), aside: this.refused() }; }
   clear() { this.trouble = null; const { spent } = this.box.get(); this.box.set(spent ? { spent } : {}); }
   // Once a day. After a failure not before an hour has passed
   get due() { const b = this.box.get(), now = this.now(); return !this.busy && this.left > 0 && now - (b.at || 0) > 20 * HOUR && now - (b.tried || 0) > HOUR; }
@@ -83,7 +85,7 @@ class Scout {
   // Channels that watched channels recommend on their own page. That changes rarely, so each is asked once a month
   async tips() {
     const { channels } = this.entries(), { watched = {} } = this.numbers(), now = this.now(), tips = { ...this.box.get().tips }, by = new Map();
-    const seen = channels.filter(c => !c.own && c.p === 'yt').map(c => ({ name: watched[c.id]?.name || c.name, id: watched[c.id]?.id || c.yt })).filter(c => c.id);
+    const seen = channels.filter(c => !c.own && !c.mute && c.p === 'yt').map(c => ({ name: watched[c.id]?.name || c.name, id: watched[c.id]?.id || c.yt })).filter(c => c.id);
     for (const c of seen.filter(c => !(now - tips[c.id]?.at < 30 * DAY)).slice(0, 10)) { const r = await this.ask('channelSections', { part: 'snippet,contentDetails', channelId: c.id }).catch(e => { if (e.kind || !e.status) throw e; return {}; }); tips[c.id] = { at: now, ids: (r.items || []).filter(s => /^multipleChannels$/i.test(s.snippet?.type)).flatMap(s => s.contentDetails?.channels || []).slice(0, 30) }; }
     this.keep({ tips: Object.fromEntries(seen.filter(c => tips[c.id]).map(c => [c.id, tips[c.id]])) });
     for (const c of seen) for (const id of tips[c.id]?.ids || []) if (!by.has(id)) by.set(id, c.name); return by;
@@ -118,7 +120,7 @@ class Scout {
     const videos = new Map((await this.looks([...own.values()].flat())).map(v => [v.vid, v])), found = [];
     for (const c of near) { const s = judge(c, own.get(c.id).map(id => videos.get(id)).filter(Boolean), topics, tips.get(c.id), now); if (s) found.push(s); else cold[c.id] = now; }
     const all = [...found, ...before.filter(c => !found.some(f => f.id === c.id) && !cold[c.id])].sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
-    this.keep({ at: now, cold, found: S.mixed(all, c => c.score, c => c.hits[0]?.id).slice(0, KEEP) });
+    this.keep({ at: now, cold, found: S.mixed(all, c => c.score, c => c.hits[0]?.id).slice(0, KEEP).concat(this.refused().filter(c => now - c.at < STALE)) });
     if (cut) throw cut;
   }
 }
