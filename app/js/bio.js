@@ -1,17 +1,7 @@
 // The head of every channel tab, read like the bio of the channel itself: picture, name with its platform, figures, own words.
 
 // The platform mark in its own colours
-let badges = 0;
-function Badge({ p }) {
-  const id = useState(() => 'ig' + ++badges)[0], d = MARKS[p];
-  return html`<svg class="badge" viewBox=${p === 'tt' ? '-1 -1 26 26' : '0 0 24 24'} role="img" aria-label=${PLATFORMS[p].name}>${{
-    yt: html`<path fill="#fff" d="M8 7h9v10H8z" /><path fill="#f03" d=${d} />`,
-    tt: html`<path fill="#25f4ee" transform="translate(-.9 -.8)" d=${d} /><path fill="#fe2c55" transform="translate(.9 .8)" d=${d} /><path fill="currentColor" d=${d} />`,
-    ig: html`<defs><radialGradient id=${id} cx=".27" cy="1.08" r="1.12"><stop offset="0" stop-color="#fd5" /><stop offset=".2" stop-color="#fd5" /><stop offset=".48" stop-color="#ff543e" /><stop offset=".72" stop-color="#c837ab" /><stop offset="1" stop-color="#5b51d8" /></radialGradient></defs><path fill=${`url(#${id})`} d=${d} />`,
-    sc: html`<path fill="#fffc00" stroke="#000" stroke-width=".9" d=${d} />`,
-    tw: html`<path fill="#9146ff" d=${d} />`,
-  }[p] || html`<path fill="currentColor" d=${d} />`}</svg>`;
-}
+const Badge = ({ p }) => { const id = useState(() => 'ig' + ++marks)[0]; return html`<svg class="badge" viewBox=${p === 'tt' ? '-1 -1 26 26' : '0 0 24 24'} role="img" aria-label=${PLATFORMS[p].name}>${inked(p, id)}</svg>`; };
 
 // What stands on the channel. The platform's own count comes first, without one the published entries are counted.
 function countOf(c) {
@@ -32,7 +22,7 @@ function Bio({ c, children }) {
   return html`<header class="bio">
     <span class="bio-face">${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span>
     <div class="bio-top"><h1>${c.name}${'\u00a0'}<${Badge} p=${c.p} /></h1>
-      <p class="bio-facts">${c.handle && html`<span>${c.handle}</span>`}${fans != null && html`<span><b>${num(fans)}</b> ${PLATFORMS[c.p].fans}</span>`}${count && html`<span>${count}</span>`}</p></div>
+      <p class="bio-facts"><${How} c=${c} />${c.handle && html`<span>${c.handle}</span>`}${fans != null && html`<span><b>${num(fans)}</b> ${PLATFORMS[c.p].fans}</span>`}${count && html`<span>${count}</span>`}</p></div>
     ${(text || children) && html`<div class="bio-low">${text && html`<${Words} key=${c.id} text=${text} />`}${children}</div>`}
   </header>`;
 }

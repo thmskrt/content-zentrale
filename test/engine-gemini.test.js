@@ -38,3 +38,11 @@ test('gemini: voices, samples, trying one, and the key', async t => {
   await x.v.try(VOICE, VOICE.settings, 'Now.'); await x.v.try(VOICE, VOICE.settings, 'Now.'); assert.equal(x.said().length, 2); await assert.rejects(x.e.gemini.connect('hello'), /kein Schlüssel/); await assert.rejects(x.e.gemini.connect('AIza' + 'x'.repeat(35)), /kennt diesen Schlüssel nicht/); assert.ok(x.e.gemini.on);
   x.f.mode.gemini = 'login'; x.v.start('a'); assert.ok(await until(() => x.job()?.state === 'needs')); assert.equal(x.job().error.service, 'gemini'); x.f.mode.gemini = null; await x.e.call('gemini', 'connect', x.f.GEMINI); assert.ok(await x.done()); await wait(5);
 });
+
+test('Google knows the key and refuses all the same: why, what helps, and no word of being connected', async t => {
+  const x = await begin(t), g = x.e.gemini, m = x.f.mode, no = () => assert.rejects(g.connect(x.f.GEMINI), e => { no.said = e.message; return true; });
+  for (const [words, is, fresh] of [['Your project has been denied access. Please contact support.', /Projekt gesperrt.*anderen Google-Konto/s, true], ['Your API key was reported as leaked. Please use another API key.', /öffentlich.*neuen/s, true], ['FREE_TIER_VERIFICATION_REQUIRED', /Handy/, false], ['Gemini API has not been used in project 1 before or it is disabled.', /ausgeschaltet/, false], ['Something nobody knows', /Google sagt dazu: „Something nobody knows“/, true]]) {
+    m.barred = words; await no(); assert.match(no.said, is); await assert.rejects(g.speak({ voice: 'Charon', parts: [{ text: 'Hi.' }] })); const w = g.state().trouble; assert.match(`${w.text} ${w.help}`, is); assert.equal(!!w.fresh, fresh); assert.match(w.to, /^https:\/\/(aistudio|console\.cloud)\.google\.com\//);
+  }
+  m.barred = null; await x.e.call('gemini', 'check'); assert.equal(g.state().trouble, null, 'the same key, tried once more');
+});

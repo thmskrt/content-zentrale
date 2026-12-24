@@ -1,7 +1,7 @@
 // Radar: what other channels show him. The instrument on the left, the strongest ideas, his watched channels and new ones on the right.
 // Every dot is a real video, every ray a real channel. What a score means is written down in signal.js.
 
-const { Radar, Watched } = (() => {
+const { Radar, Watched, removeWatched } = (() => {
 const WATCH = 'https://www.youtube.com/watch?v=', RAYS = 14, DOTS = 60, MORE = 4;
 const times = f => (f < 10 ? nf1.format(f) : num(f)) + '×', percent = f => num(f * 100) + ' %', glue = t => t.replace(/ /g, '\u00a0');
 const scan = () => S.mode === 'own' ? S.yt.radar || {} : {};
@@ -243,5 +243,5 @@ function Watched({ c }) {
     ${own1 && !auto && html`<form class="line-form" onSubmit=${add}><label class="sr" for="w-t">Titel des Videos</label><input id="w-t" placeholder="Titel eines Videos" autocomplete="off" value=${f.t} onInput=${e => setF({ ...f, t: e.currentTarget.value })} /><label class="sr" for="w-v">Aufrufe</label><input id="w-v" class="n" placeholder="Aufrufe" inputmode="numeric" autocomplete="off" value=${f.v} onInput=${e => setF({ ...f, v: e.currentTarget.value })} /><button class="pill">Merken</button></form>`}
     <${Seen} c=${c} cards=${cards} /></div>`;
 }
-return { Radar, Watched };
+return { Radar, Watched, removeWatched };
 })();

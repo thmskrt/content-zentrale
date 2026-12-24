@@ -3,8 +3,8 @@
 function App() {
   const v = S.tab === 'neu' ? NewTab : { start: Start, plan: Plan, analyse: Analyse, radar: Radar, engine: EnginePage, video: Video }[here().v] || Start;
   if (S.gate) return html`<${S.gate} />`;
-  return html`<${Guide} />
-    <main id="main" tabindex="-1" aria-labelledby=${'tab-' + S.tab}><${v} key=${S.mode + S.tab + here().v + (here().id || '')} /></main>
+  return html`<${Guide} /><${Glow} />
+    <main id="main" class=${tintOf().trim()} tabindex="-1" aria-labelledby=${'tab-' + S.tab}><${v} key=${S.mode + S.tab + here().v + (here().id || '')} /></main>
     ${S.sheet?.type === 'create' && html`<${CreateSheet} />`}${S.sheet?.type === 'search' && html`<${SearchSheet} />`}${S.sheet?.type === 'connect' && html`<${ConnectSheet} />`}${S.sheet?.type === 'phone' && html`<${PhoneSheet} />`}${S.sheet?.type === 'seen' && html`<${SeenSheet} />`}${S.sheet?.type === 'link' && html`<${LinkSheet} />`}
     <${Newer} /><${Toast} />`;
 }

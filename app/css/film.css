@@ -4,7 +4,7 @@
 
 /* ---------- before there is one ---------- */
 .film-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; padding: 22px 24px; border-radius: var(--r-l); background: var(--plate); box-shadow: var(--edge); } .film-go > div { flex: 1 1 300px; min-width: 0; }
-.film-go h3 { font-size: 21px; font-weight: 800; font-stretch: var(--x2); letter-spacing: -.018em; margin-bottom: 4px; } .film-go p { color: var(--soft); font-size: 16px; max-width: 52ch; } .film-go .pill.ghost { background: var(--well); }
+.film-go h3 { font-size: 21px; font-weight: 800; letter-spacing: -.011em; margin-bottom: 4px; } .film-go p { color: var(--soft); font-size: 16px; max-width: 52ch; } .film-go .pill.ghost { background: var(--well); }
 
 /* ---------- the player ---------- */
 .cinema { position: relative; container-type: inline-size; aspect-ratio: 16 / 9; overflow: clip; border-radius: var(--r-l); background: #000; color: #fff; box-shadow: 0 0 0 .5px var(--line); } .cinema.tall { aspect-ratio: auto; height: min(74vh, 720px); }

@@ -36,3 +36,8 @@ test('writer: what waited for Claude goes on with Google', async t => {
   const x = await setup(t, { on: false }); await x.e.call('claude', 'connect', x.f.CLAUDE); x.f.mode.claude = 'money'; x.e.call('idea', 'titles', 'a'); const job = () => x.e.jobs.list.find(j => j.kind === 'titles'); assert.ok(await until(() => job()?.state === 'needs')); assert.equal(job().error.service, 'claude');
   await x.e.call('gemini', 'connect', x.f.GEMINI); assert.ok(await until(() => job()?.state === 'ready')); assert.equal(x.f.asked.at(-1).by, 'google'); assert.ok(x.e.work.get('a').titles.length); await wait(5);
 });
+
+test('a refusal without a known reason may be about one model only: the next one writes', async t => {
+  const x = await begin(t); Object.assign(x.f.mode, { barred: 'The caller does not have permission', barredFor: 'gemini-4-hydrogen' }); await x.ask(); assert.equal(x.models().at(-1), 'gemini-helium'); assert.equal(x.e.gemini.state().trouble, null);
+  Object.assign(x.f.mode, { barred: 'Your project has been denied access.', barredFor: null }); const n = x.f.asked.length; await assert.rejects(x.ask(), e => e.kind === 'login' && /Projekt gesperrt/.test(e.message)); assert.equal(x.f.asked.length, n);
+});

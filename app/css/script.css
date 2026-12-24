@@ -4,12 +4,12 @@
 
 /* how long it is */
 .sk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 20px; }
-.sk-head p { color: var(--soft); font-size: 16px; font-weight: 600; white-space: nowrap; } .sk-head b { font-size: 34px; line-height: 1.1; font-weight: 800; font-stretch: var(--x1); letter-spacing: -.036em; color: var(--ink); }
+.sk-head p { color: var(--soft); font-size: 16px; font-weight: 600; white-space: nowrap; } .sk-head b { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.022em; color: var(--ink); }
 .sk-head input { width: 5.4ch; min-height: 32px; font-weight: 650; color: var(--ink); border-bottom: 2px solid var(--fill-2); } .sk-head input:focus { border-color: var(--ink); }
 .sk-head .reach { flex: 1 1 60px; max-width: 220px; } .sk-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; } .sk-acts .rate { margin-right: 2px; }
 
 /* having it written */
-.sk-ask { display: grid; gap: 18px; margin-bottom: 34px; padding-bottom: 32px; border-bottom: 1px solid var(--line); } .sk-ask h3 { font-size: 24px; letter-spacing: -.02em; }
+.sk-ask { display: grid; gap: 18px; margin-bottom: 34px; padding-bottom: 32px; border-bottom: 1px solid var(--line); } .sk-ask h3 { font-size: 24px; letter-spacing: -.012em; }
 .sk-len { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; color: var(--soft); font-weight: 600; } .sk-len input { width: 84px; min-height: 44px; padding: 0 14px; border-radius: 99px; text-align: center; font-size: 15px; font-weight: 650; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); } .sk-len input:focus { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .sk-ask .grow > * { padding: 13px 18px; border-radius: var(--r); font-size: 17px; line-height: 1.5; } .sk-ask textarea { background: var(--fill); } .sk-ask textarea:focus { background: var(--paper); box-shadow: inset 0 0 0 2.5px var(--ink); }
 .sk-ask footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; } .sk-ask footer p { flex: 1 1 200px; color: var(--soft); font-size: 15px; text-wrap: balance; }
@@ -28,15 +28,15 @@
 /* the sections */
 .sk-sec { position: relative; border-top: 1px solid var(--line); padding: 14px 0 10px; } .sk-sec:first-child { border-top: 0; } .sk-sec.open { z-index: 3; }
 .sk-row { display: grid; grid-template-columns: 76px minmax(0, 1.22fr) minmax(0, 1fr); gap: 0 14px; align-items: start; }
-.sk-chap { display: block; width: 100%; margin: 26px 0 14px; font-size: 26px; line-height: 1.2; font-weight: 800; font-stretch: var(--x2); letter-spacing: -.023em; } .sk-sec:first-child .sk-chap { margin-top: 0; } input.sk-chap { min-height: 44px; border-radius: 12px; padding: 0 12px; margin-inline: -12px; width: calc(100% + 24px); } input.sk-chap:focus { background: var(--fill); } input.sk-chap::placeholder { color: var(--faint); }
+.sk-chap { display: block; width: 100%; margin: 26px 0 14px; font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.014em; } .sk-sec:first-child .sk-chap { margin-top: 0; } input.sk-chap { min-height: 44px; border-radius: 12px; padding: 0 12px; margin-inline: -12px; width: calc(100% + 24px); } input.sk-chap:focus { background: var(--fill); } input.sk-chap::placeholder { color: var(--faint); }
 .sk-sec:has(> .sk-chap) .sk-gap { top: 14px; }
 .sk-num { position: relative; display: grid; justify-items: start; padding-top: 9px; } .sk-num span { margin-top: 5px; font-size: 13.5px; font-weight: 550; color: var(--soft); }
-.sk-nr { font-size: 14px; font-weight: 800; letter-spacing: -.004em; white-space: nowrap; } button.sk-nr { min-height: 30px; margin: -4px -7px; padding: 0 7px; border-radius: 9px; cursor: grab; touch-action: none; transition: background .15s; } .sk-nr[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.sk-nr { font-size: 14px; font-weight: 800; letter-spacing: -.002em; white-space: nowrap; } button.sk-nr { min-height: 30px; margin: -4px -7px; padding: 0 7px; border-radius: 9px; cursor: grab; touch-action: none; transition: background .15s; } .sk-nr[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
 .sk-sec.mine .sk-nr { background: var(--ink); color: var(--paper); }
 .sk-sec .grow > *, .read p { padding: 6px 12px; border-radius: 12px; } .sk-sec .grow > * { transition: background .15s; } .sk-sec textarea:focus { background: var(--fill); }
 /* In a long script only what is near is laid out, so that typing stays light */
 .sk-sec:nth-child(n + 12) .grow { content-visibility: auto; contain-intrinsic-height: auto 60px; }
-.sk-sec .sk-text > *, p.sk-text { font-size: 18px; line-height: 1.55; font-weight: 500; letter-spacing: -.004em; } .sk-bild > *, p.sk-bild { font-size: 15px; line-height: 1.5; letter-spacing: 0; color: var(--soft); } .sk-bild textarea:focus, .sk-ton textarea:focus { color: var(--ink); }
+.sk-sec .sk-text > *, p.sk-text { font-size: 18px; line-height: 1.55; font-weight: 500; letter-spacing: -.002em; } .sk-bild > *, p.sk-bild { font-size: 15px; line-height: 1.5; letter-spacing: 0; color: var(--soft); } .sk-bild textarea:focus, .sk-ton textarea:focus { color: var(--ink); }
 .sk-ton > *, p.sk-ton { font-size: 13.5px; line-height: 1.45; color: var(--soft); } .read p { white-space: pre-wrap; }
 .sk-sound { display: grid; grid-template-columns: 27px minmax(0, 1fr); margin-top: 2px; } .sk-sound .ic { margin: 8px 0 0 12px; color: var(--faint); } .sk-sound .grow > *, .read .sk-sound p { padding-left: 6px; }
 .sk-sec textarea::placeholder { color: var(--faint); } .sk-sec ~ .sk-sec :is(.sk-bild, .sk-ton) textarea:placeholder-shown { opacity: 0; } .sk-sec ~ .sk-sec .sk-sound:has(textarea:placeholder-shown) .ic { opacity: 0; } .sk-sec:is(:hover, :focus-within) :is(.sk-bild, .sk-ton) textarea:placeholder-shown, .sk-sec:is(:hover, :focus-within) .sk-sound .ic { opacity: 1 !important; }

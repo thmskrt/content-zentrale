@@ -91,7 +91,7 @@ const Trend = ({ g }) => {
 // One line per channel, the whole line leads to its numbers
 function Line({ x }) {
   const g = x.days && !x.since && growth([x.days]), n = x.sum ?? x.total;
-  return html`<li class="ch"><${Face} c=${x.c} s=${46} /><div class="ch-n"><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, x.c.id)}>${tabName(x.c)}</button><p><${Fans} x=${x} /></p></div>
+  return html`<li class=${'ch on-' + x.c.p}><${Face} c=${x.c} s=${46} /><div class="ch-n"><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, x.c.id)}>${tabName(x.c)}</button><p><${Fans} x=${x} /></p></div>
     ${x.dawn ? html`<span class="sum-wait" aria-hidden="true" /><p class="ch-v"><span>${x.say}</span></p>` : n != null || x.dots ? html`<${Trace} x=${x} /><p class="ch-v">${n != null && html`<b>${num(n)}</b>`}<span>${x.since ? `seit ${fShort(x.since)}` : !g ? x.brief : g.was ? html`${ratio(g.now / g.was).replace(/ (als|wie)$/, '')}<i> ${/als$/.test(ratio(g.now / g.was)) ? 'als' : 'wie'} davor</i>` : 'davor keine'}</span></p>`
       : html`<p class=${'ch-say' + (x.bad ? ' bad' : '')}><span>${x.say}</span><${Way} x=${x} /></p>`}</li>`;
 }
@@ -108,7 +108,7 @@ function Figures({ list }) {
     : lead.busy ? ['Deine Zahlen werden geladen.', lead.long] : lead.bad ? ['Das hat noch nicht geklappt.', lead.long] : lead.total === 0 ? ['Noch keine Aufrufe.', lead.note] : ['Noch keine Zahlen.', lead.long];
   const has = n != null || fansOnly, wide = lead && has, dawn = lead && !has && lead.total === 0;
   const part2 = lead && has && html`<p aria-hidden="true">${label + part}</p>`;
-  return html`<div><section class=${'sum' + (wide ? ' lead' : '') + (has ? '' : dawn ? ' dawn' : ' bare')} aria-label="Zahlen">
+  return html`<div><section class=${'sum' + (lead ? ' on-' + lead.c.p : '') + (wide ? ' lead' : '') + (has ? '' : dawn ? ' dawn' : ' bare')} aria-label="Zahlen">
     ${dawn ? html`<h1 class="sr">${say[0]}</h1><ul class="chs"><${Line} x=${{ ...lead, say: 'Noch keine Aufrufe', dawn }} /></ul>` : html`
     ${lead && html`<div class="sum-c"><${Face} c=${lead.c} s=${46} /><div><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, lead.c.id)}>${tabName(lead.c)}</button>${part2}</div></div>`}
     ${has ? html`<div class="sum-top"><h1><span class=${lead ? 'sr' : ''}>${label + part}</span> <b style=${`--len:${num(fansOnly ? lead.fans : n).length}`}>${num(fansOnly ? lead.fans : n)}</b></h1>${lead && !fansOnly && lead.fans != null ? html`<p class="sum-f"><b>${num(lead.fans)}</b> <span>${PLATFORMS[lead.c.p].fans}${lead.more ? html` <em>${lead.more > 0 ? '+' : '−'}${num(Math.abs(lead.more))}</em>` : ''}</span></p>` : null}${!lead && daily.length > 0 && html`<${Trend} g=${growth(daily.map(x => x.days))} />`}</div>

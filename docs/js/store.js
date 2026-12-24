@@ -21,7 +21,7 @@ const ownOpen = () => D().channels.filter(c => c.own && c.open);
 const here = () => (S.at[S.tab] ||= { v: 'start' });
 
 // Items that belong to the current tab. "Alle" shows everything, an entry without a date belongs to the channel it was made in.
-const homeOf = i => i.home || D().channels.find(c => c.own && (i.kind === 'clip' || PLATFORMS[c.p].wide))?.id;
+const homeOf = i => (chan(i.home) && i.home) || D().channels.find(c => c.own && (i.kind === 'clip' || PLATFORMS[c.p].wide))?.id;
 const scoped = (tab = S.tab) => tab === 'alle' ? D().items : D().items.filter(i => i.posts.length ? i.posts.some(p => p.ch === tab) : homeOf(i) === tab);
 const postsIn = (i, tab = S.tab) => (tab === 'alle' ? i.posts : i.posts.filter(p => p.ch === tab));
 const nextPost = (i, tab = S.tab) => { let n; for (const p of i.posts) if (p.at && (tab === 'alle' || p.ch === tab) && (!n || p.at < n.at)) n = p; return n; };
@@ -159,7 +159,7 @@ const own = {
       const d = await zentrale.load(); Object.assign(S.own, structuredClone(d.all));
       S.own.channels.sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
       // The real channel is offered from the start. It is stored with the first change to it.
-      if (!S.own.channels.length) S.own.channels = [{ id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: 1 }];
+      if (!S.own.channels.length && !own.bare()) S.own.channels = [{ id: 'yt', p: 'yt', brand: 'ant', name: 'The Antagonist', handle: '@an-tag-o-nist', own: true, open: true, takt: 1, goals: { fans: 1000, hours: 8000 }, n: 1 }];
       S.own.brands = [{ id: 'ant', name: 'The Antagonist', logo: 'img/logo.svg' }];
       S.own.state = 'ok'; document.documentElement.classList.toggle('full', d.full); S.pair = d.phone; S.images = d.images || {}; takeEngine(d); S.gate = d.gate; takeYt(d.yt);
       if (d.waits) { S.waits = { version: d.waits }; draw(); } else if (d.news) toast(d.news.notes[0] ? `Neu: ${d.news.notes[0]}` : `Aktualisiert auf ${d.news.version}`);
@@ -178,6 +178,8 @@ const own = {
   // Whatever is still waiting for a pause goes out before the window closes
   flush() { for (const x of [...own.timers.values()]) { clearTimeout(x.t); x.run(); } },
   drop(kind, id) { if (S.mode === 'own') { clearTimeout(own.timers.get(kind + '/' + id)?.t); own.timers.delete(kind + '/' + id); own.write(kind, id); } },
+  // He has removed his last channel, so none is put in its place with the next start
+  bare(on) { try { if (on === undefined) return !!localStorage.bare; if (S.mode === 'own') on ? localStorage.bare = '1' : localStorage.removeItem('bare'); } catch { return false; } },
   fail() { toast(`Nicht gespeichert. Ist auf deinem ${S.phone ? 'iPhone' : 'Mac'} noch Platz frei?`); },
 };
 addEventListener('pagehide', () => own.flush()); addEventListener('blur', () => own.flush());

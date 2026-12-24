@@ -1,8 +1,8 @@
 /* Statistics: tiles, bars, the table of all videos. Lives on the light pages, on the dark radar and in sheets, so it only uses the shared colours. */
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(46%, 150px), 1fr)); gap: 26px 28px; margin: 0 0 40px; }
-.tiles > div { min-width: 0; border-top: 1px solid var(--line); padding-top: 13px; } .tiles dt { font-size: 15px; font-weight: 650; letter-spacing: -.004em; color: var(--soft); }
-.tiles dd { margin: 3px 0 0; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.12; font-weight: 800; font-stretch: var(--x2); letter-spacing: -.025em; } .tiles .tile-s { margin-top: 5px; font-size: 14px; line-height: 1.3; font-weight: 550; letter-spacing: 0; color: var(--soft); }
+.tiles > div { min-width: 0; border-top: 1px solid var(--line); padding-top: 13px; } .tiles dt { font-size: 15px; font-weight: 650; letter-spacing: -.002em; color: var(--soft); }
+.tiles dd { margin: 3px 0 0; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.12; font-weight: 800; letter-spacing: -.015em; } .tiles .tile-s { margin-top: 5px; font-size: 14px; line-height: 1.3; font-weight: 550; letter-spacing: 0; color: var(--soft); }
 
 .bars-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 40px clamp(28px, 3.4vw, 56px); align-items: start; }
 .bars { min-width: 0; } .bars h3 { margin-bottom: 14px; } .bars ul { display: grid; gap: 13px; } .bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 14px; font-size: 15px; font-weight: 600; }
@@ -15,7 +15,7 @@
 .every table { min-width: 720px; } .every thead button { font-weight: 650; color: var(--soft); min-height: 36px; } .every [aria-sort="descending"] button { color: var(--ink); font-weight: 800; } .every td { color: var(--soft); } .every td.on { color: var(--ink); font-weight: 750; }
 .every [aria-sort="descending"] button::after { content: ""; display: inline-block; width: 10px; height: 10px; margin-left: 6px; background: var(--chev) center / contain no-repeat; }
 @media (hover: hover) { .every tbody tr:hover :is(td, th), .every thead button:hover { color: var(--ink); } .every tbody tr:hover .thumb { transform: scale(1.06); } }
-.every .thumb { transition: transform .3s var(--ease); } .every tbody th button { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; min-width: 230px; font-weight: 650; line-height: 1.25; letter-spacing: -.005em; border-radius: 8px; } .every .thumb { border-radius: 7px; } .every .thumb.v { width: 34px; aspect-ratio: 9 / 16; margin: 0 auto; }
+.every .thumb { transition: transform .3s var(--ease); } .every tbody th button { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; min-width: 230px; font-weight: 650; line-height: 1.25; letter-spacing: -.003em; border-radius: 8px; } .every .thumb { border-radius: 7px; } .every .thumb.v { width: 34px; aspect-ratio: 9 / 16; margin: 0 auto; }
 .every.tbl { max-height: none; } .more-v { margin-top: 24px; }
 
 /* ---------- a channel he observes ---------- */
@@ -34,10 +34,17 @@
 .newtab .shelf { margin-top: 58px; } .newtab .shelf > header { justify-content: center; min-height: 0; margin-bottom: 26px; } .newtab .shelf h2 { font-size: 16px; font-weight: 700; }
 .doors { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 12px; } .doors.big { gap: 34px 30px; }
 .door { display: grid; justify-items: center; align-content: start; gap: 13px; width: 126px; min-width: 0; border-radius: 24px; } .doors.big .door { width: 172px; gap: 18px; }
-.door > :first-child { transition: scale .5s var(--bounce); } .door > span:last-child { width: 100%; min-width: 0; } .door > span:last-child b { display: block; font-size: 15px; font-weight: 700; font-stretch: var(--x3); letter-spacing: -.008em; line-height: 1.24; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .doors.big .door > span:last-child b { font-size: 19px; } .door em { display: block; font-style: normal; font-size: 13.5px; font-weight: 550; color: var(--soft); margin-top: 3px; line-height: 1.36; text-wrap: balance; }
+.door > :first-child { transition: scale .5s var(--bounce); } .door > span:last-child { width: 100%; min-width: 0; } .door > span:last-child b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -.005em; line-height: 1.24; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .doors.big .door > span:last-child b { font-size: 19px; } .door em { display: block; font-style: normal; font-size: 13.5px; font-weight: 550; color: var(--soft); margin-top: 3px; line-height: 1.36; text-wrap: balance; }
 .door .face::before, .door-m::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 3px solid var(--ink); scale: .9; opacity: 0; transition: scale .4s var(--bounce), opacity .2s; } .door.first :is(.face, .door-m)::before { scale: 1; opacity: 1; }
 .door-m { position: relative; width: 128px; height: 128px; display: grid; place-items: center; flex: none; border-radius: 50%; background: var(--plate); box-shadow: var(--edge); color: var(--soft); transition: color .2s; }
 @media (hover: hover) { .door:hover > :first-child { scale: 1.06; } .door.off:hover .door-m { color: var(--ink); } .door:hover b { text-decoration: none; } }
 
 @media (max-width: 960px) { .tiles:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .doors.big { gap: 28px 10px; } .doors.big .door { width: 148px; } .doors.big .face { --s: 108px !important; } .door-m { width: 108px; height: 108px; } }
 @media (max-width: 640px) { .tiles { gap: 20px 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .seen-sheet header { grid-template-columns: 1fr; gap: 16px; } .every tbody th button { grid-template-columns: 56px minmax(0, 1fr); min-width: 190px; } .newtab .shelf { margin-top: 28px; } }
+
+/* Removing one: the cross lies at the shoulder of the picture, how the channel came here stands under its name */
+.door-w { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; } .door-out { position: absolute; top: -4px; right: 14px; } .door-w:has(.door-m) .door-out { right: 14px; }
+.door-x { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--float); box-shadow: var(--edge), 0 3px 10px rgb(0 0 0 / .28); color: var(--soft); transition: color .15s, background .15s, scale .3s var(--bounce); } .door-x::after { content: ""; position: absolute; inset: -7px; }
+@media (hover: hover) { .door-x:hover { background: #e5322d; color: #fff; scale: 1.1; } }
+.how { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 3px 9px 3px 7px; border-radius: 99px; background: var(--fill); color: var(--soft); font-size: 12.5px; line-height: 1.35; font-weight: 600; white-space: nowrap; } .how.on { background: color-mix(in srgb, var(--good) 17%, transparent); color: var(--good); } .how.bad { background: color-mix(in srgb, var(--wait) 17%, transparent); color: var(--wait); } .door .how { margin-top: 9px; }
+.ask-pop { width: 300px; padding: 20px; text-align: left; } .ask-pop p { margin-top: 6px; color: var(--soft); font-size: 14.5px; } .ask-pop footer { display: flex; gap: 8px; margin-top: 16px; }

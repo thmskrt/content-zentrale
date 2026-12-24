@@ -66,7 +66,7 @@ function GoOn({ list: [i, ...rest] }) {
         <${Scrub} i=${i} onPick=${(step, el) => openVideo(i.id, step, el)} /></div>
     </article>
     ${rest.length > 0 && html`<ul class="mk-list">${rest.map(x => html`<li key=${x.id} data-card=${x.id}><button class=${'mk-row' + (x.kind === 'clip' ? ' clip' : '')} onClick=${e => openVideo(x.id, null, e.currentTarget)}>
-      <span class="thumb"><${Pic} i=${x} pos=${x.pos} /></span><span class="mk-t"><b>${x.title}</b><span><em>${goOf(x)}</em>${due(x, true)}</span></span><${Icon} n="caret-right" s=${16} /></button></li>`)}</ul>`}
+      <span class="thumb"><${Pic} i=${x} pos=${x.pos} /></span><span class="mk-t"><b>${x.title}</b><span><em class=${`st-${stepNow(x)?.id}`}>${goOf(x)}</em>${due(x, true)}</span></span><${Icon} n="caret-right" s=${16} /></button></li>`)}</ul>`}
   </${Shelf}>`;
 }
 

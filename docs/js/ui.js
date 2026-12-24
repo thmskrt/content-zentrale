@@ -3,7 +3,21 @@
 const { html, render, useState, useEffect, useLayoutEffect, useRef } = htmPreact;
 
 const Icon = ({ n, s = 24 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 256 256" aria-hidden="true"><path d=${ICONS[n]} /></svg>`;
-const Mark = ({ p, s = 18 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" aria-hidden="true"><path d=${MARKS[p]} /></svg>`;
+// The sign of a platform in its own colours. Instagram's is a gradient, and every drawing needs one of its own: a gradient in something hidden does not show
+let marks = 0;
+const inked = (p, id) => { const d = MARKS[p]; return {
+  yt: html`<path fill="#fff" d="M8 7h9v10H8z" /><path fill="#f03" d=${d} />`,
+  tt: html`<path fill="#25f4ee" transform="translate(-.9 -.8)" d=${d} /><path fill="#fe2c55" transform="translate(.9 .8)" d=${d} /><path d=${d} />`,
+  ig: html`<defs><radialGradient id=${id} cx=".27" cy="1.08" r="1.12"><stop offset="0" stop-color="#fd5" /><stop offset=".2" stop-color="#fd5" /><stop offset=".48" stop-color="#ff543e" /><stop offset=".72" stop-color="#c837ab" /><stop offset="1" stop-color="#5b51d8" /></radialGradient></defs><path fill=${`url(#${id})`} d=${d} />`,
+  sc: html`<path fill="#fffc00" stroke="#000" stroke-width=".9" d=${d} />`,
+  tw: html`<path fill="#9146ff" d=${d} />`,
+}[p] || html`<path d=${d} />`; };
+const Mark = ({ p, s = 18 }) => { const id = useState(() => 'ig' + ++marks)[0]; return html`<svg class="ic" width=${s} height=${s} viewBox=${p === 'tt' ? '-1 -1 26 26' : '0 0 24 24'} aria-hidden="true">${inked(p, id)}</svg>`; };
+// The sign of a service: gemini, claude, eleven, bilder
+const Sign = ({ p, s = 22 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" aria-hidden="true">${SIGNS[p].map(([c, d]) => html`<path fill=${c} d=${d} />`)}</svg>`;
+// Who a line is about: a service in a circle, or the step of a video in its colour. bad: it is stuck, a small light says so
+const STEP_ICON = { idee: 'lightbulb', verpackung: 'image', skript: 'text-align-left', stimme: 'microphone', schnitt: 'scissors', upload: 'upload-simple', moment: 'target' };
+const Asker = ({ p, step, s = 34, bad }) => html`<span class=${`who-i${!SIGNS[p] && step ? ' st-' + step : ''}${bad ? ' bad' : ''}`} style=${`--s:${s}px`}>${SIGNS[p] ? html`<${Sign} p=${p} s=${Math.round(s * .54)} />` : html`<${Icon} n=${STEP_ICON[step] || 'graduation-cap'} s=${Math.round(s * .56)} />`}</span>`;
 // A channel's face: its own picture, else that of its brand, else its first letter. The platform sits in a notch at the edge
 const faceOf = (c, size = 96) => coverUrl(c.cover || (c.own && D().channels.find(x => x.own && x.brand && x.brand === c.brand && x.cover)?.cover), false, size) || (c.own && brandOf(c)?.logo) || null;
 // m: how large the sign of the platform is, as a share of the picture
@@ -37,10 +51,10 @@ function Blur({ src }) {
 // The progress bar: one chapter per production step, as wide as its share of the work. still: the same with its names, but only to look at
 function Scrub({ i, now, onPick, still }) {
   const cur = now ?? stepNow(i)?.id;
-  if (!onPick && !still) return html`<span class="bar" aria-hidden="true">${stepsOf(i).map(s => html`<i style=${`flex:${s.w}`}><b style=${`width:${share(i, s.id) * 100}%`} /></i>`)}</span>`;
+  if (!onPick && !still) return html`<span class="bar" aria-hidden="true">${stepsOf(i).map(s => html`<i class=${'st-' + s.id} style=${`flex:${s.w}`}><b style=${`width:${share(i, s.id) * 100}%`} /></i>`)}</span>`;
   const T = still ? 'div' : 'button';
   return html`<div class=${'scrub' + (still ? ' still-bar' : '')} role="group" aria-label="Arbeitsschritte">
-    ${stepsOf(i).map(s => { const f = share(i, s.id); return html`<${T} key=${s.id} class=${'seg' + (s.id === cur ? ' on' : '')} style=${`flex:${s.w}`} aria-current=${s.id === cur ? 'step' : null} aria-label=${`${s.name}, ${Math.round(f * 100)} % fertig`} onClick=${still ? null : e => onPick(s.id, e.currentTarget)}>
+    ${stepsOf(i).map(s => { const f = share(i, s.id); return html`<${T} key=${s.id} class=${`seg st-${s.id}${s.id === cur ? ' on' : ''}`} style=${`flex:${s.w}`} aria-current=${s.id === cur ? 'step' : null} aria-label=${`${s.name}, ${Math.round(f * 100)} % fertig`} onClick=${still ? null : e => onPick(s.id, e.currentTarget)}>
       <i><b style=${`width:${f * 100}%`} />${s.id === cur && html`<u style=${`left:${f * 100}%`} />`}</i><span>${s.name}</span></${T}>`; })}
   </div>`;
 }
@@ -147,6 +161,18 @@ function usePop(before) {
   return { open, by, close, flip: () => open ? close() : set(true), room: { onKeyDown: e => { if (open && e.key === 'Escape') { e.stopPropagation(); close(true); } }, onFocusOut: e => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) close(); } } };
 }
 
+/* ---------- the light of a platform ---------- */
+
+// Which platform the current tab is about. The house has the lights of all its channels
+const tintOf = () => { const c = chan(S.tab); return c ? ' on-' + c.p : ''; };
+const GLOWS = { yt: '#ff0033', tt: '#25f4ee', ig: '#e1306c', sc: '#ffe600', tw: '#9146ff', x: '#8fa5bd' };
+function Glow() {
+  const c = chan(S.tab), all = [...new Set(ownOpen().map(x => x.p))], l = all.length ? all : ['yt'];
+  return html`<div class=${'glow' + tintOf()} key=${c ? c.p : 'alle' + l.join('')} aria-hidden="true">${[0, 1, 2].map(k => html`<i key=${k} style=${`--g:${c ? `var(--g${k + 1})` : GLOWS[l[k % l.length]]}`} />`)}</div>`;
+}
+// While somebody works elsewhere the light rests, and so does the graphics card
+addEventListener('blur', () => document.documentElement.classList.add('away')); addEventListener('focus', () => document.documentElement.classList.remove('away'));
+
 /* ---------- when something comes out ---------- */
 
 // A date or "TBD". The button says it, a small month opens beside it. Nothing is set here by itself, the next free day is only offered.
@@ -178,32 +204,47 @@ function Month({ now, ch, kind, like, late, onPick, onTime, onEnter }) {
 
 /* ---------- what the engine is doing, for all videos ---------- */
 
-// One line per video and step, however many jobs that is. you: it waits for the person, because it is stuck or because it is done
+// One line per video and step, however many jobs that is, and one per service that holds something up, however many videos wait for it.
+// you: it waits for the person, because it is stuck (bad) or because it is done
+const HOLDS = ['login', 'money', 'limit', 'quota'];
 function errands() {
-  const by = new Map(); if (!canEngine()) return [];
-  for (const j of S.jobs) { if (j.item && !item(j.item)) continue; const key = `${j.item} ${j.step}`; if (!by.has(key)) by.set(key, { key, i: j.item && item(j.item), step: j.step, jobs: [] }); by.get(key).jobs.push(j); }
-  return [...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; });
+  const by = new Map(), at = (key, o) => { if (!by.has(key)) by.set(key, { key, jobs: [], ...o }); return by.get(key); }; if (!canEngine()) return [];
+  for (const j of S.jobs) {
+    const i = j.item && item(j.item), x = isStuck(j) && j.error, svc = x && HOLDS.includes(x.kind) && SIGNS[x.service] && x.service; if (j.item && !i) continue;
+    (svc ? at(`${svc} ${x.kind}`, { svc, all: [] }) : at(`${j.item} ${j.step}`, { i, step: j.step })).jobs.push(j); if (svc && i) by.get(`${svc} ${x.kind}`).all.push(i);
+  }
+  return [...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, ...(g.all && { all: [...new Set(g.all)] }), bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; });
 }
-function openErrand({ i, step, jobs }) {
-  if (jobs.some(j => j.state === 'ready')) please('jobs', 'seen', i ? i.id : null, step);
+// Where an approval is given that a later step waits for
+const gateStep = text => /Skript/.test(text) ? 'skript' : /Rohschnitt/.test(text) ? 'schnitt' : 'verpackung';
+function openErrand({ i, step, jobs, svc, bad }) {
+  if (svc) { openSheet({ type: 'connect', p: svc }); return; }
+  if (jobs.some(j => j.state === 'ready')) please('jobs', 'seen', i ? i.id : null, step); if (bad?.error.kind === 'ok') step = gateStep(bad.error.text);
   if (!i) { const c = chan(String(jobs[0].about || '').split('/')[0]) || chan(S.tab), own = c?.own ? c : ownOpen()[0]; if (own) go({ v: 'engine' }, own.id); return; }
   const home = chan(homeOf(i)), tab = S.tab !== 'neu' && scoped().includes(i) ? S.tab : home?.open ? home.id : 'alle'; if (tab === S.tab) { openVideo(i.id, step); return; }
   const h = S.at[tab] ||= { v: 'start' }; if (h.v !== 'video') { h.back = h.v; h.backScroll = h.scroll; } go({ v: 'video', id: i.id, step: step || null }, tab);
 }
+// What a service wants, said as what there is to do
+const wish = ({ svc, bad }) => ({ login: S.engine[svc]?.on || (svc === 'bilder' && S.images.on) ? `Zugang bei ${SERVICE[svc]} klären` : `${SERVICE[svc]} verbinden`, money: `Zahlung bei ${SERVICE[svc]} klären`, limit: `Monatslimit für ${SERVICE[svc]} anheben`, quota: `${SERVICE[svc]} ist aufgebraucht` })[bad.error.kind];
+const Small = ({ i }) => html`<span class=${'thumb' + (i.kind === 'clip' ? ' v' : '')}><${Pic} i=${i} pos=${i.pos} /></span>`;
 function Errand({ g, onGo }) {
-  const { i, now, bad, ready, jobs } = g, j = bad || now || ready.at(-1), step = i && stepsOf(i).find(s => s.id === g.step)?.name, what = i ? step && !j.title.toLowerCase().includes(step.toLowerCase()) ? `${step}: ${j.title}` : j.title : '';
-  const more = bad ? bad.error.text : now ? now.state === 'waiting' ? now.error?.text || 'Kommt gleich dran' : now.text : 'Fertig', many = jobs.length > 1 && !bad && (now ? `${ready.length} von ${jobs.length}` : `${jobs.length}\u00a0mal`);
-  return html`<li><button class="er" onClick=${() => { onGo(); openErrand(g); }}>${bad ? html`<${Icon} n="warning-circle" s=${20} />` : !now ? html`<${Icon} n="check-circle-fill" s=${20} />` : html`<i class=${now.state === 'running' ? 'job-spin' : 'job-dot'} />`}
-    <span class="er-t"><b>${i ? i.title : j.title}</b>${what && html`<span>${what}</span>`}<span>${[more, many].filter(Boolean).join(', ')}</span></span>${now && !bad && g.done > 0 && html`<span class="er-bar" role="progressbar" aria-label="Fortschritt" aria-valuenow=${Math.round(g.done * 100)}><b style=${`width:${g.done * 100}%`} /></span>`}</button></li>`;
+  const { i, now, bad, ready, jobs, svc } = g, j = bad || now || ready.at(-1), step = i && stepsOf(i).find(s => s.id === g.step)?.name, hit = () => { onGo(); openErrand(g); };
+  if (svc) return html`<li><button class="er" onClick=${hit}><${Asker} p=${svc} s=${46} bad /><span class="er-t"><b>${wish(g)}</b><span>${bad.error.text}</span>
+    ${g.all.length > 0 && html`<span class="er-all">${g.all.slice(0, 4).map(i => html`<${Small} key=${i.id} i=${i} />`)}<em>${g.all.length === 1 ? 'Ein Video wartet darauf' : `${g.all.length} Videos warten darauf`}</em></span>`}</span><span class="pill small">${bad.error.kind === 'login' && !S.engine[svc]?.on ? 'Verbinden' : 'Beheben'}</span></button></li>`;
+  const what = i ? step && !j.title.toLowerCase().includes(step.toLowerCase()) ? `${step}: ${j.title}` : j.title : '', many = jobs.length > 1 && !bad && (now ? `${ready.length} von ${jobs.length}` : `${jobs.length}\u00a0mal`);
+  const more = bad ? bad.error.text : now ? now.state === 'waiting' ? now.error?.text || 'Kommt gleich dran' : now.text : 'Fertig', does = bad ? bad.error.kind === 'ok' ? 'Freigeben' : 'Ansehen' : now ? null : 'Ansehen';
+  return html`<li><button class="er" onClick=${hit}>${i ? html`<span class="er-pic"><${Small} i=${i} /><${Asker} step=${g.step} s=${24} /></span>` : html`<${Asker} s=${46} />`}
+    <span class="er-t"><b>${i ? i.title : j.title}</b>${what && html`<span class=${'er-w st-' + g.step}>${what}</span>`}<span class=${bad ? 'er-bad' : now ? '' : 'er-ok'}>${!now && !bad && html`<${Icon} n="check-circle-fill" s=${15} />`}${[more, many].filter(Boolean).join(', ')}</span>${now && !bad && g.done > 0 && html`<span class=${'er-bar st-' + g.step} role="progressbar" aria-label="Fortschritt" aria-valuenow=${Math.round(g.done * 100)}><b style=${`width:${g.done * 100}%`} /></span>`}</span>
+    ${does ? html`<span class=${'pill small' + (bad ? '' : ' ghost')}>${does}</span>` : html`<i class=${now.state === 'running' ? 'job-spin' : 'job-dot'} />`}</button></li>`;
 }
-// Stands above "Verbinden" only while there is something. The number is what waits for the person, or else what is being worked on, the ring turns as long as something is
+// Stands above "Verbinden" only while there is something. It shows who wants something first, and how many do. The ring turns as long as something is worked on
 function Errands() {
-  const l = errands(), you = sorted(l.filter(g => g.you), g => g.bad ? 0 : 1), busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
-  const loose = here().v === 'engine' && l.some(g => !g.i && g.ready.length); useEffect(() => { if (loose) please('jobs', 'seen', null); }, [loose]);
+  const l = errands(), asks = sorted(l.filter(g => g.bad), g => g.svc ? 0 : 1), done = l.filter(g => g.you && !g.bad), you = [...asks, ...done], busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
+  const loose = here().v === 'engine' && l.some(g => !g.i && !g.svc && g.ready.length); useEffect(() => { if (loose) please('jobs', 'seen', null); }, [loose]);
   useEffect(() => { if (!l.length && open) close(); }, [!l.length]); if (!l.length) return null;
-  const says = [you.length && `${you.length} ${you.length > 1 ? 'warten' : 'wartet'} auf dich`, busy.length && `${busy.length} in Arbeit`].filter(Boolean).join(', ');
-  return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${`Die Engine: ${says}`} title=${says} onClick=${flip}><span class=${'er-n' + (you.length ? ' you' : '') + (busy.length ? ' busy' : '')}>${you.length || busy.length}</span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
-    ${open && html`<${Pop} by=${by} side="right" label="Was die Engine macht" cls="er-pop" onClose=${() => close()}>${[['Wartet auf dich', you], ['In Arbeit', busy]].map(([t, l]) => l.length > 0 && html`<section key=${t}><h3>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
+  const says = [you.length && `${you.length} ${you.length > 1 ? 'warten' : 'wartet'} auf dich`, busy.length && `${busy.length} in Arbeit`].filter(Boolean).join(', '), top = you[0] || busy[0];
+  return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${`Die Engine: ${says}`} title=${says} onClick=${flip}><span class=${'er-n' + (asks.length ? ' ask' : done.length ? ' ok' : '') + (busy.length ? ' busy' : '')}><${Asker} p=${top.svc} step=${top.step} s=${34} /><i>${you.length || busy.length}</i></span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
+    ${open && html`<${Pop} by=${by} side="right" label="Was die Engine macht" cls="er-pop" onClose=${() => close()}>${[['Braucht dich', asks, 'ask'], ['Fertig für dich', done, 'ok'], ['In Arbeit', busy, '']].map(([t, l, c]) => l.length > 0 && html`<section key=${t}><h3 class=${c}>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
 }
 
 /* ---------- guide ---------- */
@@ -218,7 +259,7 @@ function Guide() {
   const v = here().v === 'video' ? here().back || 'start' : here().v;
   const btn = ([id, t, ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
     <${Icon} n=${v === id && S.tab !== 'neu' ? ic + '-fill' : ic} s=${26} /><span>${t}</span></button>`;
-  return html`<nav class="guide" aria-label="Bereiche">
+  return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche">
     <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${list.map(btn)}

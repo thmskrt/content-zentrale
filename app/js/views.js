@@ -189,7 +189,7 @@ function Totals() {
   const val = (x, d) => { const k = Math.round((d - x.s[0].d) / DAY); return k < 0 ? 0 : x.s[k]?.[x.k] || 0; };
   const series = sets.map(x => ({ ...x, rows: days.map(d => val(x, d)) })), sum = x => tally(x.rows), one = series.length === 1, was = total >= len * 2 && tally(sets.flatMap(x => days.map(d => val(x, addDays(d, -len)))));
   return html`<section class="block"><${ChartFrame} side=${html`<${RangePick} />`} table=${{ head: ['Tag', ...series.map(s => s.name)], rows: days.map((d, k) => [fDay(d), ...series.map(s => num(s.rows[k]))]).reverse() }}
-    head=${html`<div class="facts" role="group" aria-label="Aufrufe je Kanal">${!one && html`<div class="fact"><span>Aufrufe</span><b>${num(tally(series.map(sum)))}</b><em>${was ? `davor ${num(was)}` : ' '}</em></div>`}${series.map((s, k) => html`<button key=${s.id} class=${'fact link' + (one ? '' : ' low')} onPointerEnter=${() => setLit(s.id)} onPointerLeave=${() => setLit(null)} onFocus=${() => setLit(s.id)} onBlur=${() => setLit(null)} onClick=${() => go({ v: 'analyse', range: n }, s.c.id)}><span><i class=${'key s' + k} />${s.name}</span><b>${num(sum(s))}</b><em> </em></button>`)}</div>`}>
+    head=${html`<div class="facts" role="group" aria-label="Aufrufe je Kanal">${!one && html`<div class="fact"><span>Aufrufe</span><b>${num(tally(series.map(sum)))}</b><em>${was ? `davor ${num(was)}` : ' '}</em></div>`}${series.map((s, k) => html`<button key=${s.id} class=${'fact link' + (one ? '' : ' low')} onPointerEnter=${() => setLit(s.id)} onPointerLeave=${() => setLit(null)} onFocus=${() => setLit(s.id)} onBlur=${() => setLit(null)} onClick=${() => go({ v: 'analyse', range: n }, s.c.id)}><span><i class="key" style=${shadeOf(series, k)} />${s.name}</span><b>${num(sum(s))}</b><em> </em></button>`)}</div>`}>
     <${StackChart} days=${days} series=${series} lit=${lit} label="Aufrufe pro Tag nach Kanal" />
   </${ChartFrame}></section>`;
 }
@@ -205,7 +205,7 @@ function Second({ c }) {
     return html`<section class="block"><header class="block-head"><h2>Derselbe Clip auf ${{ 2: 'zwei', 3: 'drei', 4: 'vier' }[own.length] || own.length} Kanälen</h2><p>Je länger der Balken, desto näher am besten Clip dieses Kanals.</p></header>
       <div class="matrix" style=${`--n:${own.length}`}><span />${own.map(o => html`<button class="mh" aria-pressed=${by === o.id} title="Danach ordnen" onClick=${() => act(() => h.by = by === o.id ? null : o.id, 'move')}><${Mark} p=${o.p} s=${16} />${PLATFORMS[o.p].clip}</button>`)}
       ${list.map(i => html`<button key=${i.id} class="ml" data-card=${i.id} onClick=${e => openVideo(i.id)}><span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span><span>${i.title}</span></button>
-        ${own.map(o => { const x = v(i, o.id); return html`<span class="mc"><b>${x ? short(x) : '–'}</b><u style=${`width:${(x / (max[o.id] || 1) * 100).toFixed(1)}%`} /></span>`; })}`)}</div></section>`;
+        ${own.map(o => { const x = v(i, o.id); return html`<span class=${'mc on-' + o.p}><b>${x ? short(x) : '–'}</b><u style=${`width:${(x / (max[o.id] || 1) * 100).toFixed(1)}%`} /></span>`; })}`)}</div></section>`;
   }
   const wide = PLATFORMS[c.p].wide, val = i => { const p = i.posts.find(q => q.ch === c.id); return wide ? [+p?.ctr, +p?.hold] : [+p?.stay, +p?.full]; };
   const pts = out.filter(i => i.kind === (wide ? 'long' : 'clip')).map(i => ({ i, x: val(i)[0], y: val(i)[1] })).filter(p => p.x > 0 && p.y > 0);

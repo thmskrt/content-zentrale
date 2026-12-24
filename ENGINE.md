@@ -21,7 +21,13 @@ All scripts of the page share one global scope. Give names that nobody else has,
 
 ## How it looks
 
-Chrome on black, black on white in the light. One typeface, Mona Sans, and its width sets the voices apart: `--x1` for what is said out loud (titles, the one figure), `--x2` headings, `--x3` names and buttons. One material, the metal of the logo: the next step is metal, and so is whatever is connected. The ball (`--ball`) marks where something stands: today, the step one is at, the end of a curve.
+A dark frame (`--side`: tabs and sections) with a lighter page in it (`--paper`). The typeface is the device's own, San Francisco, through `--font`; nothing is loaded for it, and voices are told apart by size and weight. One material, the metal of the logo, for the next step. The ball (`--ball`) marks where something stands: today, the step one is at, the end of a curve.
+
+Colour always means something:
+
+- The platform. `.on-yt`, `.on-tt` … (see `tintOf`) set `--tint` for the current section, lines and areas, and `--g1` to `--g3` for the light behind the page (`Glow`, only moved, at rest while the window is not in front). `Mark` and `Badge` draw the platforms, `Sign` the services, each in its own colours.
+- The step of a video, like the tracks of a song. `.st-idee`, `.st-skript` … set `--c`. `Asker` shows a step or a service in a circle.
+- How something stands: `--good` works, `--wait` waits for the person. Never colour alone, a word or a sign stands beside it.
 
 - What one looks at is large, the rest waits small beside or below it. Controls stand at the top right, text edges line up.
 - Nothing hangs in the empty. An empty page keeps its frame, says what is known already and when it fills. An element with nothing to choose is left out, and what stands somewhere already is not said again.

@@ -33,7 +33,8 @@ class GeminiText {
     const way = wayOf(what, effort), left = way.filter(m => this.free(m)); let last = null;
     const q = { what, system: [system].flat().filter(Boolean), contents: (typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: partsOf(m.content) })), schema, effort, signal, onText };
     for (const m of left) try { return await this.one(m, q); } catch (e) {
-      last = e; if (e.daily || e.none) this.off.set(m, e.none ? this.clock() + 36e5 : newDay(this.clock())); else if (e.kind !== 'later') throw Object.assign(e, { service: 'gemini' });
+      // odd: a refusal without a known reason may be about this one model
+      last = e; if (e.daily || e.none) this.off.set(m, e.none ? this.clock() + 36e5 : newDay(this.clock())); else if (e.kind !== 'later' && !e.odd) throw Object.assign(e, { service: 'gemini' });
     }
     // Everything is used up: on to tomorrow. Otherwise somebody was only busy, that passes
     const until = Math.min(...way.map(m => this.off.get(m) || 0)); if (until > this.clock()) throw fault('later', 'Die Texte, die Google dir am Tag gibt, sind für heute aufgebraucht.', { service: 'gemini', after: until - this.clock() });

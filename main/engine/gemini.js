@@ -1,7 +1,7 @@
 // Google (Gemini API, the one behind AI Studio): voices and speech. ai.google.dev/gemini-api/docs/speech-generation, December 2026.
 // Free of charge up to a number of requests a day that Google changes now and then and tells only when it is used up. Knows nothing of Electron.
 const { fault } = require('./fault.js'), Pcm = require('./pcm.js');
-const API = 'https://generativelanguage.googleapis.com/v1beta', MODEL = 'gemini-3.8-flash-tts', MODELS = [MODEL, 'gemini-3.8-flash-lite-tts'], MINUTE = 6e4, DAY = 864e5, ZONE = 'America/Los_Angeles', FAST = 32;
+const API = 'https://generativelanguage.googleapis.com/v1beta', MODEL = 'gemini-3.8-flash-tts', MODELS = [MODEL, 'gemini-3.8-flash-lite-tts'], MINUTE = 6e4, DAY = 864e5, ZONE = 'America/Los_Angeles', FAST = 32, PROBE = 'gemini-3.5-flash-lite'; // PROBE: the model with the most free requests, for trying out a key
 // The thirty voices that speak every language: how Google describes them, and whether they are higher or lower ones (docs.cloud.google.com/text-to-speech/docs/gemini-tts)
 const VOICES = Object.entries({
   Charon: 'm sachlich, erzählend', Algenib: 'm rau, kernig', Algieba: 'm weich, rund', Alnilam: 'm fest, bestimmt', Enceladus: 'm hauchig, nah', Iapetus: 'm klar', Orus: 'm fest, ernst', Rasalgethi: 'm sachlich, informativ', Sadaltager: 'm wissend, ruhig', Schedar: 'm gleichmäßig', Umbriel: 'm gelassen', Achird: 'm freundlich', Fenrir: 'm aufgeregt', Puck: 'm munter', Sadachbia: 'm lebhaft', Zubenelgenubi: 'm locker',
@@ -11,11 +11,27 @@ const sampleOf = id => `https://docs.cloud.google.com/static/text-to-speech/docs
 const day = t => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(t); // the day ends at midnight in California
 const newDay = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(t).map(x => [x.type, +x.value])); return t + DAY - ((p.hour * 60 + p.minute) * 60 + p.second) * 1000 + MINUTE; };
 
+// A key that Google knows may still not be allowed to do anything. Google answers 403 to all of that, only its words tell why, and each needs something else from the person.
+// discuss.ai.google.dev/t/187288, December 2026. help: what to do. to: where. fresh: a new key helps
+const KEYS = 'https://aistudio.google.com/api-keys', CLOUD = 'https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com';
+const BARRED = [
+  [/leaked/, 'login', 'Google hat diesen Schlüssel gesperrt, weil er irgendwo öffentlich stand.', 'Lösche ihn in AI Studio und erstelle einen neuen.', KEYS, true],
+  [/verification|verify/, 'login', 'Google will erst wissen, dass du es bist.', 'Öffne AI Studio und bestätige dort dein Konto mit dem Handy. Danach geht derselbe Schlüssel.', KEYS],
+  [/free tier/, 'money', 'Google gibt dieses Projekt nicht kostenlos frei.', 'Erstelle in AI Studio einen Schlüssel in einem neuen Projekt, am besten mit einem anderen Google-Konto.', KEYS, true],
+  [/denied access|access_denied|permission denied on the service|suspended/, 'login', 'Google hat das Projekt gesperrt, zu dem dieser Schlüssel gehört.', 'Schau in AI Studio, ob beim Projekt ein Hinweis steht. Sonst hilft ein Schlüssel aus einem anderen Google-Konto, ein neuer im selben Projekt nicht.', KEYS, true],
+  [/service_disabled|has not been used|is disabled/, 'login', 'In deinem Google-Projekt ist die Gemini API ausgeschaltet.', 'Schalte sie in der Google Cloud mit „Aktivieren“ ein. Danach geht derselbe Schlüssel.', CLOUD],
+  [/service_blocked|requests to this api|referer|ip address/, 'login', 'Dieser Schlüssel ist für die Gemini API nicht freigegeben.', 'Erstelle in AI Studio einen neuen, dort ist er gleich richtig eingestellt.', KEYS, true],
+];
+function barred(e, reason) {
+  const said = `${reason || ''} ${e.message || ''}`.toLowerCase(), hit = BARRED.find(b => b[0].test(said)); if (hit) return fault(hit[1], hit[2], { help: hit[3], to: hit[4], fresh: !!hit[5] });
+  return fault('login', 'Google lässt diesen Schlüssel nicht arbeiten.', { help: e.message ? `Google sagt dazu: „${String(e.message).slice(0, 200)}“` : 'Einen Grund nennt Google nicht.', to: KEYS, fresh: true, odd: true });
+}
+
 // texts: it was about writing, not about speaking
 async function why(r, texts) {
   let d = await r.json().catch(() => null); if (Array.isArray(d)) d = d[0]; const e = d?.error || {}, more = e.details || [], of = t => more.find(x => String(x['@type']).endsWith(t)), said = `${e.status || ''} ${e.message || ''}`.toLowerCase(), reason = of('ErrorInfo')?.reason;
   if (reason === 'API_KEY_INVALID' || r.status === 401 || /api key (not valid|expired)/.test(said)) return fault('login', 'Google nimmt den Schlüssel nicht mehr an.');
-  if (r.status === 403) return fault('login', 'Dem Schlüssel von Google fehlt das Recht auf die Gemini API.');
+  if (r.status === 403) return barred(e, reason);
   if (r.status === 429) {
     const l = of('QuotaFailure')?.violations || [], daily = l.find(v => /perday/i.test(v.quotaId || '')), n = daily?.quotaValue == null ? NaN : +daily.quotaValue; if (l.some(v => v.quotaValue != null && +v.quotaValue === 0)) return fault('money', 'Dieses Modell gibt es bei Google für dein Konto nicht kostenlos.', { none: true });
     if (daily) return fault('later', `Die ${texts ? 'Texte' : 'Aufnahmen'}, die Google dir am Tag gibt, sind für heute aufgebraucht.`, { daily: true, limit: n || null });
@@ -30,7 +46,8 @@ async function why(r, texts) {
 class Gemini {
   // mem: box for the day's count
   constructor({ vault, mem, fetch, tell = () => {}, clock = Date.now }) { Object.assign(this, { vault, mem, fetch, tell, clock, trouble: null, library: null }); }
-  get on() { return !!this.vault.get().key; }
+  get key() { return this.vault.get().key; }
+  get on() { return !!this.key; }
   // used: requests of today per model. limit: how many Google allows, known only after it has said so
   state() { const m = this.mem.get(), now = m.day === day(this.clock()); return { on: this.on, trouble: this.trouble, used: now ? m.used || {} : {}, limit: m.limit || {}, models: MODELS }; }
   count(model, n, limit) { const s = this.state(), used = { ...s.used, [model]: limit ? Math.max(limit, s.used[model] || 0) : (s.used[model] || 0) + n }, of = { ...s.limit, ...(limit && { [model]: limit }) }; if (!limit && used[model] > of[model]) delete of[model]; this.mem.set({ day: day(this.clock()), used, limit: of }); this.tell(); }
@@ -40,11 +57,13 @@ class Gemini {
     try { r = await this.fetch(API + path, { method, headers: { 'x-goog-api-key': key, ...(body && { 'content-type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }), signal: signal ? AbortSignal.any([signal, limit]) : limit }); }
     catch { throw signal?.aborted ? fault('stopped', 'Angehalten.') : fault('offline', 'Keine Verbindung zu Google.'); }
     if (r.ok) { if (this.trouble) { this.trouble = null; this.tell(); } return r; }
-    const e = Object.assign(await why(r, texts), { service: 'gemini' }); if (['login', 'money'].includes(e.kind) && !(texts && e.none) && this.on) { this.trouble = { kind: e.kind, text: e.message }; this.tell(); } throw e;
+    const e = Object.assign(await why(r, texts), { service: 'gemini' }); if (['login', 'money'].includes(e.kind) && !(texts && e.none) && this.on) { this.trouble = { kind: e.kind, text: e.message, ...(e.help && { help: e.help, to: e.to, fresh: e.fresh }) }; this.tell(); } throw e;
   }
   async connect(input) {
     const key = /AIza[\w-]{30,}|AQ\.[\w.-]{20,}/.exec(String(input || ''))?.[0]; if (!key) throw new Error('Das ist kein Schlüssel aus Google AI Studio.');
-    try { await this.call('/models/' + MODEL, { key, ms: 3e4 }); } catch (e) { throw e.kind === 'login' ? new Error('Google kennt diesen Schlüssel nicht, oder er darf die Gemini API nicht benutzen.') : e; }
+    // Asking for a model only shows that Google knows the key. Whether it may do anything shows when something is written, so it writes a word
+    try { await this.call('/models/' + MODEL, { key, ms: 3e4 }); await this.call(`/models/${PROBE}:generateContent`, { method: 'POST', key, ms: 3e4, texts: true, body: { contents: [{ role: 'user', parts: [{ text: 'Say ok.' }] }], generationConfig: { maxOutputTokens: 64 } } }); }
+    catch (e) { if (e.help) throw new Error(`${e.message} ${e.help}`); if (e.kind === 'login') throw new Error('Google kennt diesen Schlüssel nicht. Kopiere ihn noch einmal ganz.'); if (!['later', 'refused'].includes(e.kind) && !e.none) throw e; } // busy, or used up for today: the key itself is fine
     if (key !== this.vault.get().key) this.mem.set({}); this.vault.set({ key }); this.trouble = null; this.library = null; this.tell();
   }
   disconnect() { this.vault.set({}); this.trouble = null; this.library = null; this.tell(); }

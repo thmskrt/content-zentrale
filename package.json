@@ -1,7 +1,7 @@
 {
   "name": "content-zentrale",
   "productName": "Content-Zentrale",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "Hauptzentrale für die eigene Content-Produktion",
   "main": "main/boot.js",
   "private": true,
@@ -15,7 +15,6 @@
     "@electron/asar": "^4.0.0",
     "@electron/fuses": "^2.0.0",
     "@electron/packager": "^20.0.0",
-    "@fontsource-variable/mona-sans": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/archivo-black": "^5.3.1",
     "@fontsource/bodoni-moda": "^5.3.1",

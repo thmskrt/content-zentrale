@@ -100,6 +100,10 @@ function useCurve(i) {
   return vid ? live.curves.get(vid) || null : null;
 }
 
+// How a channel came here: through a connection, or only added by name. { on, bad, text } or null for the examples and for other people's channels
+const wayOfChannel = c => { if (S.mode !== 'own' || !c.own) return null; const y = WANTS[c.p] ? stateOf(c.p) : {}; return isLive(c) ? y.trouble?.kind === 'login' ? { bad: true, text: 'Neu anmelden' } : { on: true, text: 'Verbunden' } : y.signed && !y.mine && !y.trouble && D().channels.find(x => x.own && x.p === c.p) === c ? { on: true, text: 'Verbunden, lädt' } : { text: 'Nur hinzugefügt' }; };
+const How = ({ c }) => { const w = wayOfChannel(c); return w && html`<span class=${'how' + (w.on ? ' on' : w.bad ? ' bad' : '')} title=${w.on || w.bad ? `Die Zahlen kommen über die Verbindung mit ${PLATFORMS[c.p].name}` : 'Ohne Verbindung, die Zahlen trägst du von Hand ein'}><${Icon} n=${w.on ? 'check-circle-fill' : w.bad ? 'warning-circle' : 'pencil-simple'} s=${13} />${w.text}</span>`; };
+
 /* ---------- connection ---------- */
 
 const say = e => toast(e.message.replace(/^Error invoking.*?Error: /, ''));

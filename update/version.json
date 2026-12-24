@@ -1,10 +1,11 @@
 {
-  "version": "1.12.0",
+  "version": "1.13.0",
   "gen": 1,
-  "sha256": "20481dbace5b7ef40a999540ca8ad5126c0f011f3c904b47d5b3457e78a72dd2",
+  "sha256": "8337245b2a082491918b5acd772a6fd2a9d218024a451ae6a1957631ac1d5611",
   "notes": [
-    "Die ganze Oberfläche ist neu gestaltet, auf dem Mac und auf dem iPhone.",
-    "Jede Seite ist neu geordnet: Groß steht, worauf du gerade schaust, der Rest wartet klein daneben. Leere Seiten sagen, wann sie sich füllen.",
-    "Im Video steht in jedem Schritt an derselben Stelle, was zu tun ist und wie es weitergeht, auf dem iPhone unten unter dem Daumen."
+    "Farbe je Plattform und Arbeitsschritt, leichter Schein im Hintergrund, Apple-Schrift",
+    "„Für dich“ zeigt mit Zeichen und Bildern, wer was braucht",
+    "Kanäle lassen sich im neuen Tab entfernen, und es steht dabei, ob sie verbunden sind",
+    "Lehnt Google den Schlüssel ab, steht jetzt da, warum und was hilft"
   ]
 }

@@ -1,5 +1,6 @@
 // A stand-in for the Gemini API with the shapes from its documentation. Speech is a hum as long as the text would take, silent after a sentence and longer at a <long pause>.
 // Texts come from the same answers as Claude's (claude.js). mode.text: 'busy', 'minute', 'cut', 'refuse', 'odd', 'shape' (once each), 'complex' (takes no schema). mode.textLeft: { model: requests left }
+// mode.barred: Google's own words, the key is known but may do nothing (403), mode.barredFor: only this model
 // mode.gemini: 'login', 'day' (used up), 'minute' (once), 'broken' (once, stops in the middle), 'silent' (once, no sound), 'hurry' (keeps no pauses when it speaks several). mode.geminiWait: milliseconds
 const { wav } = require('../../main/engine/pcm.js'), { answer, wrong } = require('./claude.js'), KEY = 'AIza' + 'Sy0a1B2c3D'.repeat(3) + 'xyz-_', RATE = 24000, PER = .062;
 const hum = s => { const b = Buffer.alloc(Math.round(s * RATE) * 2); for (let k = 0; k < b.length / 2; k++) b.writeInt16LE(Math.round(9000 * Math.sin(k / 24) * (.7 + .3 * Math.sin(k / 900))), k * 2); return b; }, still = s => Buffer.alloc(Math.round(s * RATE) * 2);
@@ -21,8 +22,9 @@ module.exports = (mode, spoken, asked = []) => async (u, body, q) => {
   };
   const p = u.pathname.replace('/v1beta', ''), once = m => mode.gemini === m && !(mode.gemini = null);
   if (p === '/voices') { const from = +(u.searchParams.get('page_token') || 0), l = LIBRARY.slice(from, from + 50); return json(200, { voices: l.map(([id, display_name, language_code, gender, pitch, persona]) => ({ type: 'prebuilt', id, display_name, prompted: { language_code, gender, pitch, persona, accent: 'Neutral' } })).concat(from ? [] : [{ type: 'prebuilt', id: 'Kore', display_name: 'Kore' }]), ...(from + 50 < LIBRARY.length && { next_page_token: String(from + 50) }) }); }
-  if (/^\/models\/[\w.-]+$/.test(p)) return json(200, { name: p.slice(1) }); const write = /^\/models\/([\w.-]+):streamGenerateContent$/.exec(p)?.[1]; if (write) return texts(write, JSON.parse(body));
+  if (/^\/models\/[\w.-]+$/.test(p)) return json(200, { name: p.slice(1) }); if (mode.barred && (!mode.barredFor || p.includes(mode.barredFor + ':'))) return no(403, 'PERMISSION_DENIED', mode.barred); const write = /^\/models\/([\w.-]+):streamGenerateContent$/.exec(p)?.[1]; if (write) return texts(write, JSON.parse(body));
   const model = /^\/models\/([\w.-]+):generateContent$/.exec(p)?.[1]; if (!model) return no(404, 'NOT_FOUND', 'x');
+  if (model === 'gemini-3.5-flash-lite') return json(200, { candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] }); // trying out a key
   if (mode.gemini === 'day' || mode.geminiLeft?.[model] === 0) return quota('Day', 10, '40s'); if (once('minute')) return quota('Minute', 3, '0.02s'); if (mode.geminiLeft?.[model]) mode.geminiLeft[model]--;
   if (mode.geminiWait) await new Promise(ok => setTimeout(ok, mode.geminiWait)); const d = JSON.parse(body), parts = d.contents[0].parts, voice = d.generationConfig.speechConfig.voiceConfig.voice; if (once('silent')) return json(200, { candidates: [{ finishReason: 'OTHER' }] });
   spoken.push({ kind: 'google', voice, model, parts, text: parts.map(p => p.text).join(' ') }); let pcm = say(parts, mode.gemini === 'hurry' && parts.length > 1); if (once('broken')) pcm = pcm.subarray(0, Math.round(pcm.length * .2 / 2) * 2);

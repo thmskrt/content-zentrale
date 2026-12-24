@@ -99,7 +99,7 @@ class Engine {
   asks = {
     claude: { connect: async key => { await this.claude.connect(key); this.jobs.wake(['login', 'money']); this.moved(); }, off: () => { this.claude.disconnect(); this.writer.forget('claude'); this.moved(); }, limit: n => { this.claude.setLimit(n); this.jobs.wake(['limit']); } },
     eleven: { connect: async key => { await this.eleven.connect(key); this.jobs.wake(['login', 'money', 'quota']); }, off: () => this.eleven.disconnect(), look: () => this.eleven.look(), voices: q => this.eleven.voices(q) },
-    gemini: { connect: async key => { await this.gemini.connect(key); this.jobs.wake(['login', 'money']); this.voiceChanged(); this.moved(); }, off: () => { this.gemini.disconnect(); this.writer.forget('gemini'); this.moved(); } },
+    gemini: { connect: async key => { await this.gemini.connect(key); this.jobs.wake(['login', 'money']); this.voiceChanged(); this.moved(); }, check: () => this.asks.gemini.connect(this.gemini.key), off: () => { this.gemini.disconnect(); this.writer.forget('gemini'); this.moved(); } },
     writer: { choose: by => { this.writer.choose(by); this.moved(); } },
     jobs: { stop: id => this.jobs.stop(id), again: id => this.jobs.again(id), seen: (item, step) => this.jobs.seen(item, step) },
     work: {

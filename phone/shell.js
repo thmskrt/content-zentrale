@@ -96,7 +96,7 @@ const Pager = (() => {
   // A new channel: the old pages give way to the side, the new ones come after
   let came = 0;
   function attach(el, l) {
-    box = el; track = el.firstElementChild; list = l; w = el.clientWidth || innerWidth; touch(el); pull.set(0);
+    box = el; track = el.querySelector(':scope > .track'); list = l; w = el.clientWidth || innerWidth; touch(el); pull.set(0);
     const o = new ResizeObserver(() => { const n = el.clientWidth; if (n && n !== w) { w = n; pos.set(pos.goal); } }); o.observe(el);
     pos.set(clamp(pos.goal, 0, l.length - 1)); quietly();
     if (came) { const d = came; came = 0; slide(el, d * 52, 0, 0, 1); }
@@ -124,7 +124,7 @@ function Pane({ v }) {
 }
 function Pages({ list }) {
   const ref = useRef(); useLayoutEffect(() => Pager.attach(ref.current, list), []);
-  return html`<div class="pages" ref=${ref}><div class="track" style=${`width:${list.length * 100}%`}>${list.map(v => html`<${Pane} key=${v} v=${v} />`)}</div></div>`;
+  return html`<div class=${'pages' + tintOf()} ref=${ref}><${Glow} /><div class="track" style=${`width:${list.length * 100}%`}>${list.map(v => html`<${Pane} key=${v} v=${v} />`)}</div></div>`;
 }
 
 /* ---------- the logo between page and header ---------- */

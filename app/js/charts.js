@@ -57,7 +57,7 @@ function LineChart({ rows, fmt, prev, marks = [], goal, label, dots, height = 34
   return html`<div class="plot" ref=${ref} style=${`height:${H}px`}>${w > 0 && html`
     <svg width=${w} height=${H} role="img" aria-label=${label} tabindex="0" onPointerMove=${move} onPointerDown=${move} onPointerLeave=${() => setK(null)} onKeyDown=${keys} onBlur=${() => setK(null)}>
       ${ticks.map(v => html`<line class="grid" x1="0" x2=${w} y1=${Y(v)} y2=${Y(v)} />`)}<line class="base" x1="0" x2=${w} y1=${base} y2=${base} />
-      ${rows.length > 1 && html`<linearGradient id=${shade} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".2" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient><path class="area" style=${`fill:url(#${shade})`} d=${curveOf(pts) + `L${last[0]} ${base}L${pts[0][0]} ${base}Z`} />`}
+      ${rows.length > 1 && html`<linearGradient id=${shade} class="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient><path class="area" style=${`fill:url(#${shade})`} d=${curveOf(pts) + `L${last[0]} ${base}L${pts[0][0]} ${base}Z`} />`}
       ${marks.map(m => { const n = rows.findIndex(r => +midnight(r.d) === +midnight(m.d)); return n >= 0 && html`<line class="stem" x1=${pts[n][0]} x2=${pts[n][0]} y1=${pts[n][1]} y2=${base} />`; })}
       ${prev && html`<path class="line prev" d=${curveOf(rows.map(r => [X(r.d), Y(r.p || 0)]))} />`}
       ${goal && html`<line class="goal" x1="0" x2=${w} y1=${Y(goal.v)} y2=${Y(goal.v)} />${goal.at && html`<path class="line way" d=${`M${last[0]} ${last[1]}L${X(goal.at)} ${Y(goal.v)}`} /><circle class="dot ring" cx=${X(goal.at)} cy=${Y(goal.v)} r="5" />`}`}
@@ -73,6 +73,10 @@ function LineChart({ rows, fmt, prev, marks = [], goal, label, dots, height = 34
   </div>`;
 }
 
+// A channel in a chart has the colour of its platform, a second one there a lighter shade of it
+const SHADES = { ...GLOWS, yt: '#ff2d4d', tt: '#25d3cd', ig: '#d94a8c', sc: '#f2d91f' };
+const shadeOf = (series, k) => { const p = series[k].c?.p, n = series.slice(0, k).filter(s => s.c?.p === p).length, c = SHADES[p] || 'var(--faint)'; return `--c:${n ? `color-mix(in srgb, ${c} ${Math.max(35, 100 - n * 38)}%, var(--ink))` : c}`; };
+
 // Several channels on top of each other. series: { id, name, rows: number[] }
 function StackChart({ days, series, lit, label, height = 340 }) {
   const [ref, w] = useWidth(), [k, setK] = useState(null);
@@ -86,12 +90,12 @@ function StackChart({ days, series, lit, label, height = 340 }) {
   return html`<div class="plot" ref=${ref} style=${`height:${H}px`}>${w > 0 && html`
     <svg width=${w} height=${H} role="img" aria-label=${label} tabindex="0" onPointerMove=${move} onPointerDown=${move} onPointerLeave=${() => setK(null)} onKeyDown=${keys} onBlur=${() => setK(null)}>
       ${ticks.map(v => html`<line class="grid" x1="0" x2=${W} y1=${Y(v)} y2=${Y(v)} />`)}<line class="base" x1="0" x2=${W} y1=${base} y2=${base} />
-      ${bands.map((b, n) => html`<path class=${`band s${n}${lit && lit !== b.s.id ? ' dim' : ''}`} d=${b.d} />`)}
+      ${bands.map((b, n) => html`<path class=${`band${lit && lit !== b.s.id ? ' dim' : ''}`} style=${shadeOf(series, n)} d=${b.d} />`)}
       ${ticks.map(v => html`<text class="tick" x="0" y=${Y(v) - 6}>${short(v)}</text>`)}
       ${days.map((d, n) => n % every === 0 && html`<text class="tick" x=${X(n)} y=${H - 6} text-anchor=${n === 0 ? 'start' : X(n) > w - 40 ? 'end' : 'middle'}>${fShort(d)}</text>`)}
       ${k != null && html`<line class="cross" x1=${X(k)} x2=${X(k)} y1=${T} y2=${base} />`}
     </svg>
-    ${k != null && html`<${Tip} x=${X(k)} w=${w}><b>${num(sum[k])}</b><span>${fDay(days[k])}</span>${[...series].reverse().map(s => html`<span class="tip-r"><i class=${'s' + series.indexOf(s)} />${s.name}<b>${num(s.rows[k])}</b></span>`)}</${Tip}>`}`}
+    ${k != null && html`<${Tip} x=${X(k)} w=${w}><b>${num(sum[k])}</b><span>${fDay(days[k])}</span>${[...series].reverse().map(s => html`<span class="tip-r"><i style=${shadeOf(series, series.indexOf(s))} />${s.name}<b>${num(s.rows[k])}</b></span>`)}</${Tip}>`}`}
   </div>`;
 }
 
