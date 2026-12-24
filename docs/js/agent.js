@@ -91,26 +91,28 @@ const Agent = (() => {
 
   /* ---------- who answers ---------- */
 
-  const CLAUDE = [['fable', 'Fable', 'Am stärksten, verbraucht mehr'], ['opus', 'Opus', 'Klug, für fast alles'], ['sonnet', 'Sonnet', 'Schnell und stark'], ['haiku', 'Haiku', 'Am schnellsten']];
+  const FAMILY = { fable: ['Fable', 'Am stärksten, verbraucht mehr'], opus: ['Opus', 'Klug, für fast alles'], sonnet: ['Sonnet', 'Schnell und stark'], haiku: ['Haiku', 'Am schnellsten'] };
   // How long it thinks before it answers. Google knows only the first three
   const EFFORT = [['low', 'Schnell'], ['medium', 'Normal'], ['high', 'Gründlich'], ['xhigh', 'Sehr gründlich'], ['max', 'Maximal']];
   // Through whom a Claude would answer, as decided on the Mac (way in main/engine/agent.js)
   const through = () => { const e = S.engine; return e.writer?.by === 'claude' && e.claude?.on ? 'claude' : e.abo?.on ? 'abo' : e.claude?.on ? 'claude' : null; };
   const googles = () => S.engine.writer?.names?.[S.engine.writer.best] || 'Gemini';
-  const claudes = () => { const w = through(); return CLAUDE.filter(x => w && (x[0] !== 'fable' || w === 'abo' && S.engine.abo.fable)); }; // Fable only where the subscription has it
-  const choice = () => [...claudes().map(x => x[0]), ...(S.engine.gemini?.on ? ['gemini'] : [])];
+  const claudes = () => { const w = through(); return (S.engine.models || []).filter(x => w && (x.family !== 'fable' || w === 'abo' && S.engine.abo.fable)); }; // Fable only where the subscription has it
+  const choice = () => [...claudes().map(x => x.key), ...(S.engine.gemini?.on ? ['gemini'] : [])];
   const model = () => { const l = choice(); return l.includes(A.model) ? A.model : writerPlace() === 'gemini' && l.includes('gemini') ? 'gemini' : l.includes('opus') ? 'opus' : l[0]; };
-  const efforts = () => model() === 'gemini' ? EFFORT.slice(0, 3) : EFFORT, effort = () => { const l = efforts(), k = EFFORT.findIndex(x => x[0] === A.effort); return l[k < 0 ? 1 : Math.min(k, l.length - 1)]; };
-  const named = m => m === 'gemini' ? googles() : CLAUDE.find(x => x[0] === m)?.[1];
+  const chosen = m => S.engine.models?.find(x => x.key === m), level = e => EFFORT.findIndex(x => x[0] === e);
+  const efforts = () => model() === 'gemini' ? EFFORT.slice(0, 3) : chosen(model())?.few ? EFFORT.filter(x => x[0] !== 'xhigh') : EFFORT, effort = () => { const k = level(A.effort); return efforts().findLast(x => level(x[0]) <= (k < 0 ? 1 : k)); }; // what a model does not know becomes the next lower one
+  const named = m => m === 'gemini' ? googles() : (x => x && `${FAMILY[x.family][0]} ${x.version}`)(chosen(m));
   const who = () => model() === 'gemini' ? 'Gemini' : 'Claude';
   // The slider as in Claude: a dot for every step, coloured up to where it stands. The real one lies unseen above it, so mouse, keys and VoiceOver work as always
   const Deep = ({ l, now, onPick }) => { const k = l.findIndex(x => x[0] === now), z = l.length - 1; return html`<div class="ag-slide" style=${`--k:${k / z}`}><i />${l.map((x, n) => html`<span key=${x[0]} class=${n <= k ? 'on' : ''} style=${`--k:${n / z}`} />`)}<b />
     <input id="ag-deep" type="range" min="0" max=${z} step="1" value=${k} aria-valuetext=${l[k][1]} onInput=${e => onPick(l[+e.currentTarget.value][0])} /></div>`; };
   function Models() {
-    const { open, by, close, flip, room } = usePop(), now = model(), l = choice(), way = through(), g = QUOTA.abo(), [deep, says] = effort(), pick = x => { Object.assign(A, x); keep(); paint(); }; // stays open, there are two things to choose
+    const { open, by, close, flip, room } = usePop(), now = model(), l = choice(), way = through(), g = QUOTA.abo(), [old, setOld] = useState(false), [deep, says] = effort(), pick = x => { Object.assign(A, x); keep(); paint(); }; // stays open, there are two things to choose
     const one = (m, name, about) => html`<button type="button" role="menuitemradio" key=${m} data-first=${m === now} aria-checked=${m === now} onClick=${() => pick({ model: m })}><span><b>${name}</b>${about}</span>${m === now && html`<${Icon} n="check" s=${16} />`}</button>`;
-    return html`<span ...${room}><button type="button" class="ag-model" ref=${by} aria-haspopup="menu" aria-expanded=${open} aria-label=${`Modell: ${named(now)}, Denktiefe: ${says}`} onClick=${flip}><span>${named(now)}</span><i>${says}</i><${Icon} n="caret-down" s=${12} /></button>
-      ${open && html`<${Pop} by=${by} label="Modell und Denktiefe" cls="ag-pop" onClose=${() => close()}>${way && html`<div role="menu"><p>${way === 'abo' ? `Dein Claude-Abo${g?.share ? ', gerade ausgeschöpft' : ''}` : `Mit deinem Schlüssel, ${QUOTA.claude()?.says || ''}`}</p>${claudes().map(([m, n, t]) => one(m, n, t))}</div>`}${l.includes('gemini') && html`<div role="menu"><p>Google, kostenlos</p>${one('gemini', googles(), null)}</div>`}
+    return html`<span ...${room}><button type="button" class="ag-model" ref=${by} aria-haspopup="menu" aria-expanded=${open} aria-label=${`Modell: ${named(now)}, Denktiefe: ${says}`} onClick=${() => { setOld(!!chosen(now)?.old); flip(); }}><span>${named(now)}</span><i>${says}</i><${Icon} n="caret-down" s=${12} /></button>
+      ${open && html`<${Pop} by=${by} label="Modell und Denktiefe" cls="ag-pop" onClose=${() => close()}>${way && html`<div role="menu"><p>${way === 'abo' ? `Dein Claude-Abo${g?.share ? ', gerade ausgeschöpft' : ''}` : `Mit deinem Schlüssel, ${QUOTA.claude()?.says || ''}`}</p>${claudes().filter(x => x.old === old).map(x => one(x.key, named(x.key), !old && FAMILY[x.family][1]))}
+          <button type="button" class="ag-turn" key="turn" onClick=${() => setOld(!old)}>${old && html`<${Icon} n="caret-left" s=${12} />`}<span>${old ? 'Neueste Modelle' : 'Ältere Modelle'}</span>${!old && html`<${Icon} n="caret-right" s=${12} />`}</button></div>`}${l.includes('gemini') && html`<div role="menu"><p>Google, kostenlos</p>${one('gemini', googles(), null)}</div>`}
         <div class="ag-deep"><p><label for="ag-deep">Denktiefe</label><output for="ag-deep">${says}</output></p><${Deep} l=${efforts()} now=${deep} onPick=${e => pick({ effort: e })} /><p aria-hidden="true"><span>Schneller</span><span>Klüger</span></p></div></${Pop}>`}</span>`;
   }
 

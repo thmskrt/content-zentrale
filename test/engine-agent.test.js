@@ -11,7 +11,7 @@ test('agent: the text of an answer is read while its JSON is still coming', () =
   for (let k = 0; k <= j.length; k++) { const s = sofar(j.slice(0, k)); assert.ok(all.startsWith(s), JSON.stringify(s)); assert.ok(s.length >= was.length); was = s; } assert.equal(was, all); assert.equal(sofar('{"text":"a\\u00'), 'a'); assert.equal(sofar('{"text":"\\u00e4'), 'ä');
 });
 test('agent: chats and projects are kept, named, found, thrown away and brought back', async t => {
-  const x = await begin(t), a = await x.say(null, 'Womit soll ich bei meinem ersten Video über Schach eigentlich anfangen?'), c = x.call('get', a); assert.equal(c.title, 'Ein guter Name'); assert.deepEqual(c.messages.map(m => m.who), ['ich', 'claude']); assert.equal(c.messages[1].by, 'Claude Opus');
+  const x = await begin(t), a = await x.say(null, 'Womit soll ich bei meinem ersten Video über Schach eigentlich anfangen?'), c = x.call('get', a); assert.equal(c.title, 'Ein guter Name'); assert.deepEqual(c.messages.map(m => m.who), ['ich', 'claude']); assert.equal(c.messages[1].by, 'Claude Opus 5.6');
   const p = x.call('project', null, { name: 'Schachreihe', rules: 'Immer auf das Endspiel hin denken.' }), b = await x.say(null, 'Zweites Gespräch', { project: p }); assert.match(JSON.stringify(x.f.asked.at(-1).system), /Endspiel hin denken/); assert.doesNotMatch(JSON.stringify(x.f.asked[0].system), /Endspiel/);
   x.call('name', b, '  Mein   Titel '); await x.say(b, 'Und weiter?'); assert.equal(x.call('get', b).title, 'Mein Titel'); assert.equal(x.f.asked.at(-1).messages.length, 3); assert.match(JSON.stringify(x.f.asked.at(-1).messages[0]), /Zweites Gespräch/);
   x.call('move', a, p); x.call('move', b, null); assert.deepEqual(x.call('find', 'SCHACH'), [a]); assert.equal(x.call('all').chats.find(c => c.id === a).project, p);
@@ -24,7 +24,7 @@ test('agent: the chosen model goes to the subscription, to the key and to nobody
   const x = await begin(t); await x.say(null, 'a', { model: 'haiku' }); let q = x.f.asked.at(-1); assert.equal(q.by, undefined); assert.equal(q.model, 'claude-haiku-5-5'); assert.equal(q.fallbacks, undefined); await x.say(null, 'a', { model: 'sonnet' }); q = x.f.asked.at(-1); assert.equal(q.model, 'claude-sonnet-5-6'); assert.equal(q.fallbacks, 'default');
   const paid = x.e.claude.spent; assert.ok(paid > 0); await x.call('send', null, { text: 'x', model: 'gemini' }); assert.ok(await until(() => !x.e.agent.runs.size)); assert.equal(x.call('get', x.call('all').chats.find(c => x.last(c.id).error).id).messages[1].error.kind, 'login'); assert.equal(x.e.claude.spent, paid, 'nobody else is asked instead');
   await x.e.call('gemini', 'connect', x.f.GEMINI); assert.equal(x.last(await x.say(null, 'g', { model: 'gemini' })).by, 'Gemini 4 Hydrogen'); assert.equal(x.f.asked.at(-1).by, 'google');
-  x.e.call('writer', 'choose', 'abo'); await x.e.call('abo', 'connect'); for (const m of ['opus', 'sonnet', 'haiku']) { await x.say(null, 'b', { model: m }); q = x.f.asked.at(-1); assert.equal(q.by, 'abo'); assert.equal(q.model, m); } assert.equal(x.e.claude.spent, paid, 'the subscription costs nothing on top');
+  x.e.call('writer', 'choose', 'abo'); await x.e.call('abo', 'connect'); for (const m of ['opus', 'sonnet', 'haiku']) { await x.say(null, 'b', { model: m }); q = x.f.asked.at(-1); assert.equal(q.by, 'abo'); assert.match(q.model, new RegExp(`^claude-${m}-5-\\d$`)); } assert.equal(x.e.claude.spent, paid, 'the subscription costs nothing on top');
   x.e.call('writer', 'choose', 'claude'); await x.say(null, 'c'); assert.equal(x.f.asked.at(-1).model, 'claude-opus-5-6');
 });
 test('agent: how long it thinks goes along, to everybody in their own words', async t => {
@@ -35,8 +35,14 @@ test('agent: how long it thinks goes along, to everybody in their own words', as
 });
 test('agent: Fable only where the subscription has it, and its limit stops nobody else', async t => {
   const x = await begin(t); await x.e.call('abo', 'connect'); x.e.call('writer', 'choose', 'abo'); assert.equal(x.e.abo.state().fable, false); const n = x.f.asked.length, c = await x.say(null, 'a', { model: 'fable' }); assert.match(x.last(c).error.text, /nicht enthalten/); assert.equal(x.f.asked.length, n);
-  x.f.mode.plan = 'max'; await x.e.call('abo', 'connect'); assert.equal(x.e.abo.state().fable, true); const d = await x.say(null, 'b', { model: 'fable' }); assert.equal(x.last(d).by, 'Claude Fable'); assert.equal(x.f.asked.at(-1).model, 'fable');
+  x.f.mode.plan = 'max'; await x.e.call('abo', 'connect'); assert.equal(x.e.abo.state().fable, true); const d = await x.say(null, 'b', { model: 'fable' }); assert.equal(x.last(d).by, 'Claude Fable 5.2'); assert.equal(x.f.asked.at(-1).model, 'claude-fable-5-2'); assert.equal(x.last(await x.say(null, 'b', { model: 'claude-fable-5-1' })).by, 'Claude Fable 5.1');
   x.f.mode.abo = 'fable'; await x.say(d, 'c', { model: 'fable' }); assert.match(x.last(d).error.text, /Mit Opus geht es weiter/); assert.equal(x.e.abo.state().until, null); await x.say(d, 'd', { model: 'opus' }); assert.ok(x.last(d).text); assert.equal(x.e.claude.spent, 0);
+});
+test('agent: older models, with what each of them takes', async t => {
+  const x = await begin(t), of = async (model, effort) => { const c = await x.say(null, 'a', { model, effort }); return { ...x.f.asked.at(-1), said: x.last(c) }; }; let q = await of('claude-opus-5-5', 'xhigh'); assert.equal(q.model, 'claude-opus-5-5'); assert.equal(q.said.by, 'Claude Opus 5.5'); assert.equal(q.fallbacks, 'default'); assert.equal(q.thinking, undefined);
+  q = await of('claude-opus-4-6', 'xhigh'); assert.equal(q.output_config.effort, 'high'); assert.deepEqual(q.thinking, { type: 'adaptive' }); assert.equal(q.fallbacks, undefined); assert.equal((await of('claude-sonnet-5')).said.by, 'Claude Sonnet 5'); assert.throws(() => x.call('send', null, { text: 'x', model: 'claude-sonnet-4-6' }), /Modell/);
+  for (const m of x.e.state().models) assert.ok(m.family === 'fable' || PRICE[m.id], m.id); await x.e.call('abo', 'connect'); x.e.call('writer', 'choose', 'abo'); q = await of('claude-opus-5'); assert.equal(q.by, 'abo'); assert.equal(q.model, 'claude-opus-5');
+  x.f.mode.gone = 'claude-opus-4-7'; assert.match(x.last(await x.say(null, 'a', { model: 'claude-opus-4-7' })).error.text, /gibt es in deinem Claude-Abo nicht/); assert.equal(x.e.abo.state().until, null);
 });
 test('agent: what the models cost', () => {
   let m = {}; const c = new Claude({ vault: { get: () => ({}) }, mem: { get: () => m, set: x => { m = x; } } }), M = 1e6; assert.equal(c.note({ input_tokens: 5e4, output_tokens: M }, 'claude-haiku-5-5').toFixed(4), '0.5050'); assert.equal(c.note({ input_tokens: 2e5, output_tokens: M }, 'claude-haiku-5-5').toFixed(4), '2.6000');

@@ -59,6 +59,7 @@
 
 /* small windows */
 .ag-pop { width: 252px; padding: 6px; } .ag-pop > div + div { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); } .ag-pop p { padding: 7px 10px 5px; font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.ag-pop .ag-turn { color: var(--soft); } .ag-pop .ag-turn > span:only-of-type:not(:has(b)) { font-size: 13.5px; color: inherit; }
 .ag-deep { padding-bottom: 6px; } .ag-pop .ag-deep p { display: flex; justify-content: space-between; gap: 10px; } .ag-deep output { color: var(--ink); font-weight: 650; } .ag-deep p:last-child { padding: 5px 10px 2px; font-weight: 500; }
 .ag-slide { --ball-w: 24px; position: relative; height: 30px; margin: 2px 8px 0; border-radius: var(--r); background: light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .12)); }
 .ag-slide > * { --at: calc(var(--ball-w) / 2 + 3px + var(--k) * (100% - var(--ball-w) - 6px)); } /* on each of them, since each has its own --k */

@@ -24,7 +24,7 @@ module.exports = (mode, asked) => async (u, body, q) => {
   if (u.pathname.startsWith('/v1/models/')) return json(200, { type: 'model', id: u.pathname.split('/').pop(), display_name: 'Claude', created_at: '2026-01-01T00:00:00Z' });
   const b = JSON.parse(body), task = /TASK: (.+)$/.exec(b.system.at(-1).text)?.[1], schema = b.output_config?.format?.schema;
   if (mode.claude === 'money') return no(402, 'billing_error', 'Your credit balance is too low'); if (mode.claude === 'down') return no(529, 'overloaded_error', 'Overloaded'); if (mode.claude === 'busy') { mode.claude = null; return no(529, 'overloaded_error', 'Overloaded'); }
-  if (!b.max_tokens || !b.stream || b.thinking || 'temperature' in b || !task || b.messages[0].role !== 'user' || b.messages.some((m, k) => k && m.role === b.messages[k - 1].role && m.role === 'user')) return no(400, 'invalid_request_error', 'malformed');
+  if (!b.max_tokens || !b.stream || (b.thinking && !(/-4-/.test(b.model) && b.thinking.type === 'adaptive')) || 'temperature' in b || !task || b.messages[0].role !== 'user' || b.messages.some((m, k) => k && m.role === b.messages[k - 1].role && m.role === 'user')) return no(400, 'invalid_request_error', 'malformed');
   const w = schema && wrong(schema); if (w) { console.error('fake Claude: ' + w); return no(400, 'invalid_request_error', w); }
   asked.push({ task, ...b }); if (mode.claudeWait) await new Promise(ok => setTimeout(ok, mode.claudeWait));
   const said = await answer(b, task, schema); if (said.wrong) return no(500, 'api_error', 'answer');

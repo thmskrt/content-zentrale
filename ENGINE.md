@@ -96,7 +96,7 @@ A window nobody sees. `Studio.can.<what> = async (x, kit) => result` in `app/js/
 
 `engine(part, what, …)` asks, `please(…)` asks and shows an error. `workOf(i)`, `jobsOf(i, step, about)`, `jobFor(i, kind, about)`, `isWorking(j)`, `isStuck(j)`, `S.live[job.id]`, `canEngine()` (own entries, on the Mac), `writes()` (somebody is connected who writes), `writerPlace()` (who, for the connect sheet). Building blocks: `Pen`, `JobLine`, `JobLines`, `Rate`, `Versions`, `Approve`, `Chat`, `Quotas` (in the card it belongs to, `Chat` brings its own), `Medal` and `LinkRow` for connections. A step registers itself: `DESKS.stimme = { Panel, Stage, Pick, Aside, wide }`. Tasks, approval and the way on stand above it by themselves (`ToolHead`). Beside it stands the conversation or what comes next, with `wide` that goes below. Without the engine (iPhone, example entries, nothing connected) every step works as it did before.
 
-The conversation beside the pages (`Agent`) sends model and effort with every question; `main/engine/agent.js` checks both. Fable is offered only when `abo.fable` says that the subscription has it, never with the key.
+The conversation beside the pages (`Agent`) sends model and effort with every question; `main/engine/agent.js` checks both. Fable is offered only when `abo.fable` says that the subscription has it, never with the key. Which Claude there are stands only in `MODELS` in `main/engine/claude.js`, the page gets the list with `S.engine.models`.
 
 The conversation: `Aside: ({ i }) => html\`<${Chat} i=${i} step="stimme" about=${…} onAbout=${…} Offer=${VoiceOffer} hints=${['ruhiger']} />\``. What one could be talking about right now is kept in `here()`, so that it survives a redraw.
 

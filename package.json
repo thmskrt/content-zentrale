@@ -1,7 +1,7 @@
 {
   "name": "content-zentrale",
   "productName": "Content-Zentrale",
-  "version": "1.16.2",
+  "version": "1.16.3",
   "description": "Hauptzentrale für die eigene Content-Produktion",
   "main": "main/boot.js",
   "private": true,

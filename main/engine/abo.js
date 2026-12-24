@@ -2,7 +2,7 @@
 // Terminal (`claude -p`), and Claude Code is signed in by itself. code.claude.com/docs/en/headless and /legal-and-compliance, December 2026.
 // Answers ask() like claude.js. It must never cost anything on top: no key is handed on, and it stops where the subscription ends.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn } = require('node:child_process');
-const { fault } = require('./fault.js');
+const { fault } = require('./fault.js'), { modelOf } = require('./claude.js');
 const PATIENCE = 18e5, WHILE = 9e5; // milliseconds for one answer, and how long to wait when Claude does not say when the limit is over
 const INSTALL = 'curl -fsSL https://claude.ai/install.sh | bash', HOME = os.homedir();
 const PATHS = ['.local/bin/claude', '.claude/local/claude', '.npm-global/bin/claude', '.bun/bin/claude', '.volta/bin/claude'].map(p => path.join(HOME, p)).concat('/opt/homebrew/bin/claude', '/usr/local/bin/claude');
@@ -62,19 +62,19 @@ class Abo {
   full(until) { this.until = until > this.clock() ? until : this.clock() + WHILE; this.tell(); return fault('later', `Dein Claude-Abo ist gerade ausgeschöpft. Weiter geht es ${at(this.until)}.`, { service: 'abo', after: this.until - this.clock() }); }
   // Fable is a part of the big subscriptions only, everywhere else it costs extra. support.claude.com/en/articles/15424964, December 2026
   get fable() { return this.on && /max|ultra/i.test(this.mem.get().plan || ''); }
-  // model: the one the person has chosen, 'fable', 'opus', 'sonnet' or 'haiku'. Then no other takes its place unseen
+  // model: the one the person has chosen, a key or id of MODELS in claude.js. Then no other takes its place unseen
   async send(bin, { what, system = [], messages, schema, effort = 'medium', search = 0, model: mine, signal, onText }) {
-    const [model, other] = mine ? [mine] : MODELS(effort), craft = [...[system].flat().filter(Boolean), ...(search ? [`Search the web at most ${search} times.`] : []), `TASK: ${what}`].join('\n\n');
+    const own = mine && modelOf(mine), [model, other] = own ? [own.id] : MODELS(effort), craft = [...[system].flat().filter(Boolean), ...(search ? [`Search the web at most ${search} times.`] : []), `TASK: ${what}`].join('\n\n');
     // No tools, no settings, no connectors, no memory of it: it shall write, and touch nothing on this Mac
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', model, ...(other ? ['--fallback-model', other] : []), '--effort', effort, '--system-prompt', craft,
       '--tools', search ? 'WebSearch' : '', ...(search ? ['--allowedTools', 'WebSearch'] : []), '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', ...(schema ? ['--json-schema', JSON.stringify(schema)] : [])];
-    // Fable has a limit of its own within the subscription. When that is reached, the others go on
-    const full = () => mine === 'fable' ? fault('later', 'Fable ist in deinem Claude-Abo gerade ausgeschöpft. Mit Opus geht es weiter.', { service: 'abo' }) : this.full(resets);
+    // Fable has a limit of its own within the subscription, and an older one may no longer be a part of it. Then the others go on
+    const full = credits => own?.old && own.family !== 'fable' && credits ? fault('refused', 'Dieses Modell gehört nicht mehr zu deinem Claude-Abo. Nimm ein neueres.', { service: 'abo' }) : own?.family === 'fable' ? fault('later', 'Fable ist in deinem Claude-Abo gerade ausgeschöpft. Mit Opus geht es weiter.', { service: 'abo' }) : this.full(resets);
     let text = '', json = '', open = null, end = null, bad = null, resets = 0, used = model; const found = new Map();
     const each = m => {
       if (m.type === 'system' && m.subtype === 'init' && m.apiKeySource && m.apiKeySource !== 'none') throw fault('login', 'Claude Code würde einen Schlüssel benutzen statt deines Abos. Melde es mit dem Abo an.');
       if (m.type === 'system' && m.subtype === 'api_retry' && ['rate_limit', 'billing_error'].includes(m.error)) throw full(); // it would go on trying for minutes
-      if (m.type === 'rate_limit_event') { const i = m.rate_limit_info || {}; resets = 1000 * (i.resetsAt || 0); if (i.status === 'rejected' || i.errorCode === 'credits_required' || i.isUsingOverage) throw full(); } // beyond the subscription it would cost money
+      if (m.type === 'rate_limit_event') { const i = m.rate_limit_info || {}; resets = 1000 * (i.resetsAt || 0); if (i.status === 'rejected' || i.errorCode === 'credits_required' || i.isUsingOverage) throw full(i.errorCode === 'credits_required'); } // beyond the subscription it would cost money
       if (m.type === 'assistant') { if (m.error) bad = m.error; else if (m.message?.model) used = m.message.model; }
       if (m.type === 'user' && search) for (const b of [m.message?.content].flat()) if (b?.type === 'tool_result') for (const [, l] of (typeof b.content === 'string' ? b.content : (b.content || []).map(c => c.text || '').join('\n')).matchAll(/^Links: (\[.+\])\s*$/gm)) try { for (const s of JSON.parse(l)) if (s.url) found.set(s.url, { title: s.title, url: s.url }); } catch {}
       if (m.type === 'result') end = m; if (m.type !== 'stream_event') return; const e = m.event;
@@ -86,6 +86,7 @@ class Abo {
     if (!end || end.is_error || bad) {
       if (/^(authentication_failed|oauth_org_not_allowed|account_on_hold)$/.test(bad) || /log ?in|authenticat|oauth/i.test(said)) throw fault('login', 'Claude Code ist nicht mehr mit deinem Abo angemeldet.');
       if (/^(rate_limit|billing_error)$/.test(bad) || /hit your .*limit|usage limit/i.test(said)) throw full(); if (bad === 'invalid_request') throw fault('refused', 'Claude konnte mit dieser Anfrage nichts anfangen.', { detail: said });
+      if (bad === 'model_not_found') throw fault('refused', own ? 'Dieses Modell gibt es in deinem Claude-Abo nicht. Nimm ein anderes.' : 'Claude Code kennt dieses Modell nicht. Aktualisiere es.', { detail: said });
       if (bad === 'max_output_tokens') throw fault('refused', 'Die Antwort wurde zu lang. Versuche es mit weniger auf einmal.'); if (end?.stop_reason !== 'refusal') throw fault('later', 'Claude ist gerade nicht zu erreichen.', { detail: said });
     }
     if (end.stop_reason === 'refusal') throw fault('refused', 'Claude möchte dazu nichts schreiben. Formuliere es anders.');

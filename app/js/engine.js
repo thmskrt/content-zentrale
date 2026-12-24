@@ -1,7 +1,7 @@
 // The engine as the page sees it: what it is working on, what it has made, and how one talks with it.
 // The work itself happens on the Mac (main/engine). On the iPhone and with the example entries none of this is offered.
 
-S.engine = { writer: {}, abo: {}, claude: {}, eleven: {}, gemini: {}, painter: {} }; // connections: { on, trouble, … }
+S.engine = { writer: {}, abo: {}, claude: {}, eleven: {}, gemini: {}, painter: {}, models: [] }; // connections: { on, trouble, … }, models: which Claude one can choose
 S.jobs = [];  // what is being worked on, for all videos: { id, kind, title, item, step, about, state, text, done, error, result }
 S.work = {};  // per video: talks, takes, scenes, earlier versions (main/engine/work.js), loaded when somebody asks
 S.live = {};  // per job: something half done to show meanwhile

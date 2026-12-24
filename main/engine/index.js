@@ -1,7 +1,7 @@
 // The engine: from an idea to a finished video, led by the person. This file is the host. It holds what all parts share
 // and hands every question of the page to the part it is meant for. See ENGINE.md for how a part is built.
 const fs = require('node:fs'), path = require('node:path');
-const { fault } = require('./fault.js'), { Claude, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Gemini } = require('./gemini.js'), { Writer } = require('./writer.js'), { Abo } = require('./abo.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), { Agent } = require('./agent.js'), Secs = require('../../app/js/secs.js');
+const { fault } = require('./fault.js'), { Claude, MODELS, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Gemini } = require('./gemini.js'), { Writer } = require('./writer.js'), { Abo } = require('./abo.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), { Agent } = require('./agent.js'), Secs = require('../../app/js/secs.js');
 const PARTS = ['teach', 'idea', 'pack', 'script', 'voice', 'scenes', 'film'];
 const GATES = { idee: 'Gib zuerst Idee, Titel und Thumbnail frei.', skript: 'Gib zuerst das Skript frei.', schnitt: 'Gib zuerst den Rohschnitt frei.' };
 const WHO = `You are the content engine inside a private app in which one person makes videos. That person leads: you propose, they take, change or drop. Everything you write for the audience (titles, scripts, writing in pictures) is in the language of the channel, everything you say to the person is in German.
@@ -91,7 +91,7 @@ class Engine {
 
   /* ---------- the page ---------- */
 
-  state() { return { writer: this.writer.state(), abo: this.abo.state(), claude: this.claude.state(), eleven: this.eleven.state(), gemini: this.gemini.state(), painter: { on: this.images.on, trouble: this.images.trouble } }; }
+  state() { return { writer: this.writer.state(), abo: this.abo.state(), claude: this.claude.state(), eleven: this.eleven.state(), gemini: this.gemini.state(), painter: { on: this.images.on, trouble: this.images.trouble }, models: MODELS }; }
   tell() { clearTimeout(this.told); this.told = setTimeout(() => this.say('engine', this.state()), 30); }
   // The record as the page gets it: with an address beside every file that is there
   shown(w) {
