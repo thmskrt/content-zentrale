@@ -8,3 +8,4 @@ Dieses Repository enthält nur den Code. Einträge, Zahlen und Zugänge bleiben 
 - `update/` die aktuelle Fassung, die sich jede installierte App von selbst holt
 - `phone/` was nur das iPhone braucht, `docs/` die fertige iPhone-App für GitHub Pages (wird gebaut, nicht von Hand ändern)
 - Neue Fassung: Version in `package.json` erhöhen, `node build/publish.mjs "Was ist neu"`, committen, pushen
+- Symbole der Seitenleiste: [Bharat Icons](https://www.flaticon.com/authors/bharat-icons) und [Magnific](https://www.flaticon.com/authors/magnific) von [Flaticon](https://www.flaticon.com)

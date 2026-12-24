@@ -238,10 +238,10 @@ function Errand({ g, onGo }) {
     ${does ? html`<span class=${'pill small' + (bad ? '' : ' ghost')}>${does}</span>` : html`<i class=${now.state === 'running' ? 'job-spin' : 'job-dot'} />`}</button></li>`;
 }
 // Stands above "Verbinden" only while there is something. It shows who wants something first, and how many do. The ring turns as long as something is worked on
-function Errands() {
+function Errands({ hold }) {
   const l = errands(), asks = sorted(l.filter(g => g.bad), g => g.svc ? 0 : 1), done = l.filter(g => g.you && !g.bad), you = [...asks, ...done], busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
   const loose = here().v === 'engine' && l.some(g => !g.i && !g.svc && g.ready.length); useEffect(() => { if (loose) please('jobs', 'seen', null); }, [loose]);
-  useEffect(() => { if (!l.length && open) close(); }, [!l.length]); if (!l.length) return null;
+  useEffect(() => { hold('list', open); return () => hold('list', false); }, [open]); useEffect(() => { if (!l.length && open) close(); }, [!l.length]); if (!l.length) return null;
   const says = [you.length && `${you.length} ${you.length > 1 ? 'warten' : 'wartet'} auf dich`, busy.length && `${busy.length} in Arbeit`].filter(Boolean).join(', '), top = you[0] || busy[0];
   return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${`Die Engine: ${says}`} title=${says} onClick=${flip}><span class=${'er-n' + (asks.length ? ' ask' : done.length ? ' ok' : '') + (busy.length ? ' busy' : '')}><${Asker} p=${top.svc} step=${top.step} s=${34} /><i>${you.length || busy.length}</i></span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
     ${open && html`<${Pop} by=${by} side="right" label="Was die Engine macht" cls="er-pop" onClose=${() => close()}>${[['Braucht dich', asks, 'ask'], ['Fertig für dich', done, 'ok'], ['In Arbeit', busy, '']].map(([t, l, c]) => l.length > 0 && html`<section key=${t}><h3 class=${c}>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
@@ -249,23 +249,39 @@ function Errands() {
 
 /* ---------- guide ---------- */
 
-const SECTIONS = [['start', 'Start', 'house'], ['plan', 'Plan', 'calendar-blank'], ['analyse', 'Analyse', 'chart-line-up'], ['radar', 'Radar', 'binoculars']];
+// id, name, sign in the bar of the iPhone (has a filled one beside it), sign in the guide and in the search
+const SECTIONS = [['start', 'Start', 'house', 'nav-start'], ['plan', 'Plan', 'calendar-blank', 'nav-plan'], ['analyse', 'Analyse', 'chart-line-up', 'nav-analyse'], ['radar', 'Radar', 'binoculars', 'nav-radar']];
 // The first section has two names: the house tab starts with an overview, a channel with its Create page
 // What the engine is taught belongs to one channel, so its page only stands there (teach.js), and only on the Mac
-const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple'], ...SECTIONS.slice(1), ...(canEngine() ? [['engine', 'Engine', 'graduation-cap']] : [])];
+const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple', 'nav-create'], ...SECTIONS.slice(1), ...(canEngine() ? [['engine', 'Engine', 'graduation-cap', 'nav-engine']] : [])];
+// The guide is a narrow bar of signs. It unfolds over the page while the mouse is on it, while one walks through it with the Tab key, and as long as the list of errands hangs on it.
+// Passing across does not open it, and leaving for a moment does not close it. All movement is in app.css and can turn round at any point, here is only decided whether
+function useGuide() {
+  const ref = useRef(), me = useRef({ why: {} }).current;
+  me.hold ||= (why, on) => { me.why[why] = on; const open = Object.values(me.why).some(Boolean); if (open === me.open) return; me.open = open; clearTimeout(me.t); me.t = setTimeout(() => ref.current?.toggleAttribute('data-open', open), open ? 70 : 160); };
+  useEffect(() => {
+    // pointerover instead of enter and leave: the ground to move the window by begins right above, and there nothing may be told
+    const { hold } = me, off = new AbortController(), on = (e, t, f) => e.addEventListener(t, f, { capture: true, passive: true, signal: off.signal }); let tab = false;
+    on(document, 'pointerover', e => hold('mouse', ref.current.contains(e.target))); on(document.documentElement, 'pointerleave', e => { if (e.target === document.documentElement) hold('mouse', false); });
+    // only whoever comes with the Tab key: a closed sheet also gives the focus back, and that opens nothing
+    on(document, 'keydown', e => { tab = e.key === 'Tab'; }); on(document, 'pointerdown', () => { tab = false; });
+    on(document, 'focusin', e => hold('keys', tab && ref.current.contains(e.target))); on(document, 'focusout', e => { if (!e.relatedTarget) hold('keys', false); });
+    return () => { off.abort(); clearTimeout(me.t); };
+  }, []);
+  return [ref, me.hold];
+}
 function Guide() {
   const c = chan(S.tab), foreign = c && !c.own;
-  const list = foreign ? [['start', 'Videos', 'film-strip']] : sectionsFor(S.tab);
+  const list = foreign ? [['start', 'Videos', 'film-strip', 'film-strip']] : sectionsFor(S.tab), [ref, hold] = useGuide();
   const v = here().v === 'video' ? here().back || 'start' : here().v;
-  const btn = ([id, t, ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
-    <${Icon} n=${v === id && S.tab !== 'neu' ? ic + '-fill' : ic} s=${26} /><span>${t}</span></button>`;
-  return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche">
-    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${58} follow /></button>
+  const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
+    <${Icon} n=${ic} s=${24} /><span>${t}</span></button>`;
+  return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-in">
+    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${50} follow /></button>
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${list.map(btn)}
-    <div class="g-end"><${Errands} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="link" s=${24} /><span>Verbinden</span></button>
-    ${S.mode === 'demo' && html`<${Mode} />`}</div>
-  </nav>`;
+    <div class="g-end">${S.mode === 'demo' && html`<${Mode} />`}<${Errands} hold=${hold} /><${Renew} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="nav-link" s=${24} /><span>Verbinden</span></button></div>
+  </div></nav>`;
 }
 
 /* ---------- sheets and toast ---------- */
@@ -313,7 +329,7 @@ function SearchSheet() {
     <ul>${list.map((r, n) => html`<li key=${r.key}><button class=${n === k ? 'on' : ''} onMouseMove=${() => n !== k && setK(n)} onClick=${r.run}>
       ${r.i ? html`<span class=${'thumb' + (r.i.kind === 'clip' ? ' v' : '')}><${Pic} i=${r.i} pos=${r.i.pos} /></span><span class="r-t">${r.i.title}</span><span class="r-s">${{ idea: 'Idee', work: stepNow(r.i)?.name || 'Bereit', online: 'Online' }[r.i.state]}</span>`
       : r.c ? html`<span class="r-ic"><${Mark} p=${r.c.p} s=${20} /></span><span class="r-t">${r.c.own ? PLATFORMS[r.c.p].name : r.c.name}</span><span class="r-s">${r.c.open ? 'Tab' : 'Geschlossen'}</span>`
-      : html`<span class="r-ic"><${Icon} n=${r.s[2]} s=${20} /></span><span class="r-t">${r.s[1]}</span><span class="r-s">Bereich</span>`}
+      : html`<span class="r-ic"><${Icon} n=${r.s[3]} s=${20} /></span><span class="r-t">${r.s[1]}</span><span class="r-s">Bereich</span>`}
     </button></li>`)}</ul>
     ${t && !list.length && html`<p class="none">Nichts gefunden für „${q.trim()}“.</p>`}
   </${Sheet}>`;

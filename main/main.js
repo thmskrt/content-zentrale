@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { Readable } = require('node:stream');
-const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js'), { WATCH, FACE, dueOf, restOf, faceOf } = require('./pace.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
@@ -33,21 +33,29 @@ const cache = shelf('youtube');
 
 /* ---------- YouTube ---------- */
 
-let busy = false, again = false, trouble = null;
-const state = () => { const { mine, watched } = cache.get(); return { client: google.hasClient, signed: google.signedIn, busy, trouble, mine: mine && { at: mine.at, channel: mine.channel, days: mine.days, videos: mine.videos, reachOff: mine.reach?.off || null }, watched: { ...watched, ...nets.ig?.box.get().watched }, radar: scout.state(), net: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.state()])) }; };
-async function sync() {
+let busy = false, again = false, trouble = null, until = 0;
+const state = () => { const { mine, watched } = cache.get(); return { client: google.hasClient, signed: google.signedIn, busy, trouble, mine: mine && { at: Math.max(mine.at, mine.seen || 0), channel: mine.channel, days: mine.days, videos: mine.videos, reachOff: mine.reach?.off || null }, watched: { ...watched, ...nets.ig?.box.get().watched }, radar: scout.state(), net: Object.fromEntries(Object.entries(nets).map(([p, n]) => [p, n.state()])) }; };
+// how: 'quick' or 'deep' when the clock asks (pace.js). Without it the person asks and gets everything
+async function sync(how) {
   if (!google.signedIn) return;
   if (busy) { again = true; return; }
   busy = true; say('yt', state());
   try {
-    const old = cache.get(), mine = await tube.mine(old.mine), watched = {}; mine.channel.face = await face(mine.channel.face, old.mine?.channel?.face);
-    cache.set({ ...cache.get(), mine });
-    for (const c of data.all.channels.filter(c => !c.own && c.p === 'yt' && c.handle)) {
-      try { const w = await tube.watch(c.handle, old.watched?.[c.id]); w.face = await face(w.face, old.watched?.[c.id]?.face); watched[c.id] = w; } catch (e) { if (['login', 'quota'].includes(e.kind)) throw e; if (cache.get().watched?.[c.id]) watched[c.id] = cache.get().watched[c.id]; }
+    // First the account and its videos, so that picture and figures are there even if something after them fails
+    const old = cache.get(), a = await tube.account(), had = old.mine?.channel?.id === a.channel.id ? old.mine : null; a.channel.face = await face(a.channel.face, had?.channel.face);
+    if (had) cache.set({ ...cache.get(), mine: { ...had, channel: a.channel } });
+    const list = await tube.list(a), q = had && tube.quick(had, a, list); if (q) cache.set({ ...cache.get(), mine: q });
+    if (how !== 'quick' || !q) {
+      if (had) say('yt', state());
+      const mine = await tube.mine(old.mine, a, list), watched = {}; cache.set({ ...cache.get(), mine });
+      for (const c of data.all.channels.filter(c => !c.own && c.p === 'yt' && c.handle)) {
+        try { const w = await tube.watch(c.handle, old.watched?.[c.id]); w.face = await face(w.face, old.watched?.[c.id]?.face, FACE); watched[c.id] = w; } catch (e) { if (['login', 'quota'].includes(e.kind)) throw e; if (cache.get().watched?.[c.id]) watched[c.id] = cache.get().watched[c.id]; }
+      }
+      cache.set({ ...cache.get(), watched });
     }
-    cache.set({ ...cache.get(), watched }); trouble = null;
+    trouble = null; until = 0;
   } catch (e) {
-    trouble = e.kind ? { kind: e.kind, text: e.message } : e.status ? { kind: 'google', text: `YouTube antwortet mit einem Fehler: ${e.message}` } : { kind: 'offline', text: 'Keine Verbindung zu YouTube.' };
+    trouble = e.kind ? { kind: e.kind, text: e.message } : e.status ? { kind: 'google', text: `YouTube antwortet mit einem Fehler: ${e.message}` } : { kind: 'offline', text: 'Keine Verbindung zu YouTube.' }; until = Date.now() + restOf(e);
   }
   busy = false; say('yt', state());
   if (again) { again = false; return sync(); }
@@ -55,56 +63,64 @@ async function sync() {
 }
 // The radar searches once a day by itself, after the numbers so that it knows what is new
 const lookAround = () => { if (google.signedIn && !busy && !trouble && scout.due && (!TEST || TEST.radar)) scout.run(); };
-const fresh = () => Date.now() - (cache.get().mine?.at || 0);
-const syncIfOld = age => { if (google.signedIn && fresh() > age) sync(); for (const n of Object.values(nets)) if (n.api.ready && Date.now() - (n.box.get().at || 0) > age) n.sync(); };
+// What is due by itself, see pace.js. near: the window comes to the front or the Mac wakes up
+function syncIfOld(near) {
+  if (google.signedIn && !busy) { const { mine } = cache.get(), how = dueOf('yt', { at: mine?.at, seen: mine?.seen, until }, near); if (how) sync(how); }
+  for (const [p, n] of Object.entries(nets)) if (n.api.ready && !n.busy) { const { at, seen } = n.box.get(), how = dueOf(p, { at, seen, until: n.until }, near); if (how) n.sync(how); }
+}
 const syncAll = () => { sync(); for (const n of Object.values(nets)) n.sync(); };
 
 /* ---------- TikTok and Instagram ---------- */
 
 const nets = {};
 class Net {
-  constructor(name, api) { Object.assign(this, { api, name, box: shelf(name), busy: false, trouble: null }); }
-  state() { const b = this.box.get(); return { client: this.api.hasClient, signed: this.api.ready, busy: this.busy, trouble: this.trouble, mine: b.at && this.api.ready ? { at: b.at, channel: b.channel, days: rowsOf(b.days), trail: b.trail || {}, videos: b.videos.map(v => ({ ...v, clip: true, cover: b.covers[v.vid] || null })) } : null, looks: !!this.api.ready && !!this.api.looks }; }
-  async sync() {
+  constructor(name, api) { Object.assign(this, { api, name, box: shelf(name), busy: false, trouble: null, until: 0 }); }
+  state() { const b = this.box.get(); return { client: this.api.hasClient, signed: this.api.ready, busy: this.busy, trouble: this.trouble, mine: b.at && this.api.ready ? { at: Math.max(b.at, b.seen || 0), channel: b.channel, days: rowsOf(b.days), trail: b.trail || {}, videos: b.videos.map(v => ({ ...v, clip: true, cover: b.covers[v.vid] || null })) } : null, looks: !!this.api.ready && !!this.api.looks }; }
+  async sync(how) {
     if (!this.api.ready) return; if (this.busy) { this.again = true; return; }
     this.busy = true; say('yt', state());
     try {
-      const old = this.box.get(), now = await this.api.read(old), covers = {};
-      now.channel.face = await face(now.channel.face, old.channel?.face);
-      for (const v of now.videos) covers[v.vid] = old.covers?.[v.vid] || await picture(v.cover);
-      this.box.set({ ...now, ...grow(old, now), covers, trail: addViews(old.channel?.id === now.channel.id ? old.trail : null, now.videos), watched: old.watched, at: Date.now() }); this.trouble = null;
-      if (this.api.looks) await this.watch();
-    } catch (e) { this.trouble = e.kind ? { kind: e.kind, text: e.message } : { kind: 'offline', text: `Keine Verbindung zu ${this.name === 'tiktok' ? 'TikTok' : 'Instagram'}.` }; }
+      // First the account, so that a clip that does not answer cannot hold up the picture and the figures
+      const old = this.box.get(), channel = await this.api.account(), had = old.channel?.id === channel.id; channel.face = await face(channel.face, had ? old.channel.face : null);
+      if (had) this.box.set({ ...old, channel, seen: Date.now() });
+      if (how !== 'quick' || !had) {
+        if (had) say('yt', state());
+        const now = await this.api.read(old, channel), covers = {};
+        for (const v of now.videos) covers[v.vid] = old.covers?.[v.vid] || await picture(v.cover);
+        this.box.set({ ...now, ...grow(old, now), covers, trail: addViews(had ? old.trail : null, now.videos), watched: old.watched, at: Date.now() });
+        if (this.api.looks) await this.watch(!how);
+      }
+      this.trouble = null; this.until = 0;
+    } catch (e) { this.trouble = e.kind ? { kind: e.kind, text: e.message } : { kind: 'offline', text: `Keine Verbindung zu ${this.name === 'tiktok' ? 'TikTok' : 'Instagram'}.` }; this.until = Date.now() + restOf(e); }
     this.busy = false; say('yt', state()); if (this.again) { this.again = false; return this.sync(); }
   }
-  // Accounts he only watches. One that does not answer keeps its last numbers
-  async watch() {
+  // Accounts he only watches. One that does not answer keeps its last numbers. all: also those that were just asked
+  async watch(all) {
     const old = this.box.get().watched || {}, watched = {};
     for (const c of data.all.channels.filter(c => !c.own && nets[c.p] === this && c.handle)) {
-      const had = old[c.id]; if (had) watched[c.id] = had;
+      const had = old[c.id]; if (had) watched[c.id] = had; if (!all && had?.asked === c.handle && Date.now() - had.got < WATCH) continue; const mark = { asked: c.handle, got: Date.now() };
       try {
-        const w = await this.api.watch(c.handle, had); if (w.missing) { watched[c.id] = w; continue; }
-        w.face = await face(w.face, had?.face); const covers = {};
+        const w = await this.api.watch(c.handle, had); if (w.missing) { watched[c.id] = { ...w, ...mark }; continue; }
+        w.face = await face(w.face, had?.face, FACE); const covers = {};
         for (const v of w.all.slice(0, 24)) covers[v.vid] = had?.covers?.[v.vid] || await picture(v.cover);
         for (const v of [...w.all, ...w.videos]) v.cover = covers[v.vid] || null;
-        watched[c.id] = { ...w, covers };
+        watched[c.id] = { ...w, covers, ...mark };
       } catch (e) { if (e.kind === 'login') throw e; console.error(e.message); }
     }
     this.box.set({ ...this.box.get(), watched });
   }
 }
 // Their pictures live behind links that run out after a few hours, so a copy is kept
-async function picture(url) {
+async function picture(url) { const b = await load(url); return b ? 'asset:' + data.addPicture(b) : null; }
+// Always the picture as it is now: without "no-store" Chromium answers with the copy it has kept for that address
+async function load(url) {
   if (!url?.startsWith('https://')) return null;
-  try { const r = await get(url); if (!r.ok || !/^image\//.test(r.headers.get('content-type') || '')) return null; const b = await r.arrayBuffer(); return b.byteLength < 8e6 ? 'asset:' + data.addPicture(b) : null; } catch { return null; }
+  try { const r = await get(url, { cache: 'no-store' }); if (!r.ok || !/^image\//.test(r.headers.get('content-type') || '')) return null; const b = Buffer.from(await r.arrayBuffer()); return b.length && b.length < 8e6 ? b : null; } catch { return null; }
 }
-const get = (u, o) => net.fetch(TEST?.api ? TEST.api + '/' + encodeURIComponent(u) : u, { ...o, credentials: 'omit' });
+const get = (u, o) => net.fetch(TEST?.api ? TEST.api + '/' + encodeURIComponent(u) : u, { ...o, credentials: 'omit' }), live = (u, o) => get(u, { cache: 'no-store', ...o }); // live: numbers never come out of a cache
 
-// A channel's own picture. Fetched again when its address changes, for services with fleeting addresses at most once a day
-async function face(url, old) {
-  if (!url) return old || null; const from = url.split('?')[0]; if (old?.id && (old.from === from || Date.now() - old.at < 24 * HOUR)) return old;
-  const id = await picture(url); return id ? { id, from, at: Date.now() } : old || null;
-}
+// A channel's own picture: fetched and compared every time, the picture of a watched channel every few hours (pace.js)
+const face = (url, old, every) => faceOf(url, old, { load, every, keep: b => 'asset:' + data.addPicture(b), kept: id => fs.promises.readFile(path.join(data.pictures, path.basename(id.replace(/^asset:/, '')))).catch(() => null) });
 
 async function retention(vid) {
   const { mine, curves = {} } = cache.get(), v = mine?.videos.find(x => x.vid === vid); if (!v) return null;
@@ -191,8 +207,8 @@ function begin() {
   if (TEST && !MAC) safeStorage.setUsePlainTextEncryption(true);
   dir = app.getPath('userData'); data = new Data(dir);
   const open = u => TEST?.api ? net.fetch(TEST.api + '/consent?' + u.split('?')[1]) : shell.openExternal(u);
-  google = new Google({ vault: vault('google'), fetch: get, open });
-  nets.tt = new Net('tiktok', new TikTok({ vault: vault('tiktok'), fetch: get, open })); nets.ig = new Net('instagram', new Instagram({ vault: vault('instagram'), fetch: get }));
+  google = new Google({ vault: vault('google'), fetch: live, open });
+  nets.tt = new Net('tiktok', new TikTok({ vault: vault('tiktok'), fetch: live, open })); nets.ig = new Net('instagram', new Instagram({ vault: vault('instagram'), fetch: live }));
   tube = new YouTube(google);
   scout = new Scout({ tube, box: shelf('radar'), entries: () => data.all, numbers: () => cache.get(), tell: x => { say('radar', x); if (!x.busy) phone?.soon(1500); } });
   phone = new Phone({ vault: vault('iphone'), mem: shelf('abgleich'), fetch: get, data, numbers, adopt, tell: say, small, ...(TEST && { pause: 20 }) });
@@ -201,7 +217,7 @@ function begin() {
   engine = new Engine({ dir, base: path.join(TEST ? path.join(dir, 'Filme') : app.getPath('videos'), 'Content-Zentrale'), data, adopt: l => { adopt(l); phone.soon(); }, vault, shelf, fetch: get, images, room, picture: b => data.addPicture(b), grey, fit: (b, side) => { const i = nativeImage.createFromBuffer(b), { width, height } = i.getSize(), f = side / Math.max(width, height); return f < 1 ? i.resize(width > height ? { width: side } : { height: side }).toJPEG(86) : i.toJPEG(90); },
     say: (name, x) => { if (name === 'jobs') awake(x.some(j => j.state === 'running')); say(name, x); }, seen: () => ({ radar: data.all.radar, found: scout.box.get(), numbers: cache.get() }), youtube: async id => (await tube.videos([id]))[0], show: (p, file) => TEST ? undefined : file ? shell.showItemInFolder(p) : shell.openPath(p), ...(TEST && { abo: { paths: TEST.abo ? [TEST.abo] : [], shell: null }, rest: [80, 80, 80, 80], retries: 0, calm: 60 }) });
   data.after = (list, before) => engine.changed(list, before); if (TEST) globalThis.ENGINE = engine;
-  app.setAboutPanelOptions({ applicationVersion: Z.version, version: '' });
+  app.setAboutPanelOptions({ applicationVersion: Z.version, version: '', credits: 'Symbole der Seitenleiste: Bharat Icons und Magnific, www.flaticon.com' });
   { const i = nativeImage.createFromPath(path.join(PAGE, 'img/icon.png')); if (!i.isEmpty()) app.dock?.setIcon(i); } // so an update can bring a new icon too
 
   protocol.handle('zentrale', q => {
@@ -219,6 +235,7 @@ function begin() {
     if (!e.senderFrame?.url.startsWith('zentrale://app/')) return { ok: false, message: 'Nicht erlaubt' };
     try { return { ok: true, v: await f(...a) }; } catch (x) { return { ok: false, message: x.message, kind: x.kind }; }
   });
+  answer('update', async () => { try { const state = await update.look(); return { state, version: state === 'new' ? update.ready : Z.version }; } catch (e) { throw new Error(unlucky(e)); } });
   answer('restart', () => { app.relaunch(); app.quit(); });
   answer('load', () => (Z.ready(), { news: update.news(), waits: update.ready, all: data.all, restored: data.restored, yt: state(), phone: phone.state(), images: images.state(), engine: engine.state(), jobs: engine.jobs.state(), full: win.isFullScreen() }));
   answer('engine', (part, what, ...a) => engine.call(part, what, ...a));
@@ -241,19 +258,20 @@ function begin() {
   menu(); window(); data.backup(); engine.start();
   if (data.restored) dialog.showMessageBox(win, { type: 'info', message: 'Deine Einträge wurden wiederhergestellt', detail: `Die gespeicherte Datei war nicht lesbar. Die Zentrale zeigt jetzt den Stand vom ${data.restored.split('-').reverse().join('.')}. Die alte Datei liegt noch im Datenordner.` });
   if (MAC && app.isPackaged && !app.isInApplicationsFolder()) offerInstall();
-  syncIfOld(5 * 6e4); images.soon(TEST ? 60 : 5e3); setTimeout(lookQuietly, TEST ? 500 : 8e3);
-  setInterval(() => { syncIfOld(HOUR); images.soon(); lookAround(); lookQuietly(); }, 5 * 6e4); // checks often, fetches once an hour, also with the window closed
+  syncIfOld(true); images.soon(TEST ? 60 : 5e3); setTimeout(lookQuietly, TEST ? 500 : 8e3);
+  setInterval(() => { syncIfOld(); images.soon(); lookAround(); lookQuietly(); }, 5 * 6e4); // checks often, fetches what is due, also with the window closed
   setInterval(() => { if (Date.now() - phone.at > (win && !win.isDestroyed() && win.isFocused() ? 25e3 : 5 * 6e4)) phone.run(); }, 3e4); setTimeout(() => phone.run(), TEST ? 300 : 3e3);
-  powerMonitor.on('resume', () => setTimeout(() => syncIfOld(HOUR / 2), 15e3));
+  powerMonitor.on('resume', () => setTimeout(() => syncIfOld(true), 15e3));
 }
 const lookQuietly = () => { if (Date.now() - update.at > HOUR) update.look().catch(() => {}); };
+const unlucky = e => e.kind || /^net::/.test(e.message) || /^(Timeout|Abort)Error$/.test(e.name) ? 'Keine Verbindung zu GitHub.' : e.message;
 async function lookNow() {
   const tell = (message, detail) => dialog.showMessageBox({ type: 'info', message, detail });
   try {
     const a = await update.look();
     if (a === 'same') tell('Du hast die neueste Fassung.', `Content-Zentrale ${Z.version}`);
     else if (a === 'install') tell('Diese Aktualisierung braucht eine neue Installation.', 'Lade die App einmal neu herunter und ersetze sie im Ordner „Programme“. Deine Einträge bleiben.');
-  } catch (e) { tell('Gerade nichts gefunden', e.kind || /^net::/.test(e.message) ? 'Keine Verbindung zu GitHub.' : e.message); }
+  } catch (e) { tell('Gerade nichts gefunden', unlucky(e)); }
 }
 const watching = (p = 'yt') => data.all.channels.filter(c => !c.own && c.p === p).map(c => c.handle).sort().join();
 
@@ -278,7 +296,7 @@ function window() {
   win.on('enter-full-screen', () => say('full', true)); win.on('leave-full-screen', () => say('full', false));
   if (!MAC) win.on('closed', () => app.quit()); // the studio's hidden windows do not keep it alive
   win.on('close', () => { try { fs.writeFileSync(spot, JSON.stringify(win.getNormalBounds())); } catch { /* next time in the middle */ } });
-  win.on('focus', () => { syncIfOld(HOUR / 2); if (Date.now() - phone.at > 5e3) phone.run(); if (Date.now() - update.at > 10 * 6e4) update.look().catch(() => {}); });
+  win.on('focus', () => { syncIfOld(true); if (Date.now() - phone.at > 5e3) phone.run(); if (Date.now() - update.at > 10 * 6e4) update.look().catch(() => {}); });
   win.once('ready-to-show', () => win.show());
   win.loadURL('zentrale://app/');
 }

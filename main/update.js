@@ -4,19 +4,18 @@ const HOME = 'https://raw.githubusercontent.com/thmskrt/content-zentrale/main/up
 
 class Update {
   // Z is what boot.js knows: gen, version, root, read, write, newer
-  constructor({ Z, fetch, tell }) { Object.assign(this, { Z, fetch, tell, ready: null, busy: false, at: 0 }); }
+  constructor({ Z, fetch, tell }) { Object.assign(this, { Z, fetch, tell, ready: null, busy: null, at: 0 }); }
   // Answers 'new' (fetched, waits for the next start), 'same' or 'install' (needs a new installation)
-  async look() {
-    if (this.busy) return 'same';
-    this.busy = true; this.at = Date.now();
-    try {
-      const { Z } = this, r = await this.fetch(HOME + 'version.json', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status === 404 ? 'Hier liegt noch keine Aktualisierung bereit.' : 'GitHub antwortet gerade nicht.');
-      const n = await r.json(); if (!/^\d+\.\d+\.\d+$/.test(n.version) || !/^[0-9a-f]{64}$/.test(n.sha256)) throw new Error('Die Aktualisierung ist unvollständig.');
-      if (!Z.newer(n.version, this.ready || Z.version) || (Z.read().bad || []).includes(n.version)) return this.ready ? 'new' : 'same';
-      if (n.gen > Z.gen) return 'install';
-      const f = await this.fetch(`${HOME}${n.version}.gz`); if (!f.ok) throw new Error('Die Aktualisierung ließ sich nicht laden.');
-      this.unpack(n, Buffer.from(await f.arrayBuffer())); this.ready = n.version; this.tell({ version: n.version, notes: n.notes || [] }); return 'new';
-    } finally { this.busy = false; }
+  // Whoever asks while it is looking gets the answer of that look
+  look() { return this.busy ||= this.seek().finally(() => { this.busy = null; }); }
+  async seek() {
+    this.at = Date.now();
+    const { Z } = this, r = await this.fetch(HOME + 'version.json', { cache: 'no-store', signal: AbortSignal.timeout(2e4) }); if (!r.ok) throw new Error(r.status === 404 ? 'Hier liegt noch keine Aktualisierung bereit.' : 'GitHub antwortet gerade nicht.');
+    const n = await r.json().catch(() => ({})); if (!/^\d+\.\d+\.\d+$/.test(n.version) || !/^[0-9a-f]{64}$/.test(n.sha256)) throw new Error('Die Aktualisierung ist unvollständig.');
+    if (!Z.newer(n.version, this.ready || Z.version) || (Z.read().bad || []).includes(n.version)) return this.ready ? 'new' : 'same';
+    if (n.gen > Z.gen) return 'install';
+    const f = await this.fetch(`${HOME}${n.version}.gz`, { signal: AbortSignal.timeout(18e4) }); if (!f.ok) throw new Error('Die Aktualisierung ließ sich nicht laden.');
+    this.unpack(n, Buffer.from(await f.arrayBuffer())); this.ready = n.version; this.tell({ version: n.version, notes: n.notes || [] }); return 'new';
   }
   unpack(n, gz) {
     if (crypto.createHash('sha256').update(gz).digest('hex') !== n.sha256) throw new Error('Die Aktualisierung kam beschädigt an. Beim nächsten Mal klappt es sicher.');

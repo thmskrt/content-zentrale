@@ -1,8 +1,11 @@
 {
-  "version": "1.14.1",
+  "version": "1.15.0",
   "gen": 1,
-  "sha256": "e14642205aaf5fd45f644178c72537fa7f5d18439cdc4e500d47d457dd18531e",
+  "sha256": "4372f5ebb8439f7d7437957ff3d0e60a4803bfa479147db0ebed27585d0aec51",
   "notes": [
-    "Gibt Google den Schlüssel nicht frei, steht jetzt der richtige nächste Schritt da"
+    "Die Seitenleiste zeigt nur noch Symbole und klappt auf, sobald du mit der Maus darauf gehst",
+    "Du siehst sofort, wo du bist: Die Leiste nimmt die Farbe der Plattform an",
+    "Neuer Knopf „Update“ über „Verbinden“",
+    "Profilbilder und Zahlen kommen viel öfter neu"
   ]
 }

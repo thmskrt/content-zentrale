@@ -6,9 +6,10 @@
 #app, .tab.on { color: var(--ink); color-scheme: var(--page-scheme); }
 
 #strip { min-width: 0; }
-.strip { display: flex; align-items: flex-end; height: 46px; padding: 0 8px 0 112px; color: light-dark(#55555a, #a5a5ab); -webkit-app-region: drag; }
-/* the tabs begin where the page begins, right of the sections */
-@media (max-width: 1000px) { .strip { padding-left: 96px; } }
+/* the tabs begin right behind the three lights of the window (x 18 to 70) */
+.strip { position: relative; isolation: isolate; display: flex; align-items: flex-end; height: 46px; padding: 0 8px 0 74px; color: light-dark(#55555a, #a5a5ab); -webkit-app-region: drag; }
+/* one frame with the guide: its colour runs out along the tabs. As far as the guide unfolds it is the same */
+.strip::before { content: ""; position: absolute; z-index: -1; inset: 0; background: light-dark(color-mix(in srgb, var(--hue, var(--side)) 20%, var(--side)), color-mix(in srgb, var(--hue, var(--side)) 27%, var(--side))); mask-image: linear-gradient(90deg, #000 220px, transparent min(100%, 900px)); transition: background-color .25s; pointer-events: none; }
 .strip button, .tab { -webkit-app-region: no-drag; } .strip :focus-visible { outline-offset: -2px; }
 
 .tabs { display: flex; min-width: 0; height: 100%; padding: 8px 10px 0; overflow: auto hidden; scrollbar-width: none; }

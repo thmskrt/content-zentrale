@@ -35,13 +35,24 @@ class YouTube {
     return out.map(v => ({ vid: v.id, title: v.snippet.title, at: v.snippet.publishedAt, live: v.snippet.liveBroadcastContent !== 'none', open: v.status?.privacyStatus === 'public', dur: seconds(v.contentDetails?.duration), views: +v.statistics?.viewCount || 0, likes: v.statistics?.likeCount != null ? +v.statistics.likeCount : null, comments: v.statistics?.commentCount != null ? +v.statistics.commentCount : null, cover: picture(v.snippet.thumbnails) }));
   }
 
-  // One's own channel: totals, one row per day, one row per video, thumbnail reach
-  async mine(old) {
+  // The account alone, for one unit, and its videos with their views, for two units per fifty
+  async account() {
     const ch = (await this.data('channels', { part: 'snippet,statistics,contentDetails', mine: 'true' })).items?.[0];
     if (!ch) throw Object.assign(new Error('Zu diesem Google-Konto gehört kein YouTube-Kanal. Wähle bei der Anmeldung den Kanal aus.'), { kind: 'nochannel' });
     const channel = { id: ch.id, name: ch.snippet.title, handle: ch.snippet.customUrl || null, fans: +ch.statistics.subscriberCount || 0, views: +ch.statistics.viewCount || 0, face: picture(ch.snippet.thumbnails), bio: ch.snippet.description || '', count: +ch.statistics.videoCount || 0 };
-    const list = await this.videos(await this.uploads(ch.contentDetails.relatedPlaylists.uploads, 500));
-    const range = { startDate: day(ch.snippet.publishedAt), endDate: day(Date.now()) };
+    return { channel, uploads: ch.contentDetails.relatedPlaylists.uploads, since: ch.snippet.publishedAt };
+  }
+  async list(a) { return this.videos(await this.uploads(a.uploads, 500)); }
+  // The latest views in what is known already. null: something is new, that needs a deep look
+  quick(old, a, list, now = Date.now()) {
+    const by = new Map(list.map(v => [v.vid, v])), had = new Set(old.videos.map(v => v.vid)); if (list.some(v => v.open && !v.live && !had.has(v.vid))) return null;
+    return { ...old, seen: now, channel: a.channel, videos: old.videos.map(v => { const n = by.get(v.vid); return n ? { ...v, title: n.title, views: n.views, likes: n.likes, comments: n.comments, cover: n.cover } : v; }) };
+  }
+
+  // One's own channel: totals, one row per day, one row per video, thumbnail reach
+  async mine(old, a, list) {
+    a ||= await this.account(); list ||= await this.list(a); const { channel } = a;
+    const range = { startDate: day(a.since), endDate: day(Date.now()) };
     const [byType, byDay, byVideo] = await Promise.all([
       this.stats({ ...range, dimensions: 'day,creatorContentType', metrics: 'views,estimatedMinutesWatched' }),
       this.stats({ ...range, dimensions: 'day', metrics: 'views,estimatedMinutesWatched,subscribersGained,subscribersLost,likes', sort: 'day' }),

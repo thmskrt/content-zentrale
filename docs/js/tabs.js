@@ -89,7 +89,7 @@ function Tab({ id, c }) {
   return html`<div class=${`tab ${c ? 'chan' : id}${on ? ' on' : ''}`} data-id=${id} data-kind=${c ? c.own ? 'own' : 'seen' : id} ref=${ref}
     onPointerDown=${e => { if (e.button || e.target.closest('.tab-x')) return; show(); if (c) TabRow.hold(e); }} onAuxClick=${e => { if (e.button === 1 && id !== 'alle') close(); }}>
     <button class="tab-hit" role="tab" data-still id=${'tab-' + id} aria-selected=${on} aria-label=${c && !c.own ? `${name}, beobachtet` : name} title=${name} tabindex=${on ? 0 : -1} onClick=${show}>
-      ${c ? html`<${Face} c=${c} s=${24} />` : id === 'alle' && html`<${Icon} n=${on ? 'house-fill' : 'house'} s=${19} />`}${id !== 'alle' && html`<span>${name}</span>`}</button>
+      ${c ? html`<${Face} c=${c} s=${24} />` : id === 'alle' && html`<${Icon} n="nav-start" s=${19} />`}${id !== 'alle' && html`<span>${name}</span>`}</button>
     ${id !== 'alle' && html`<button class="tab-x" data-still aria-label=${name + ' schließen'} tabindex=${on ? 0 : -1} onClick=${close}><${Icon} n="x" s=${11} /></button>`}
   </div>`;
 }

@@ -32,17 +32,21 @@ class TikTok {
     const d = await r.json().catch(() => ({})), code = d.error?.code;
     if (code === 'access_token_invalid' && !again) { this.access = null; return this.call(path, body, true); }
     if (code === 'access_token_invalid') throw new NeedsLogin();
-    if (!r.ok || (code && code !== 'ok')) throw Object.assign(new Error(code === 'rate_limit_exceeded' ? 'TikTok bremst gerade. In einer Stunde geht es weiter.' : `TikTok antwortet mit einem Fehler: ${d.error?.message || r.status}`), { kind: 'service' });
+    if (!r.ok || (code && code !== 'ok')) throw Object.assign(new Error(code === 'rate_limit_exceeded' ? 'TikTok bremst gerade. In einer Stunde geht es weiter.' : `TikTok antwortet mit einem Fehler: ${d.error?.message || r.status}`), { kind: 'service', ...(code === 'rate_limit_exceeded' && { rest: 36e5 }) });
     return d.data;
   }
-  async read() {
-    const { user } = await this.call('user/info/?fields=open_id,display_name,follower_count,likes_count,video_count'), videos = []; let cursor;
-    const face = await this.call('user/info/?fields=avatar_url').then(x => x.user.avatar_url, () => null); // asked for on its own: without it the numbers still come
+  async account() {
+    const { user } = await this.call('user/info/?fields=open_id,display_name,follower_count,likes_count,video_count');
+    const face = await this.call('user/info/?fields=avatar_large_url,avatar_url').then(x => x.user.avatar_large_url || x.user.avatar_url || null, () => null); // asked for on its own: without it the numbers still come
+    return { id: user.open_id, name: user.display_name, handle: null, fans: user.follower_count ?? 0, count: user.video_count ?? null, face };
+  }
+  async read(old, channel) {
+    channel ||= await this.account(); const videos = []; let cursor;
     do {
       const d = await this.call('video/list/?fields=id,title,video_description,create_time,duration,cover_image_url,view_count,like_count,comment_count,share_count', { max_count: 20, ...(cursor && { cursor }) });
       videos.push(...(d.videos || [])); cursor = d.has_more ? d.cursor : null;
     } while (cursor && videos.length < 500);
-    return { channel: { id: user.open_id, name: user.display_name, handle: null, fans: user.follower_count ?? 0, count: user.video_count ?? null, face }, videos: videos.map(v => ({ vid: String(v.id), title: firstLine(v.title || v.video_description), at: new Date(v.create_time * 1000).toISOString(), dur: v.duration || null, views: v.view_count ?? null, likes: v.like_count ?? null, comments: v.comment_count ?? null, shares: v.share_count ?? null, cover: v.cover_image_url || null })) };
+    return { channel, videos: videos.map(v => ({ vid: String(v.id), title: firstLine(v.title || v.video_description), at: new Date(v.create_time * 1000).toISOString(), dur: v.duration || null, views: v.view_count ?? null, likes: v.like_count ?? null, comments: v.comment_count ?? null, shares: v.share_count ?? null, cover: v.cover_image_url || null })) };
   }
 }
 
@@ -72,16 +76,20 @@ class Instagram {
     const q = new URLSearchParams(Object.entries({ ...o, access_token: box.token }).filter(([, v]) => v != null)), r = await this.fetch(`${DOORS[box.door]}${path}?${q}`), d = await r.json().catch(() => ({}));
     if (r.ok && !d.error) return d;
     if (d.error?.code === 190) throw new NeedsLogin();
-    throw Object.assign(new Error([4, 17, 32, 613].includes(d.error?.code) ? 'Instagram bremst gerade. In einer Stunde geht es weiter.' : `Instagram antwortet mit einem Fehler: ${d.error?.message || r.status}`), { kind: 'service', status: r.status, code: d.error?.code });
+    throw Object.assign(new Error([4, 17, 32, 613].includes(d.error?.code) ? 'Instagram bremst gerade. In einer Stunde geht es weiter.' : `Instagram antwortet mit einem Fehler: ${d.error?.message || r.status}`), { kind: 'service', status: r.status, code: d.error?.code, ...([4, 17, 32, 613].includes(d.error?.code) && { rest: 36e5 }) });
   }
   // The sixty-day key is renewed every week, so it never runs out while the app is used
   async renew() {
     const box = this.vault.get(); if (box.door !== 'ig' || Date.now() - box.since < 7 * DAY) return;
     try { const r = await this.fetch(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: box.token })}`), t = await r.json(); if (t.access_token) this.vault.set({ ...box, token: t.access_token, since: Date.now() }); } catch { /* the old key still works, the next visit tries again */ }
   }
-  async read(old) {
+  async account() {
     await this.renew();
-    const { id } = this.vault.get(), me = await this.call('/' + id, { fields: 'id,username,name,followers_count' }), face = await this.call('/' + id, { fields: 'profile_picture_url' }).then(x => x.profile_picture_url, () => null), about = await this.call('/' + id, { fields: 'biography,media_count' }).catch(() => ({})), media = []; let next = `/${id}/media`, o = { fields: 'id,caption,media_type,media_product_type,timestamp,thumbnail_url,like_count,comments_count', limit: 50 };
+    const { id } = this.vault.get(), me = await this.call('/' + id, { fields: 'id,username,name,followers_count' }), face = await this.call('/' + id, { fields: 'profile_picture_url' }).then(x => x.profile_picture_url, () => null), about = await this.call('/' + id, { fields: 'biography,media_count' }).catch(() => ({}));
+    return { id, name: me.name || me.username, handle: '@' + me.username, fans: me.followers_count ?? 0, bio: about.media_count == null ? null : about.biography || '', count: about.media_count ?? null, face };
+  }
+  async read(old, channel) {
+    channel ||= await this.account(); const media = []; let next = `/${channel.id}/media`, o = { fields: 'id,caption,media_type,media_product_type,timestamp,thumbnail_url,like_count,comments_count', limit: 50 };
     while (next && media.length < 300) {
       const d = await this.call(next, o); media.push(...(d.data || []));
       const after = d.paging?.next && d.paging.cursors?.after; if (!after) next = null; o = { ...o, after };
@@ -92,7 +100,7 @@ class Instagram {
       insights[m.id] = had && Date.now() - had.at < (age < 14 * DAY ? 0 : DAY) ? had : await this.insight(m.id, had); // young clips every time, old ones once a day
     }
     const u = Object.values(insights).some(x => x.skip > 1) ? 1 : 100;
-    return { insights, channel: { id, name: me.name || me.username, handle: '@' + me.username, fans: me.followers_count ?? 0, bio: about.media_count == null ? null : about.biography || '', count: about.media_count ?? null, face }, videos: list.map(m => { const x = insights[m.id]; return { vid: m.id, title: firstLine(m.caption), at: new Date(m.timestamp).toISOString(), dur: null, views: x.views ?? null, likes: m.like_count ?? null, comments: m.comments_count ?? null, shares: x.shares ?? null, saved: x.saved ?? null, reach: x.reach ?? null, watch: x.watch ?? null, stay: x.skip != null ? 100 - x.skip * u : null, cover: m.thumbnail_url || null }; }) };
+    return { insights, channel, videos: list.map(m => { const x = insights[m.id]; return { vid: m.id, title: firstLine(m.caption), at: new Date(m.timestamp).toISOString(), dur: null, views: x.views ?? null, likes: m.like_count ?? null, comments: m.comments_count ?? null, shares: x.shares ?? null, saved: x.saved ?? null, reach: x.reach ?? null, watch: x.watch ?? null, stay: x.skip != null ? 100 - x.skip * u : null, cover: m.thumbnail_url || null }; }) };
   }
   // Another creator's or company's account by its name. Only keys for graph.facebook.com may ask that, and private people are not shown
   get looks() { const b = this.vault.get(); return !!b.token && b.door === 'fb'; }

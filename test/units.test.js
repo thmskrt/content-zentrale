@@ -105,6 +105,9 @@ test('update: fetched, checked, foreign or damaged files refused', async () => {
   pack('1.3.0', good, { sha256: '0'.repeat(64) }); await assert.rejects(up().look(), /beschädigt/); pack('1.3.0', { ...good, 'main/../../x': '1' }); await assert.rejects(up().look(), /fremde/); assert.equal(s.use, undefined);
   pack('1.3.0', good); assert.equal(await up().look(), 'new'); assert.equal(s.use, '1.3.0'); assert.deepEqual(told, ['1.3.0']); assert.ok(fs.existsSync(path.join(root, '1.3.0/main/main.js')));
   s.bad = ['1.3.0']; assert.equal(await up().look(), 'same');
+  // asked twice at once: one look, one answer for both, also when it fails. Afterwards it looks again
+  s = {}; told.length = 0; let u = up(), n = 0; const real = u.fetch; u.fetch = (...a) => { n++; return real(...a); }; assert.deepEqual(await Promise.all([u.look(), u.look()]), ['new', 'new']); assert.equal(n, 2); assert.deepEqual(told, ['1.3.0']);
+  assert.equal(await u.look(), 'new'); assert.equal(n, 3); u = up(); u.fetch = async () => { throw new Error('net::ERR'); }; assert.deepEqual((await Promise.allSettled([u.look(), u.look()])).map(r => r.reason?.message), ['net::ERR', 'net::ERR']); u.fetch = real; assert.equal(await u.look(), 'new');
 });
 
 /* all files of the page share one scope, and of two functions with one name the later one silently wins. Inside a block that is a syntax error */
