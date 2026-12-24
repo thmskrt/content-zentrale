@@ -30,6 +30,7 @@ Colour always means something:
 - The step of a video, like the tracks of a song. `.st-idee`, `.st-skript` … set `--c`. `Asker` shows a step or a service in a circle.
 - How something stands: `--good` works, `--wait` waits for the person. Never colour alone, a word or a sign stands beside it.
 
+- What is in the way stands in one place, the list on the left (`errands` in `ui.js`): what the engine waits for, and platforms whose numbers do not come in (`troubleOf`). The house tab only shows a dot.
 - What one looks at is large, the rest waits small beside or below it. Controls stand at the top right, text edges line up.
 - Nothing hangs in the empty. An empty page keeps its frame, says what is known already and when it fills. An element with nothing to choose is left out, and what stands somewhere already is not said again.
 - One metal button per view (`.pill`), everything else is `.ghost`, `.quiet` or `.round`. What can be done with a picture lies on it, in `.glass`. On the iPhone the way on lies at the bottom, under the thumb.

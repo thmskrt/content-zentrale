@@ -5,15 +5,15 @@
 const Home = (() => {
 /* ---------- counting, without a page ---------- */
 
-const SPAN = 28, WEEK = 7 * DAY, plus = l => l.reduce((a, b) => a + b, 0);
+const SPAN = 30, WEEK = 7 * DAY, plus = l => l.reduce((a, b) => a + b, 0);
 
-// The last 28 reported days of a channel, rows holds one entry per day. YouTube reports two to three days late: the span ends with
+// The last 30 reported days of a channel, rows holds one entry per day. YouTube reports two to three days late: the span ends with
 // the last day that has arrived, up to yesterday every comparison would show a drop. After five silent days the rest counts as empty.
 function lately(rows, today = TODAY) {
   if (rows.length < 2) return null;
   const end = Math.max(+rows.at(-1).d, +addDays(today, -5)), len = Math.round((end - rows[0].d) / DAY) + 1, n = Math.min(SPAN, len);
   const days = Array.from({ length: len }, (_, k) => rows[k] ? rows[k].views + rows[k].short : 0), last = rows.slice(len - n);
-  return { days, line: days.slice(-n), sum: plus(days.slice(-n)), shorts: plus(last.map(r => r.short)), more: plus(last.map(r => r.fans)), since: len < SPAN ? rows[0].d : null };
+  return { days, line: days.slice(-n), sum: plus(days.slice(-n)), shorts: plus(last.map(r => r.short)), more: plus(last.map(r => r.fans)), since: len < SPAN ? rows[0].d : null, end };
 }
 // Now against before, over spans of the same length that every channel has reported in full. Young channels are compared by the week
 function growth(all) {
@@ -49,81 +49,71 @@ const usually = ({ f, young }) => (young ? 'schon ' : '') + (f >= 1.95 ? `${nfs.
 /* ---------- what is known about a channel ---------- */
 
 const linkable = p => p === 'yt' || NETS.includes(p);
+// fans, and the views as sum (of the last 30 days) or total (since the beginning, where no days are known yet). note: what has to be said about the views.
+// say, go, act: what stands there instead as long as there is no number at all. bad: what is in the way, the errands on the left have the way out of it
 function standing(c) {
-  const rows = seriesOf(c), l = lately(rows), on = isLive(c), x = { c, fans: on ? c.fans : l ? plus(rows.map(r => r.fans)) : null };
-  if (l) return { ...x, ...l };
-  if (on) { // connected, but no days yet: the state of today is all there is
-    const m = stateOf(c.p).mine, total = c.p === 'yt' ? m.channel.views : plus(m.videos.map(v => v.views || 0));
-    return { ...x, total, note: c.p === 'yt' ? 'YouTube liefert die ersten Tageswerte zwei bis drei Tage nach dem ersten Video.' : 'Der Verlauf kommt in zwei Tagen dazu.', brief: 'insgesamt' };
+  const rows = seriesOf(c), l = lately(rows), on = isLive(c), y = S.mode === 'own' && linkable(c.p) ? stateOf(c.p) : {}, bad = y.trouble && (on || !y.mine) ? troubleOf(c.p) : null;
+  const x = { c, bad, fans: on ? c.fans : l ? plus(rows.map(r => r.fans)) : null };
+  if (l) return { ...x, ...l, note: l.since ? `seit ${fShort(l.since)}` : '' };
+  if (on) { // connected, but no days yet: the state of today is all there is. Nothing at all is nothing in 30 days too
+    const m = y.mine, total = c.p === 'yt' ? m.channel.views : plus(m.videos.map(v => v.views || 0)); return { ...x, total, note: total ? 'insgesamt' : '' };
   }
   const log = D().log.filter(o => o.ch === c.id).sort((a, b) => a.d < b.d ? -1 : 1), last = log.at(-1), day = o => fShort(o.d + 'T00:00');
   if (last) {
-    const k = last.views != null ? 'views' : 'fans', l = log.filter(o => o[k] != null), was = l.at(-2), up = was && last[k] - was[k];
-    const since = up > 0 ? `+${exact(up)} seit ${day(was)}` : `Stand vom ${day(last)}`;
-    return { ...x, fans: last.fans ?? null, total: last.views ?? null, dots: l.map(o => [+midnight(o.d + 'T00:00'), o[k]]), note: up > 0 ? `${exact(up)} mehr seit dem ${day(was)}` : since, brief: k === 'views' ? 'insgesamt, ' + since : since };
+    const k = last.views != null ? 'views' : 'fans', was = log.filter(o => o[k] != null).at(-2), up = was && last[k] - was[k], since = up > 0 ? `+${exact(up)} seit ${day(was)}` : `Stand vom ${day(last)}`;
+    return { ...x, fans: last.fans ?? null, total: last.views ?? null, ...(k === 'views' ? { note: 'insgesamt, ' + since } : { fanNote: since }) };
   }
   if (S.mode !== 'own') return x;
-  const y = stateOf(c.p), name = PLATFORMS[c.p].name;
-  if (!linkable(c.p) || y.mine) return { ...x, say: 'Noch kein Stand eingetragen', long: `${name} trägst du von Hand ein, einmal pro Woche reicht.`, go: 'Stand eintragen', act: () => go({ v: 'analyse' }, c.id) };
-  if (!y.signed) return { ...x, say: 'Noch nicht verbunden', long: `Verbinde ${name}, dann steht hier jeden Tag, wie oft deine Videos gesehen werden.`, go: 'Verbinden', act: () => openSheet({ type: 'connect', p: c.p }) };
-  if (!y.trouble) return { ...x, say: 'Zahlen werden geladen', long: 'Beim ersten Mal dauert das einen Moment.', busy: true };
-  const again = y.trouble.kind === 'login' || y.trouble.kind === 'nochannel', say = y.trouble.kind === 'login' ? wantsBack(c.p) : y.trouble.text;
-  return { ...x, say, long: say, bad: true, ...(!S.phone && (again ? { go: 'Anmelden', act: () => renew(c.p) } : { go: 'Noch einmal abrufen', act: () => zentrale.sync(c.p) })) };
+  if (!linkable(c.p) || y.mine) return { ...x, say: 'Noch kein Stand', go: 'Stand eintragen', act: () => go({ v: 'analyse' }, c.id) };
+  if (!y.signed) return { ...x, bad: null, say: 'Noch nicht verbunden', go: 'Verbinden', act: () => openSheet({ type: 'connect', p: c.p }) };
+  return { ...x, say: y.trouble ? 'Noch keine Zahlen' : 'Wird geladen' };
 }
-const wantsBack = p => `${WANTS[p]} möchte, dass du dich neu ${S.phone ? 'am Mac ' : ''}anmeldest.`;
 
 /* ---------- the numbers ---------- */
 
-// The way the views went, as large as the place it gets. No axes: the numbers stand beside it, the exact curve is in Analyse
-function Trace({ x, big }) {
-  const p = x.dots || x.line?.map((v, k) => [k, v]); if (!p || p.length < 2) return null;
-  const W = 600, H = 100, a = p[0][0], z = p.at(-1)[0], v = p.map(q => q[1]), low = x.dots ? Math.min(...v) * .98 : 0, top = Math.max(...v) - low || 1;
-  const pts = p.map(q => [(q[0] - a) / (z - a) * W, 4 + (1 - (q[1] - low) / top) * (H - 8)]), d = curveOf(pts);
-  return html`<span class=${'trace' + (big ? ' big' : '')} aria-hidden="true"><svg viewBox=${`0 0 ${W} ${H}`} preserveAspectRatio="none">${!x.dots && html`<path class="area" d=${`${d}L${W} ${H}L0 ${H}Z`} />`}<path class="line" d=${d} /></svg><i style=${`top:${pts.at(-1)[1]}%`} /></span>`;
+// The way the views of all channels went together, over the days that every one of them has reported. Fewer than a week is no way yet
+function together(list) {
+  if (!list.length) return null; const end = Math.min(...list.map(x => x.end)), n = Math.min(SPAN, ...list.map(x => x.days.length - Math.round((x.end - end) / DAY))); if (n < 7) return null;
+  return Array.from({ length: n }, (_, k) => plus(list.map(x => x.days[x.days.length - 1 - Math.round((x.end - end) / DAY) - (n - 1 - k)])));
 }
-const Fans = ({ x }) => x.fans == null ? null : html`${num(x.fans)} ${PLATFORMS[x.c.p].fans}${x.more ? html` <em>${x.more > 0 ? '+' : '−'}${num(Math.abs(x.more))}</em>` : ''}`;
-const Way = ({ x }) => x.go ? html`<button class="way" disabled=${!!S.asking} onClick=${x.act}>${x.go}</button>` : null;
-const Trend = ({ g }) => {
-  if (!g || (!g.was && !g.now)) return null; const f = g.was ? g.now / g.was : 2, up = f > 1.02, down = f < .98, span = n => `in den ${n} ${n === SPAN ? 'Tagen ' : ''}davor`;
-  return html`<p class="trend">${(up || down) && html`<${Icon} n=${up ? 'arrow-up' : 'arrow-down'} s=${20} />`}<span>${g.n < SPAN ? `In den letzten ${g.n} Tagen ` : ''}${g.was ? `${ratio(f)} ${span(g.n)}` : `${span(g.n)} waren es keine`}</span></p>`;
-};
+// No axes: the number stands beside it, the exact curve is in Analyse. Before there is anything to draw, the line it will start on
+function Trace({ line }) {
+  const top = line && Math.max(...line); if (!top) return html`<span class="sum-wait" aria-hidden="true" />`;
+  const W = 600, H = 100, pts = line.map((v, k) => [k / (line.length - 1) * W, 4 + (1 - v / top) * (H - 8)]), d = curveOf(pts);
+  return html`<span class="trace" aria-hidden="true"><svg viewBox=${`0 0 ${W} ${H}`} preserveAspectRatio="none"><path class="line" d=${d} /></svg><i style=${`top:${pts.at(-1)[1]}%`} /></span>`;
+}
+// "38 % mehr als davor", nothing where there is nothing to compare
+const versus = (g, before = 'davor') => !g || (!g.was && !g.now) ? '' : g.was ? `${ratio(g.now / g.was)} ${before}` : '';
 
-// One line per channel, the whole line leads to its numbers
-function Line({ x }) {
-  const g = x.days && !x.since && growth([x.days]), n = x.sum ?? x.total;
-  return html`<li class=${'ch on-' + x.c.p}><${Face} c=${x.c} s=${46} /><div class="ch-n"><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, x.c.id)}>${tabName(x.c)}</button><p><${Fans} x=${x} /></p></div>
-    ${x.dawn ? html`<span class="sum-wait" aria-hidden="true" /><p class="ch-v"><span>${x.say}</span></p>` : n != null || x.dots ? html`<${Trace} x=${x} /><p class="ch-v">${n != null && html`<b>${num(n)}</b>`}<span>${x.since ? `seit ${fShort(x.since)}` : !g ? x.brief : g.was ? html`${ratio(g.now / g.was).replace(/ (als|wie)$/, '')}<i> ${/als$/.test(ratio(g.now / g.was)) ? 'als' : 'wie'} davor</i>` : 'davor keine'}</span></p>`
-      : html`<p class=${'ch-say' + (x.bad ? ' bad' : '')}><span>${x.say}</span><${Way} x=${x} /></p>`}</li>`;
+// One column per own channel. A click anywhere in it leads to its numbers. tabName is long where two channels share a platform, there the name alone will do beside the face
+function Channels({ list }) {
+  const name = c => list.some(x => x.c !== c && x.c.p === c.p) && c.name || PLATFORMS[c.p].name, none = x => x.fans == null && x.sum == null && x.total == null, alone = list.length === 1;
+  const cell = (n, note) => html`<b>${n == null ? '–' : num(n)}</b>${n != null && note ? html` <small>${note}</small>` : ''}`;
+  return html`<div class="tab-box"><div><table class="chans" aria-label="Deine Kanäle"><thead><tr><td />${list.map(x => html`<th key=${x.c.id} scope="col" data-ch=${x.c.id}><button class="ch-hit" title=${`${tabName(x.c)}: zur Analyse`} onClick=${() => go({ v: 'analyse' }, x.c.id)}><${Face} c=${x.c} s=${40} /><span>${name(x.c)}</span></button>${x.bad && html`<i class="ch-bad" role="img" aria-label=${x.bad.text} title=${x.bad.text} />`}</th>`)}</tr></thead>
+    <tbody><tr><th scope="row">Abos</th>${list.map(x => none(x) && x.say ? html`<td key=${x.c.id} class="ch-say">${x.say}</td>` : html`<td key=${x.c.id}>${cell(x.fans, x.more ? `${x.more > 0 ? '+' : '−'}${num(Math.abs(x.more))}` : x.fanNote)}</td>`)}</tr>
+      <tr><th scope="row">Aufrufe, <span>30 Tage</span></th>${list.map(x => none(x) && x.say ? html`<td key=${x.c.id}>${x.go && html`<button class="pill small ghost ch-go" disabled=${!!S.asking} onClick=${x.act}>${x.go}</button>`}</td>` : html`<td key=${x.c.id}>${cell(x.sum ?? x.total, x.note || (x.days && !alone && versus((g => g?.n === SPAN && g)(growth([x.days])))))}</td>`)}</tr></tbody></table></div></div>`;
+}
+
+// All views together, in a dark field of their own. It only adds up what belongs together: days with days
+function Total({ list }) {
+  const daily = list.filter(x => x.days), totals = list.filter(x => x.total != null), some = daily.length ? daily : totals, n = some.length ? plus(some.map(x => x.sum ?? x.total)) : null, days = daily.length > 0 || n === 0;
+  const out = list.filter(x => !some.includes(x) && (x.total > 0 || x.bad)).map(x => tabName(x.c)), g = growth(daily.map(x => x.days)), young = daily.length > 0 && daily.every(x => x.since) && new Date(Math.min(...daily.map(x => x.since)));
+  const says = n == null ? list.some(x => x.go) ? 'Verbinde einen Kanal, dann zählt er hier mit.' : 'Noch keine Zahlen.' : !days ? 'seit Beginn. Die letzten 30 Tage stehen hier, sobald ein paar Tage gezählt sind.'
+    : (young ? `seit dem ${fDate(young)}` : 'in den letzten 30 Tagen') + (out.length ? `, ohne ${out.join(' und ')}` : '') + (versus(g) ? g.n === SPAN ? `, ${versus(g)}` : `. Die letzten ${g.n} Tage ${versus(g, `die ${g.n} davor`)}.` : '');
+  return html`<section class=${'total' + (list.length === 1 ? ' on-' + list[0].c.p : '')} aria-label="Aufrufe insgesamt"><p class="total-n">${n != null && html`<b>${num(n)}</b>`}<span><strong>Aufrufe insgesamt</strong>${says}</span></p><${Trace} line=${together(daily)} /></section>`;
 }
 
 function Figures({ list }) {
-  const daily = list.filter(x => x.days), totals = list.filter(x => x.total != null), with1 = daily.length ? daily : totals;
-  // With numbers from a single channel, that channel is the headline. Its number does not appear a second time below
-  const lead = list.length === 1 ? list[0] : with1.length === 1 ? with1[0] : null, rest = list.filter(x => x !== lead);
-  const n = lead ? lead.sum ?? (lead.total || null) : with1.length ? plus(with1.map(x => x.sum ?? x.total)) : null, fansOnly = lead && n == null && lead.fans > 0 && !lead.say && lead.total == null;
-  const others = daily.length && !lead ? totals.map(x => tabName(x.c)) : [];
-  const label = fansOnly ? PLATFORMS[lead.c.p].fans : !daily.length ? 'Aufrufe insgesamt' : lead?.since ? `Aufrufe seit dem ${fDate(lead.since)}` : 'Aufrufe in 28 Tagen' + (others.length ? `, ohne ${others.join(' und ')}` : '');
-  const part = lead?.shorts > 0 && lead.shorts < lead.sum && PLATFORMS[lead.c.p].wide ? `, ${num(lead.shorts)} davon ${PLATFORMS[lead.c.p].clip}` : ''; // Analyse counts them apart
-  const say = !list.length ? ['Kein Kanal offen.', 'Öffne oben den Tab eines eigenen Kanals, dann steht hier, wie er läuft.'] : !lead ? [list.some(x => x.fans != null) ? 'Noch keine Aufrufe.' : 'Noch keine Zahlen.', 'Verbinde deine Kanäle, dann steht hier jeden Tag, wie oft deine Videos gesehen werden.']
-    : lead.busy ? ['Deine Zahlen werden geladen.', lead.long] : lead.bad ? ['Das hat noch nicht geklappt.', lead.long] : lead.total === 0 ? ['Noch keine Aufrufe.', lead.note] : ['Noch keine Zahlen.', lead.long];
-  const has = n != null || fansOnly, wide = lead && has, dawn = lead && !has && lead.total === 0;
-  const part2 = lead && has && html`<p aria-hidden="true">${label + part}</p>`;
-  return html`<div><section class=${'sum' + (lead ? ' on-' + lead.c.p : '') + (wide ? ' lead' : '') + (has ? '' : dawn ? ' dawn' : ' bare')} aria-label="Zahlen">
-    ${dawn ? html`<h1 class="sr">${say[0]}</h1><ul class="chs"><${Line} x=${{ ...lead, say: 'Noch keine Aufrufe', dawn }} /></ul>` : html`
-    ${lead && html`<div class="sum-c"><${Face} c=${lead.c} s=${46} /><div><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, lead.c.id)}>${tabName(lead.c)}</button>${part2}</div></div>`}
-    ${has ? html`<div class="sum-top"><h1><span class=${lead ? 'sr' : ''}>${label + part}</span> <b style=${`--len:${num(fansOnly ? lead.fans : n).length}`}>${num(fansOnly ? lead.fans : n)}</b></h1>${lead && !fansOnly && lead.fans != null ? html`<p class="sum-f"><b>${num(lead.fans)}</b> <span>${PLATFORMS[lead.c.p].fans}${lead.more ? html` <em>${lead.more > 0 ? '+' : '−'}${num(Math.abs(lead.more))}</em>` : ''}</span></p>` : null}${!lead && daily.length > 0 && html`<${Trend} g=${growth(daily.map(x => x.days))} />`}</div>
-        ${lead && (daily.length ? html`<${Trend} g=${growth([lead.days])} />` : lead.note && html`<p class="trend"><span>${lead.note}</span></p>`)}${lead && html`<${Trace} x=${lead} big />`}`
-      : html`<h1 class="sum-say">${say[0]}</h1><p class="sum-why">${say[1]} ${lead && html`<${Way} x=${lead} />`}</p>${lead && html`<span class="sum-wait" aria-hidden="true" />`}`}`}
-  </section>
-  ${rest.length > 0 && html`<ul class="chs" aria-label="Kanäle">${rest.map(x => html`<${Line} key=${x.c.id} x=${x} />`)}</ul>`}<${AllFresh} list=${list} note=${dawn && say[1]} /></div>`;
+  if (!list.length) return html`<div><h1 class="sum-say">Kein Kanal offen.</h1><p class="sum-why">Öffne oben den Tab eines eigenen Kanals, dann steht hier, wie er läuft.</p></div>`;
+  return html`<div><h1 class="sr">Start</h1><div class=${'figs' + (list.length === 1 ? ' one' : '')}><${Channels} list=${list} /><${Total} list=${list} /></div><${AllFresh} list=${list} /></div>`;
 }
 
-// One line for the whole page: how fresh the numbers are, or what is in the way
-function AllFresh({ list, note }) {
-  const ps = [...new Set(list.filter(x => isLive(x.c)).map(x => x.c.p))], all = ps.map(stateOf); if (!ps.length) return null;
-  const at0 = new Date(Math.min(...all.map(y => y.mine.at))), busy = all.some(y => y.busy), last = ps.includes('yt') && live.days.at(-1), bad = ps.filter(p => stateOf(p).trouble), login = bad.filter(p => stateOf(p).trouble.kind === 'login');
-  return html`<p class="fresh" role="status">${note && html`<span>${note}</span>`}${bad.length > 0 && html`<b>${[...new Set(bad.map(p => login.includes(p) ? wantsBack(p) : stateOf(p).trouble.text))].join(' ')}</b>`}<span>${busy ? 'Neue Zahlen werden geladen.' : `Abgerufen ${dayDiff(at0) === 0 ? 'heute' : when(at0).toLowerCase()} um ${fTime(at0)}.`}${last && !busy && !note ? ` YouTube liefert die Tageswerte bis zum ${fDate(last.d)}.` : ''}</span>
-    ${S.phone ? null : login.length ? html`<button class="pill small" disabled=${!!S.asking} onClick=${() => renew(login[0])}>Anmelden</button>` : html`<button class="quiet" disabled=${busy} onClick=${() => ps.forEach(p => zentrale.sync(p))}>Aktualisieren</button>`}</p>`;
+// One small line for the whole page: how fresh the numbers are. What is in the way stands with the errands on the left, only the iPhone has none and says it here
+function AllFresh({ list }) {
+  const ps = [...new Set(list.filter(x => isLive(x.c)).map(x => x.c.p))], all = ps.map(stateOf), bad = S.phone ? [...new Set(list.filter(x => x.bad).map(x => x.bad.text))] : []; if (!ps.length && !bad.length) return null;
+  const at0 = ps.length && new Date(Math.min(...all.map(y => y.mine.at))), busy = all.some(y => y.busy), last = ps.includes('yt') && live.days.at(-1);
+  return html`<p class="fresh" role="status"><span>${bad.length ? bad.join(' ') + ' ' : ''}${busy ? 'Neue Zahlen werden geladen.' : at0 ? `Abgerufen ${dayDiff(at0) === 0 ? 'heute' : when(at0).toLowerCase()} um ${fTime(at0)}${last ? `, YouTube bis zum ${fDate(last.d)}` : ''}.` : ''}</span>
+    ${!S.phone && html`<button class="quiet" disabled=${busy} onClick=${() => ps.forEach(p => zentrale.sync(p))}>Aktualisieren</button>`}</p>`;
 }
 
 /* ---------- the videos and the ideas ---------- */
@@ -174,5 +164,5 @@ function Home() {
     ${S.mode === 'demo' && html`<p class="foot">Alle Videos, Kanäle und Zahlen in diesem Bereich sind erfunden. Unter „Meins“ ist dein eigener Kanal.</p>`}
   </div>`;
 }
-return Object.assign(Home, { lately, growth, ratio, shelfOf, against, usually, standing });
+return Object.assign(Home, { lately, growth, together, ratio, shelfOf, against, usually, standing });
 })();

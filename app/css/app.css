@@ -544,7 +544,8 @@ body { user-select: none; cursor: default; } input, textarea, .script, .cut, .tb
 .er-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; line-height: 1.25; font-weight: 650; } .er-t > span { display: block; margin-top: 2px; color: var(--soft); font-size: 13.5px; line-height: 1.35; text-wrap: pretty; } .er-t > .er-w { color: color-mix(in srgb, var(--c, var(--soft)) 82%, var(--ink)); font-weight: 600; } .er-t > .er-bad { color: var(--ink); } .er-t > .er-ok { display: flex; align-items: center; gap: 5px; color: var(--good); font-weight: 600; }
 .er-t > .er-all { display: flex; align-items: center; gap: 4px; margin-top: 8px; } .er-all .thumb { width: 46px; border-radius: var(--r); } .er-all .thumb.v { width: 15px; border-radius: 4px; } .er-all em { margin-left: 6px; font-style: normal; font-size: 12.5px; }
 .er-t > .er-bar { height: 4px; margin-top: 8px; border-radius: 3px; background: var(--fill-2); overflow: hidden; } .er-bar b { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--ink)); transition: width .3s linear; }
-@media (hover: hover) { .er:hover { background: var(--fill); --on: var(--fill); } }
+.er-net > :is(.pill, .job-spin) { grid-column: 2; justify-self: start; } .er-net { grid-template-columns: 84px minmax(0, 1fr); row-gap: 10px; } .er-net > .who-i { grid-row: 1 / 3; }
+@media (hover: hover) { .er:not(:disabled):hover { background: var(--fill); --on: var(--fill); } }
 @media (prefers-reduced-motion: reduce) { .er-n.busy::after { animation: turn 3s linear infinite !important; } }
 /* A low window keeps every section in reach */
 @media (max-height: 720px) { .g-in, .g-end { gap: 2px; } .g { height: 46px; } }
