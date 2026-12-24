@@ -204,16 +204,22 @@ function Month({ now, ch, kind, like, late, onPick, onTime, onEnter }) {
 
 /* ---------- what the engine is doing, for all videos ---------- */
 
-// One line per video and step, however many jobs that is, and one per service that holds something up, however many videos wait for it.
+// One line per platform whose numbers do not come in, one per video and step, however many jobs that is, and one per service that holds something up, however many videos wait for it.
 // you: it waits for the person, because it is stuck (bad) or because it is done
 const HOLDS = ['login', 'money', 'limit', 'quota'];
+// What keeps the numbers of a platform from coming in. Without the internet that is one thing, not one per platform. again: a new sign-in helps, otherwise asking once more
+const troubleOf = p => { const t = stateOf(p).trouble; return t && { p, kind: t.kind, again: t.kind === 'login' || t.kind === 'nochannel', text: t.kind === 'login' ? `${WANTS[p]} möchte, dass du dich neu ${S.phone ? 'am Mac ' : ''}anmeldest.` : t.text }; };
+function netErrands() {
+  const l = Object.keys(WANTS).map(troubleOf).filter(Boolean), off = l.filter(t => t.kind === 'offline'), one = (key, ps, bad) => ({ key: 'net ' + key, net: ps, bad, you: true, jobs: [], ready: [] });
+  return [...l.filter(t => t.kind !== 'offline').map(t => one(t.p, [t.p], t)), ...(off.length ? [one('offline', off.map(t => t.p), off.length > 1 ? { ...off[0], text: `Keine Verbindung zu ${off.map(t => PLATFORMS[t.p].name).join(', ').replace(/, ([^,]*)$/, ' und $1')}.` } : off[0])] : [])];
+}
 function errands() {
   const by = new Map(), at = (key, o) => { if (!by.has(key)) by.set(key, { key, jobs: [], ...o }); return by.get(key); }; if (!canEngine()) return [];
   for (const j of S.jobs) {
     const i = j.item && item(j.item), x = isStuck(j) && j.error, svc = x && HOLDS.includes(x.kind) && SIGNS[x.service] && x.service; if (j.item && !i) continue;
     (svc ? at(`${svc} ${x.kind}`, { svc, all: [] }) : at(`${j.item} ${j.step}`, { i, step: j.step })).jobs.push(j); if (svc && i) by.get(`${svc} ${x.kind}`).all.push(i);
   }
-  return [...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, ...(g.all && { all: [...new Set(g.all)] }), bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; });
+  return [...netErrands(), ...[...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, ...(g.all && { all: [...new Set(g.all)] }), bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; })];
 }
 // Where an approval is given that a later step waits for
 const gateStep = text => /Skript/.test(text) ? 'skript' : /Rohschnitt/.test(text) ? 'schnitt' : 'verpackung';
@@ -227,7 +233,13 @@ function openErrand({ i, step, jobs, svc, bad }) {
 // What a service wants, said as what there is to do
 const wish = ({ svc, bad }) => ({ login: S.engine[svc]?.on || (svc === 'bilder' && S.images.on) ? `Zugang bei ${SERVICE[svc]} klären` : `${SERVICE[svc]} verbinden`, money: `Zahlung bei ${SERVICE[svc]} klären`, limit: `Monatslimit für ${SERVICE[svc]} anheben`, quota: `${SERVICE[svc]} ist aufgebraucht` })[bad.error.kind];
 const Small = ({ i }) => html`<span class=${'thumb' + (i.kind === 'clip' ? ' v' : '')}><${Pic} i=${i} pos=${i.pos} /></span>`;
+// The numbers of a platform do not come in. Asking once more happens here in the list, so one sees whether it helped
+function NetErrand({ g, onGo }) {
+  const { net, bad } = g, name = PLATFORMS[bad.p].name, busy = net.some(p => stateOf(p).busy) || (bad.again && !!S.asking), hit = () => { if (bad.again) { onGo(); renew(bad.p); } else net.forEach(p => zentrale.sync(p)); };
+  return html`<li><button class="er er-net" disabled=${busy} onClick=${hit}><span class="who-i bad" style="--s:46px">${bad.kind === 'offline' && net.length > 1 ? html`<${Icon} n="warning-circle" s=${24} />` : html`<${Mark} p=${bad.p} s=${24} />`}</span><span class="er-t"><b>${bad.kind === 'offline' ? 'Zahlen gerade nicht erreichbar' : bad.again ? `Bei ${name} neu anmelden` : `Keine neuen Zahlen von ${name}`}</b><span>${bad.text}</span></span>${busy ? html`<i class="job-spin" />` : html`<span class="pill small">${bad.again ? 'Anmelden' : 'Noch einmal abrufen'}</span>`}</button></li>`;
+}
 function Errand({ g, onGo }) {
+  if (g.net) return html`<${NetErrand} g=${g} onGo=${onGo} />`;
   const { i, now, bad, ready, jobs, svc } = g, j = bad || now || ready.at(-1), step = i && stepsOf(i).find(s => s.id === g.step)?.name, hit = () => { onGo(); openErrand(g); };
   if (svc) return html`<li><button class="er" onClick=${hit}><${Asker} p=${svc} s=${46} bad /><span class="er-t"><b>${wish(g)}</b><span>${bad.error.text}</span>
     ${g.all.length > 0 && html`<span class="er-all">${g.all.slice(0, 4).map(i => html`<${Small} key=${i.id} i=${i} />`)}<em>${g.all.length === 1 ? 'Ein Video wartet darauf' : `${g.all.length} Videos warten darauf`}</em></span>`}</span><span class="pill small">${bad.error.kind === 'login' && !S.engine[svc]?.on ? 'Verbinden' : 'Beheben'}</span></button></li>`;
@@ -239,12 +251,12 @@ function Errand({ g, onGo }) {
 }
 // Stands above "Verbinden" only while there is something. It shows who wants something first, and how many do. The ring turns as long as something is worked on
 function Errands({ hold }) {
-  const l = errands(), asks = sorted(l.filter(g => g.bad), g => g.svc ? 0 : 1), done = l.filter(g => g.you && !g.bad), you = [...asks, ...done], busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
+  const l = errands(), asks = sorted(l.filter(g => g.bad), g => g.svc || g.net ? 0 : 1), done = l.filter(g => g.you && !g.bad), you = [...asks, ...done], busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
   const loose = here().v === 'engine' && l.some(g => !g.i && !g.svc && g.ready.length); useEffect(() => { if (loose) please('jobs', 'seen', null); }, [loose]);
   useEffect(() => { hold('list', open); return () => hold('list', false); }, [open]); useEffect(() => { if (!l.length && open) close(); }, [!l.length]); if (!l.length) return null;
   const says = [you.length && `${you.length} ${you.length > 1 ? 'warten' : 'wartet'} auf dich`, busy.length && `${busy.length} in Arbeit`].filter(Boolean).join(', '), top = you[0] || busy[0];
-  return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${`Die Engine: ${says}`} title=${says} onClick=${flip}><span class=${'er-n' + (asks.length ? ' ask' : done.length ? ' ok' : '') + (busy.length ? ' busy' : '')}><${Asker} p=${top.svc} step=${top.step} s=${34} /><i>${you.length || busy.length}</i></span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
-    ${open && html`<${Pop} by=${by} side="right" label="Was die Engine macht" cls="er-pop" onClose=${() => close()}>${[['Braucht dich', asks, 'ask'], ['Fertig für dich', done, 'ok'], ['In Arbeit', busy, '']].map(([t, l, c]) => l.length > 0 && html`<section key=${t}><h3 class=${c}>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
+  return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${says} title=${says} onClick=${flip}><span class=${'er-n' + (asks.length ? ' ask' : done.length ? ' ok' : '') + (busy.length ? ' busy' : '')}>${top.net ? html`<span class="who-i" style="--s:34px"><${Mark} p=${top.bad.p} s=${18} /></span>` : html`<${Asker} p=${top.svc} step=${top.step} s=${34} />`}<i>${you.length || busy.length}</i></span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
+    ${open && html`<${Pop} by=${by} side="right" label="In Arbeit" cls="er-pop" onClose=${() => close()}>${[['Braucht dich', asks, 'ask'], ['Fertig für dich', done, 'ok'], ['In Arbeit', busy, '']].map(([t, l, c]) => l.length > 0 && html`<section key=${t}><h3 class=${c}>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
 }
 
 /* ---------- guide ---------- */
