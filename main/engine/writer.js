@@ -32,7 +32,7 @@ class GeminiText {
     if (!this.on) throw fault('login', 'Google ist noch nicht verbunden.', { service: 'gemini' });
     const way = wayOf(what, effort), left = way.filter(m => this.free(m)); let last = null;
     const q = { what, system: [system].flat().filter(Boolean), contents: (typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: partsOf(m.content) })), schema, effort, signal, onText };
-    for (const m of left) try { return await this.one(m, q); } catch (e) {
+    for (const m of left) try { return { ...await this.one(m, q), model: m }; } catch (e) {
       // odd: a refusal without a known reason may be about this one model
       last = e; if (e.daily || e.none) this.off.set(m, e.none ? this.clock() + 36e5 : newDay(this.clock())); else if (e.kind !== 'later' && !e.odd) throw Object.assign(e, { service: 'gemini' });
     }
@@ -72,6 +72,7 @@ class Writer {
   // A key that is taken away takes the choice with it
   forget(by) { if (this.mem.get().by === by) this.mem.set({}); }
   state() { return { on: this.on, by: this.by, search: this.search, best: BEST, names: NAMES }; }
-  ask(q) { return (this.by === 'gemini' ? this.google : this[this.by]).ask(q); }
+  // by: when the person has chosen somebody else for this one question
+  ask({ by = this.by, ...q }) { return (by === 'gemini' ? this.google : this[by]).ask(q); }
 }
 module.exports = { Writer, GeminiText, WAYS, NAMES, BEST, wayOf, fits };

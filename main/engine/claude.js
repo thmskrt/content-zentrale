@@ -1,9 +1,10 @@
 // The one way to Claude. Every question goes through ask(): it adds up what it costs, stops at the monthly limit,
 // and turns what can go wrong into sentences. Knows nothing of Electron, so it can be tested.
 const { fault } = require('./fault.js');
-const MODEL = 'claude-opus-5-6', LIMIT = 20;
+const MODEL = 'claude-opus-5-6', LIMIT = 20, CHOICE = { opus: MODEL, sonnet: 'claude-sonnet-5-6', haiku: 'claude-haiku-5-5' };
 // Dollars per million tokens: read, written, read from the cache, put into the cache. platform.claude.com/docs/en/about-claude/pricing, December 2026
-const PRICE = { 'claude-opus-5-6': [4, 20, .2, 5], 'claude-opus-5-5': [4, 20, .2, 5], 'claude-opus-5': [5, 25, .5, 6.25], 'claude-opus-4-8': [5, 25, .5, 6.25] }, SEARCH = .01; // one web search
+const PRICE = { 'claude-opus-5-6': [4, 20, .2, 5], 'claude-opus-5-5': [4, 20, .2, 5], 'claude-opus-5': [5, 25, .5, 6.25], 'claude-opus-4-8': [5, 25, .5, 6.25], 'claude-sonnet-5-6': [2, 10, .1, 2.5], 'claude-sonnet-5-5': [2, 10, .1, 2.5], 'claude-sonnet-5': [2, 10, .2, 2.5], 'claude-haiku-5-5': [.1, .5, .01, .125] }, SEARCH = .01; // one web search
+const BIG = { 'claude-haiku-5-5': [1e5, [.5, 2.5, .05, .625]] }; // from this many tokens in the question on, another price
 const month = t => new Date(t).toLocaleDateString('sv-SE').slice(0, 7);
 
 /* ---------- the shape of an answer ---------- */
@@ -48,20 +49,20 @@ class Claude {
   disconnect() { this.vault.set({}); this.client = null; this.trouble = null; this.tell(); }
   note(usage, model) {
     if (!usage) return 0; const all = usage.iterations?.length ? usage.iterations : [usage]; let usd = 0;
-    for (const u of all) { const [i, o, r, w] = PRICE[u.model || model] || PRICE[MODEL]; usd += ((u.input_tokens || 0) * i + (u.output_tokens || 0) * o + (u.cache_read_input_tokens || 0) * r + (u.cache_creation_input_tokens || 0) * w) / 1e6; }
+    for (const u of all) { const k = u.model || model, much = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), [i, o, r, w] = (much > BIG[k]?.[0] && BIG[k][1]) || PRICE[k] || PRICE[MODEL]; usd += ((u.input_tokens || 0) * i + (u.output_tokens || 0) * o + (u.cache_read_input_tokens || 0) * r + (u.cache_creation_input_tokens || 0) * w) / 1e6; }
     usd += (usage.server_tool_use?.web_search_requests || 0) * SEARCH;
     const m = this.mem.get(), now = month(this.clock()); this.mem.set({ ...m, month: now, usd: (m.month === now ? m.usd || 0 : 0) + usd, calls: (m.month === now ? m.calls || 0 : 0) + 1 }); this.tell(); return usd;
   }
   // what: the name of the task, stands at the end of the system text. system: one text or several, the steady ones first, they are kept in Claude's cache.
   // messages: a text or a whole conversation. schema: then the answer is an object of that shape, otherwise a text. onText(all so far) while it writes.
-  // Answers { value, text, usd, sources }
-  async ask({ what, system = [], messages, schema, effort = 'medium', max = 32000, search = 0, signal, onText }) {
+  // model: 'opus', 'sonnet' or 'haiku' when the person has chosen one. Answers { value, text, usd, sources, model }
+  async ask({ what, system = [], messages, schema, effort = 'medium', max = 32000, search = 0, model: mine, signal, onText }) {
     if (!this.on) throw fault('login', 'Claude ist noch nicht verbunden.', { service: 'claude' });
     if (this.spent >= this.limit) throw fault('limit', `Dein Monatslimit von ${this.limit} $ für Claude ist erreicht.`, { service: 'claude' });
     this.client ||= this.make(this.vault.get().key);
     const steady = [system].flat().filter(Boolean).map(text => ({ type: 'text', text })); if (steady.length) steady.at(-1).cache_control = { type: 'ephemeral' };
-    const body = {
-      model: MODEL, max_tokens: max, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default', system: [...steady, { type: 'text', text: `TASK: ${what}` }],
+    const model = CHOICE[mine] || MODEL, body = { // Haiku knows no fallback
+      model, max_tokens: max, ...(mine !== 'haiku' && { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }), system: [...steady, { type: 'text', text: `TASK: ${what}` }],
       messages: typeof messages === 'string' ? [{ role: 'user', content: messages }] : messages,
       output_config: { effort, ...(schema && { format: { type: 'json_schema', schema } }) }, ...(search && { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: search }] }),
     };
@@ -77,10 +78,10 @@ class Claude {
         const texts = m.content.filter(b => b.type === 'text'), text = schema ? texts.at(-1)?.text || '' : texts.map(b => b.text).join('');
         let value = text; if (schema) try { if (m.stop_reason === 'schema_enforcement_failed') throw 0; value = JSON.parse(text); } catch { if (k < 1) continue; throw fault('later', 'Claude hat unlesbar geantwortet.'); }
         const sources = [...found.values()];
-        return { value, text, usd, sources };
+        return { value, text, usd, sources, model: m.model };
       }
     } catch (e) {
-      const x = e.kind ? e : why(e); if (x.kind === 'stopped' && stream?.currentMessage) this.note(stream.currentMessage.usage, MODEL); // what was written until then is paid as well
+      const x = e.kind ? e : why(e); if (x.kind === 'stopped' && stream?.currentMessage) this.note(stream.currentMessage.usage, model); // what was written until then is paid as well
       this.trouble = ['login', 'money', 'limit'].includes(x.kind) ? { kind: x.kind, text: x.message } : null; if (this.trouble) this.tell(); throw Object.assign(x, { service: 'claude' });
     }
   }

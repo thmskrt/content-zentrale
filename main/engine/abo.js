@@ -10,7 +10,7 @@ const PATHS = ['.local/bin/claude', '.claude/local/claude', '.npm-global/bin/cla
 const MODELS = effort => effort === 'low' ? ['sonnet', 'haiku'] : ['opus', 'sonnet'];
 // Claude Code would rather use a key than the subscription. So none gets through, nor a detour to another provider
 const clean = env => Object.fromEntries(Object.entries(env).filter(([k]) => !/^(ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CODE_ENTRYPOINT|CLAUDE_CODE_SIMPLE|CLAUDECODE$|ELECTRON_|NODE_OPTIONS$)/.test(k)));
-const quoted = p => /^[\w./-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`, at = t => new Date(t).toLocaleString('de-DE', { ...(new Date(t).toDateString() !== new Date().toDateString() && { weekday: 'long' }), hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+const quoted = p => /^[\w./-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`, at = t => { const today = new Date(t).toDateString() === new Date().toDateString(); return (today ? 'um ' : '') + new Date(t).toLocaleString('de-DE', { ...(!today && { weekday: 'long' }), hour: '2-digit', minute: '2-digit' }) + ' Uhr'; };
 // Claude Code takes one message, so a conversation is told in it
 function told(messages) {
   if (typeof messages === 'string') return [{ type: 'text', text: messages }]; const parts = c => typeof c === 'string' ? [{ type: 'text', text: c }] : c.map(({ cache_control, ...b }) => b); if (messages.length === 1) return parts(messages[0].content);
@@ -58,17 +58,18 @@ class Abo {
   }
   // The subscription has nothing left for now
   full(until) { this.until = until > this.clock() ? until : this.clock() + WHILE; this.tell(); return fault('later', `Dein Claude-Abo ist gerade ausgeschöpft. Weiter geht es ${at(this.until)}.`, { service: 'abo', after: this.until - this.clock() }); }
-  async send(bin, { what, system = [], messages, schema, effort = 'medium', search = 0, signal, onText }) {
-    const [model, other] = MODELS(effort), craft = [...[system].flat().filter(Boolean), ...(search ? [`Search the web at most ${search} times.`] : []), `TASK: ${what}`].join('\n\n');
+  // model: the one the person has chosen, 'opus', 'sonnet' or 'haiku'. Then no other takes its place unseen
+  async send(bin, { what, system = [], messages, schema, effort = 'medium', search = 0, model: mine, signal, onText }) {
+    const [model, other] = mine ? [mine] : MODELS(effort), craft = [...[system].flat().filter(Boolean), ...(search ? [`Search the web at most ${search} times.`] : []), `TASK: ${what}`].join('\n\n');
     // No tools, no settings, no connectors, no memory of it: it shall write, and touch nothing on this Mac
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', model, '--fallback-model', other, '--effort', effort, '--system-prompt', craft,
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--model', model, ...(other ? ['--fallback-model', other] : []), '--effort', effort, '--system-prompt', craft,
       '--tools', search ? 'WebSearch' : '', ...(search ? ['--allowedTools', 'WebSearch'] : []), '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', ...(schema ? ['--json-schema', JSON.stringify(schema)] : [])];
-    let text = '', json = '', open = null, end = null, bad = null, resets = 0; const found = new Map();
+    let text = '', json = '', open = null, end = null, bad = null, resets = 0, used = model; const found = new Map();
     const each = m => {
       if (m.type === 'system' && m.subtype === 'init' && m.apiKeySource && m.apiKeySource !== 'none') throw fault('login', 'Claude Code würde einen Schlüssel benutzen statt deines Abos. Melde es mit dem Abo an.');
       if (m.type === 'system' && m.subtype === 'api_retry' && ['rate_limit', 'billing_error'].includes(m.error)) throw this.full(resets); // it would go on trying for minutes
       if (m.type === 'rate_limit_event') { const i = m.rate_limit_info || {}; resets = 1000 * (i.resetsAt || 0); if (i.status === 'rejected' || i.errorCode === 'credits_required' || i.isUsingOverage) throw this.full(resets); } // beyond the subscription it would cost money
-      if (m.type === 'assistant' && m.error) bad = m.error;
+      if (m.type === 'assistant') { if (m.error) bad = m.error; else if (m.message?.model) used = m.message.model; }
       if (m.type === 'user' && search) for (const b of [m.message?.content].flat()) if (b?.type === 'tool_result') for (const [, l] of (typeof b.content === 'string' ? b.content : (b.content || []).map(c => c.text || '').join('\n')).matchAll(/^Links: (\[.+\])\s*$/gm)) try { for (const s of JSON.parse(l)) if (s.url) found.set(s.url, { title: s.title, url: s.url }); } catch {}
       if (m.type === 'result') end = m; if (m.type !== 'stream_event') return; const e = m.event;
       if (e.type === 'content_block_start') { open = e.content_block; if (open.name === 'StructuredOutput') json = ''; }
@@ -83,7 +84,7 @@ class Abo {
     }
     if (end.stop_reason === 'refusal') throw fault('refused', 'Claude möchte dazu nichts schreiben. Formuliere es anders.');
     const value = schema ? end.structured_output : said || text; if (schema ? value == null : !value.trim()) throw fault('later', 'Claude hat unlesbar geantwortet.', { shape: true });
-    return { value, text: schema ? JSON.stringify(value) : value, usd: 0, sources: [...found.values()] };
+    return { value, text: schema ? JSON.stringify(value) : value, usd: 0, sources: [...found.values()], model: used };
   }
 }
 module.exports = { Abo, told, clean, INSTALL };

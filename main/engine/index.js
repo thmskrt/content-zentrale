@@ -1,7 +1,7 @@
 // The engine: from an idea to a finished video, led by the person. This file is the host. It holds what all parts share
 // and hands every question of the page to the part it is meant for. See ENGINE.md for how a part is built.
 const fs = require('node:fs'), path = require('node:path');
-const { fault } = require('./fault.js'), { Claude, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Gemini } = require('./gemini.js'), { Writer } = require('./writer.js'), { Abo } = require('./abo.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), Secs = require('../../app/js/secs.js');
+const { fault } = require('./fault.js'), { Claude, shape } = require('./claude.js'), { Eleven } = require('./eleven.js'), { Gemini } = require('./gemini.js'), { Writer } = require('./writer.js'), { Abo } = require('./abo.js'), { Jobs } = require('./jobs.js'), { Work, newId } = require('./work.js'), { Folder } = require('./folder.js'), { Studio } = require('./studio.js'), { Chats } = require('./chat.js'), { Agent } = require('./agent.js'), Secs = require('../../app/js/secs.js');
 const PARTS = ['teach', 'idea', 'pack', 'script', 'voice', 'scenes', 'film'];
 const GATES = { idee: 'Gib zuerst Idee, Titel und Thumbnail frei.', skript: 'Gib zuerst das Skript frei.', schnitt: 'Gib zuerst den Rohschnitt frei.' };
 const WHO = `You are the content engine inside a private app in which one person makes videos. That person leads: you propose, they take, change or drop. Everything you write for the audience (titles, scripts, writing in pictures) is in the language of the channel, everything you say to the person is in German.
@@ -26,11 +26,11 @@ class Engine {
     this.jobs = new Jobs({ mem: shelf('auftraege'), clock, ...(rest && { rest }), tell: l => say('jobs', l), live: (j, x) => j && say('live', { job: j.id, item: j.item, step: j.step, about: j.about, x }) });
     this.parts = Object.fromEntries(PARTS.map(p => [p, require(`./parts/${p}.js`)(this)])); this.teach = this.parts.teach;
     this.chats = new Chats(this, Object.assign({}, ...Object.values(this.parts).map(p => p.chat || {})));
-    this.jobs.learn({ chat: { lane: 'ki', run: (j, ctx) => this.chats.run(j, ctx) } }); for (const p of Object.values(this.parts)) this.jobs.learn(p.jobs || {});
+    this.agent = new Agent(this); this.jobs.learn({ chat: { lane: 'ki', run: (j, ctx) => this.chats.run(j, ctx) } }); for (const p of Object.values(this.parts)) this.jobs.learn(p.jobs || {});
   }
   start() { this.work.tidy(new Set(this.data.all.items.map(i => i.id))); this.jobs.start(); for (const p of Object.values(this.parts)) p.start?.(); this.moved(); if (this.eleven.on) this.eleven.look().catch(() => {}); }
   leave(ms) { return this.jobs.leave(ms); }
-  end() { this.jobs.end(); this.work.end(); this.studio.end(); }
+  end() { this.jobs.end(); this.agent.end(); this.work.end(); this.studio.end(); }
 
   /* ---------- entries ---------- */
 
@@ -113,6 +113,7 @@ class Engine {
       // Shows the folder of a video, or one file in it, in Finder
       show: (id, file) => { const i = this.item(id); if (!i) return; this.show(file && this.folder.has(i, file) ? this.folder.path(i, file) : this.folder.make(i), !!file); },
     },
+    agent: Object.fromEntries(['all', 'get', 'send', 'again', 'stop', 'take', 'drop', 'undo', 'name', 'move', 'remove', 'project', 'dropProject', 'find'].map(k => [k, (...a) => this.agent.asks[k](...a)])),
     chat: { send: (...a) => this.chats.send(...a), take: (...a) => this.chats.take(...a), drop: (...a) => this.chats.drop(...a) },
     studio: Object.fromEntries(['ready', 'say', 'write', 'done', 'fail'].map(t => [t, (...a) => this.studio.answer(t, ...a)])),
   };
