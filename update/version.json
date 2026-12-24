@@ -1,8 +1,8 @@
 {
-  "version": "1.16.1",
+  "version": "1.16.2",
   "gen": 1,
-  "sha256": "5cbe0f9897b12f438d7d3f101d36ddf3b408cc07fd3ee906eee51cecbb573b9c",
+  "sha256": "9e987af172c33d7af112d5d97a885bb09cde91599a4198e84f5d5add6a408d52",
   "notes": [
-    "Im Chat wählst du jetzt neben dem Modell auch die Denktiefe, und „/model“ öffnet die Auswahl."
+    "Die Denktiefe im Chat ist jetzt ein Schieberegler von „Schneller“ bis „Klüger“."
   ]
 }

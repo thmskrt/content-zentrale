@@ -103,12 +103,15 @@ const Agent = (() => {
   const efforts = () => model() === 'gemini' ? EFFORT.slice(0, 3) : EFFORT, effort = () => { const l = efforts(), k = EFFORT.findIndex(x => x[0] === A.effort); return l[k < 0 ? 1 : Math.min(k, l.length - 1)]; };
   const named = m => m === 'gemini' ? googles() : CLAUDE.find(x => x[0] === m)?.[1];
   const who = () => model() === 'gemini' ? 'Gemini' : 'Claude';
+  // The slider as in Claude: a dot for every step, coloured up to where it stands. The real one lies unseen above it, so mouse, keys and VoiceOver work as always
+  const Deep = ({ l, now, onPick }) => { const k = l.findIndex(x => x[0] === now), z = l.length - 1; return html`<div class="ag-slide" style=${`--k:${k / z}`}><i />${l.map((x, n) => html`<span key=${x[0]} class=${n <= k ? 'on' : ''} style=${`--k:${n / z}`} />`)}<b />
+    <input id="ag-deep" type="range" min="0" max=${z} step="1" value=${k} aria-valuetext=${l[k][1]} onInput=${e => onPick(l[+e.currentTarget.value][0])} /></div>`; };
   function Models() {
     const { open, by, close, flip, room } = usePop(), now = model(), l = choice(), way = through(), g = QUOTA.abo(), [deep, says] = effort(), pick = x => { Object.assign(A, x); keep(); paint(); }; // stays open, there are two things to choose
     const one = (m, name, about) => html`<button type="button" role="menuitemradio" key=${m} data-first=${m === now} aria-checked=${m === now} onClick=${() => pick({ model: m })}><span><b>${name}</b>${about}</span>${m === now && html`<${Icon} n="check" s=${16} />`}</button>`;
     return html`<span ...${room}><button type="button" class="ag-model" ref=${by} aria-haspopup="menu" aria-expanded=${open} aria-label=${`Modell: ${named(now)}, Denktiefe: ${says}`} onClick=${flip}><span>${named(now)}</span><i>${says}</i><${Icon} n="caret-down" s=${12} /></button>
       ${open && html`<${Pop} by=${by} label="Modell und Denktiefe" cls="ag-pop" onClose=${() => close()}>${way && html`<div role="menu"><p>${way === 'abo' ? `Dein Claude-Abo${g?.share ? ', gerade ausgeschöpft' : ''}` : `Mit deinem Schlüssel, ${QUOTA.claude()?.says || ''}`}</p>${claudes().map(([m, n, t]) => one(m, n, t))}</div>`}${l.includes('gemini') && html`<div role="menu"><p>Google, kostenlos</p>${one('gemini', googles(), null)}</div>`}
-        <div role="menu" class="ag-deep"><p>Denktiefe</p>${efforts().map(([e, n]) => html`<button type="button" role="menuitemradio" key=${e} aria-checked=${e === deep} onClick=${() => pick({ effort: e })}><span>${n}</span>${e === deep && html`<${Icon} n="check" s=${16} />`}</button>`)}</div></${Pop}>`}</span>`;
+        <div class="ag-deep"><p><label for="ag-deep">Denktiefe</label><output for="ag-deep">${says}</output></p><${Deep} l=${efforts()} now=${deep} onPick=${e => pick({ effort: e })} /><p aria-hidden="true"><span>Schneller</span><span>Klüger</span></p></div></${Pop}>`}</span>`;
   }
 
   /* ---------- moving about ---------- */
