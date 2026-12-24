@@ -25,19 +25,24 @@ function curveOf(p) {
 
 function Tip({ x, w, children }) { return html`<div class="tip" style=${x > w / 2 ? `right:${w - x + 14}px` : `left:${x + 14}px`}>${children}</div>`; }
 
-function ChartFrame({ title, side, note, table, children }) {
-  const [asTable, setT] = useState(false);
+// head: the figures or the title that belong to it. They stay when the picture turns into a table
+function ChartFrame({ title, head, side, note, table, children }) {
+  const [asTable, setT] = useState(false), flip = table.rows.length > 1;
   return html`<figure class="chart">
-    <figcaption>${title && html`<h2>${title}</h2>`}${side}${table.rows.length > 1 && html`<button class="quiet" aria-pressed=${asTable} onClick=${() => setT(!asTable)}>${asTable ? 'Als Grafik' : 'Als Tabelle'}</button>`}</figcaption>
+    <figcaption>${title && html`<h2>${title}</h2>`}${head}${(side || flip) && html`<div class="chart-r">${side}${flip && html`<button class="quiet" aria-pressed=${asTable} onClick=${() => setT(!asTable)}>${asTable ? 'Als Grafik' : 'Als Tabelle'}</button>`}</div>`}</figcaption>
     ${asTable ? html`<div class="tbl" tabindex="0"><table><thead><tr>${table.head.map(t => html`<th scope="col">${t}</th>`)}</tr></thead><tbody>${table.rows.map(r => html`<tr>${r.map((t, k) => k ? html`<td>${t}</td>` : html`<th scope="row">${t}</th>`)}</tr>`)}</tbody></table></div>` : children}
     ${note && !asTable && html`<p class="chart-note">${note}</p>`}
   </figure>`;
 }
 
+// The figures above a chart. The one the curve shows stands large, the others wait beside it. list: [id, name, figure, small print]
+const Facts = ({ label, list, on, onPick }) => html`<div class="facts" role="group" aria-label=${label}>${list.map(([id, name, big, sub]) => html`<button key=${id} class="fact" aria-pressed=${id === on} data-card=${S.phone ? 'fact-' + id : null} onClick=${() => S.phone ? act(() => onPick(id), 'move') : onPick(id)}><span>${name}</span><b style=${`--len:${String(big).length}`}>${big}</b><em>${sub || ' '}</em></button>`)}</div>`;
+
+let shades = 0; // every chart fades out by its own gradient, one taken away must not leave another without
 // One line over time. rows: { d, v, p? }, p is the same day one period earlier.
 // goal: { v, at, label } draws the target and a dashed way there.
 function LineChart({ rows, fmt, prev, marks = [], goal, label, dots, height = 340 }) {
-  const [ref, w] = useWidth(), [k, setK] = useState(null);
+  const [ref, w] = useWidth(), [k, setK] = useState(null), [shade] = useState(() => 'shade' + ++shades);
   const small = w < 560, H = small ? 260 : height, T = 14, B = marks.length ? 66 : 30;
   const t0 = +rows[0].d, tN = +rows.at(-1).d, tEnd = goal?.at ? Math.max(tN, +goal.at) : tN, span = Math.max(tEnd - t0, DAY);
   const ticks = scale(Math.max(...rows.map(r => Math.max(r.v, r.p || 0)), goal ? goal.v * 1.02 : 0)), top = ticks.at(-1);
@@ -48,21 +53,21 @@ function LineChart({ rows, fmt, prev, marks = [], goal, label, dots, height = 34
   const days = Math.round(span / DAY), every = Math.max(1, Math.ceil(days / (small ? 3 : 6))), dates = []; for (let d = 0; d <= (rows.length > 1 ? days : 0); d += every) dates.push(addDays(rows[0].d, d));
   const mw = small ? 30 : 48, mh = mw * 9 / 16;
   const peak = prev && rows.reduce((a, r, j) => (r.p || 0) > (rows[a].p || 0) ? j : a, 0);
-  const here = cur && marks.filter(m => +midnight(m.d) === +midnight(cur.d));
+  const here = cur && marks.filter(m => +midnight(m.d) === +midnight(cur.d)), at = cur ? pts[k] : last;
   return html`<div class="plot" ref=${ref} style=${`height:${H}px`}>${w > 0 && html`
     <svg width=${w} height=${H} role="img" aria-label=${label} tabindex="0" onPointerMove=${move} onPointerDown=${move} onPointerLeave=${() => setK(null)} onKeyDown=${keys} onBlur=${() => setK(null)}>
       ${ticks.map(v => html`<line class="grid" x1="0" x2=${w} y1=${Y(v)} y2=${Y(v)} />`)}<line class="base" x1="0" x2=${w} y1=${base} y2=${base} />
-      ${rows.length > 1 && html`<path class="area" d=${curveOf(pts) + `L${last[0]} ${base}L${pts[0][0]} ${base}Z`} />`}
+      ${rows.length > 1 && html`<linearGradient id=${shade} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".2" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient><path class="area" style=${`fill:url(#${shade})`} d=${curveOf(pts) + `L${last[0]} ${base}L${pts[0][0]} ${base}Z`} />`}
+      ${marks.map(m => { const n = rows.findIndex(r => +midnight(r.d) === +midnight(m.d)); return n >= 0 && html`<line class="stem" x1=${pts[n][0]} x2=${pts[n][0]} y1=${pts[n][1]} y2=${base} />`; })}
       ${prev && html`<path class="line prev" d=${curveOf(rows.map(r => [X(r.d), Y(r.p || 0)]))} />`}
       ${goal && html`<line class="goal" x1="0" x2=${w} y1=${Y(goal.v)} y2=${Y(goal.v)} />${goal.at && html`<path class="line way" d=${`M${last[0]} ${last[1]}L${X(goal.at)} ${Y(goal.v)}`} /><circle class="dot ring" cx=${X(goal.at)} cy=${Y(goal.v)} r="5" />`}`}
-      ${rows.length > 1 && html`<path class="line" d=${curveOf(pts)} />`}
+      ${rows.length > 1 && html`<path class="line now" pathLength="1" d=${curveOf(pts)} />`}
       ${ticks.map(v => html`<text class="tick" x="0" y=${Y(v) - 6}>${fmt(v)}</text>`)}
       ${prev && html`<text class="tick" x=${Math.min(w - 30, Math.max(30, X(rows[peak].d)))} y=${Y(rows[peak].p || 0) - 9} text-anchor="middle">${prev.toLowerCase()}</text>`}
       ${goal && html`<text class="goal-t" x=${goal.at ? Math.max(X(goal.at) - 12, 120) : w - 4} y=${Y(goal.v) - 10} text-anchor="end">${goal.label}</text>`}
       ${dates.map(d => html`<text class="tick" x=${X(d)} y=${H - 6} text-anchor=${X(d) < 24 ? 'start' : X(d) > w - 28 ? 'end' : 'middle'}>${fShort(d)}</text>`)}
-      ${cur ? html`<line class="cross" x1=${pts[k][0]} x2=${pts[k][0]} y1=${T} y2=${base} /><circle class="dot" cx=${pts[k][0]} cy=${pts[k][1]} r="5.5" />` : html`<circle class="dot" cx=${last[0]} cy=${last[1]} r="5" />`}
-      ${dots && pts.map(p => html`<circle class="dot" cx=${p[0]} cy=${p[1]} r="4" />`)}
-    </svg>
+      ${cur && html`<line class="cross" x1=${at[0]} x2=${at[0]} y1=${T} y2=${base} />`}${dots && pts.map(p => html`<circle class="dot" cx=${p[0]} cy=${p[1]} r="4" />`)}
+    </svg><i class="ball" aria-hidden="true" style=${`translate:${at[0].toFixed(1)}px ${at[1].toFixed(1)}px`} />
     ${marks.map(m => { const x = Math.min(w - mw, Math.max(0, X(m.d) - mw / 2)); return html`<button key=${m.i.id} class="mark" style=${`left:${x}px;top:${base + 7}px;width:${mw}px;height:${mh}px`} aria-label=${`${m.i.title}, erschienen am ${fDate(m.d)}`} onClick=${e => openVideo(m.i.id)} onPointerEnter=${() => { const n = rows.findIndex(r => +midnight(r.d) === +midnight(m.d)); if (n >= 0) setK(n); }} onPointerLeave=${() => setK(null)}><${Pic} i=${m.i} /></button>`; })}
     ${cur && html`<${Tip} x=${pts[k][0]} w=${w}><b>${fmt(cur.v)}</b><span>${fDay(cur.d)}</span>${prev && cur.p != null && html`<span>${prev}: ${fmt(cur.p)}</span>`}${here?.map(m => html`<em>${m.i.title}</em>`)}</${Tip}>`}`}
   </div>`;

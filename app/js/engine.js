@@ -34,8 +34,8 @@ zentrale.on('live', ({ job, x }) => { S.live[job] = x; draw(); });
 
 /* ---------- small things every step uses ---------- */
 
-// The pen: lets the engine write something. what it does is said by the label
-const Pen = ({ label, busy, onClick, disabled }) => html`<button type="button" class=${'pen' + (busy ? ' busy' : '')} aria-label=${label} title=${label} disabled=${disabled || busy} onClick=${onClick}><${Icon} n="pen-nib" s=${20} /></button>`;
+// The pen: lets the engine write something. What it does is said by the label, or by the button itself (says) where it stands alone
+const Pen = ({ label, says, busy, onClick, disabled }) => html`<button type="button" class=${'pen' + (busy ? ' busy' : '') + (says ? ' says' : '')} aria-label=${label} title=${label} disabled=${disabled || busy} onClick=${onClick}><${Icon} n="pen-nib" s=${says ? 18 : 20} />${says}</button>`;
 
 const SERVICE = { claude: 'Claude', eleven: 'ElevenLabs', gemini: 'Google', bilder: 'Cloudflare' };
 // How a job is doing, in one line: what happens right now, or what it is waiting for and the way out
@@ -124,37 +124,38 @@ function Chat({ i, step, about = null, onAbout, Offer, hints = [] }) {
         <div class="grow"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id="chat-in" rows="1" aria-label="Was soll anders werden?" placeholder=${n ? 'Antworten' : 'Was soll anders werden?'} value=${text} onInput=${e => put(e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(text); } }} /></div>
         <button class="round light" aria-label="Senden" disabled=${!text.trim()}><${Icon} n="arrow-up" s=${18} /></button></form>
       ${!n && hints.length > 0 && html`<ul class="hints">${hints.map(t => html`<li key=${t}><button onClick=${() => { put(t); document.getElementById('chat-in')?.focus(); }}>${t}</button></li>`)}</ul>`}`}
+    <${Quotas} uses=${USES[step] || []} />
   </aside>`;
 }
 
 /* ---------- what stands in a step ---------- */
 
-// Every step of a video registers itself here from its own file: { Panel, Stage?, Pick?, Aside? }
-// Panel: the tool below the picture. Stage: takes the place of the big picture. Pick: controls on it. Aside: what stands beside the tool, the queue otherwise
+// Every step of a video registers itself here from its own file: { Panel, Stage?, Pick?, Aside?, wide? }
+// Panel: the tool below the picture. Stage: takes the place of the picture. Pick: controls on it. Aside: the conversation beside the tool, the queue otherwise. wide: the tool has two halves of its own
 const DESKS = {};
 
 /* ---------- connecting ---------- */
 
 const PLACES = {
-  gemini: { name: 'Google AI Studio', icon: 'user-sound', does: 'Titel, Skript, Gespräche und Stimme, kostenlos', title: 'Google schreibt und spricht.', about: 'Gemini 4 Hydrogen schreibt Titel, Skripte und Gespräche, eine Stimme von Google spricht sie ein. Kostenlos bis zu einer Tagesmenge, die Google festlegt. Danach hilft ein einfacheres Modell aus, oder es geht am nächsten Tag von selbst weiter. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit AIza oder AQ.',
+  gemini: { name: 'Google AI Studio', icon: 'user-sound', does: 'Schreibt und spricht, kostenlos', title: 'Google schreibt und spricht.', about: 'Gemini 4 Hydrogen schreibt Titel, Skripte und Gespräche, eine Stimme von Google spricht sie ein. Kostenlos bis zu einer Tagesmenge, die Google festlegt. Danach hilft ein einfacheres Modell aus, oder es geht am nächsten Tag von selbst weiter. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit AIza oder AQ.',
     steps: [['Schlüssel erstellen', 'Melde dich mit deinem Google-Konto an, wähle „API-Schlüssel erstellen“ und kopiere ihn. Eine Zahlungsart brauchst du nicht.', 'https://aistudio.google.com/api-keys']] },
-  claude: { name: 'Claude', icon: 'pen-nib', does: 'Schreibt auf Wunsch statt Google, kostenpflichtig', title: 'Claude schreibt mit.', about: 'Titel, Skripte und alle Gespräche kommen dann von Claude, über deinen eigenen Zugang. Bezahlt wird nach Verbrauch, ein ganzes Video kostet ungefähr zwei bis vier Dollar. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk-ant-',
+  claude: { name: 'Claude', icon: 'pen-nib', does: 'Schreibt auf Wunsch, kostenpflichtig', title: 'Claude schreibt mit.', about: 'Titel, Skripte und alle Gespräche kommen dann von Claude, über deinen eigenen Zugang. Bezahlt wird nach Verbrauch, ein ganzes Video kostet ungefähr zwei bis vier Dollar. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk-ant-',
     steps: [['Konto anlegen und Guthaben aufladen', 'Das ist ein eigenes Konto bei Anthropic, unabhängig von deinem Claude-Abo. Fünf Dollar reichen für den Anfang.', 'https://platform.claude.com/settings/billing'], ['Schlüssel erstellen', 'Wähle „Create Key“, nenne ihn „Content-Zentrale“ und kopiere ihn. Er wird nur einmal gezeigt.', 'https://platform.claude.com/settings/keys']] },
-  eleven: { name: 'ElevenLabs', icon: 'waveform', does: 'Musik und Geräusche, auf Wunsch auch Stimmen', title: 'ElevenLabs macht Musik und Geräusche.', about: 'Von dort kommen die Musik und die Geräusche, auf Wunsch auch andere Stimmen. Für Videos, mit denen du Geld verdienst, brauchst du mindestens den Tarif „Starter“. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk_',
+  eleven: { name: 'ElevenLabs', icon: 'waveform', does: 'Musik, Geräusche und Stimmen', title: 'ElevenLabs macht Musik und Geräusche.', about: 'Von dort kommen die Musik und die Geräusche, auf Wunsch auch andere Stimmen. Für Videos, mit denen du Geld verdienst, brauchst du mindestens den Tarif „Starter“. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk_',
     steps: [['Konto anlegen', 'Mit dem kostenlosen Tarif kannst du Stimmen ausprobieren, Musik gibt es erst ab „Starter“.', 'https://elevenlabs.io/app/subscription'], ['Schlüssel erstellen', 'Wähle „Create API Key“. Erlaube Text to Speech, Sound Effects, Music Generation und Voices (Read), dazu User (Read) für das Guthaben.', 'https://elevenlabs.io/app/settings/api-keys']] },
 };
 const euro = n => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' $';
 const placeSays = p => { const g = S.engine[p] || {}; return !g.on ? PLACES[p].does : g.trouble ? g.trouble.text : p === 'claude' ? `${euro(g.spent)} diesen Monat` : g.plan ? `${num(g.plan.of - g.plan.used)} Zeichen übrig` : p === 'gemini' ? QUOTA.hydrogen().says : 'Verbunden'; };
-const EngineLinks = ({ pick }) => canEngine() && Object.entries(PLACES).map(([p, x]) => html`<li key=${p}><${Icon} n=${x.icon} s=${24} /><div><h2>${x.name}</h2><p>${placeSays(p)}</p></div><button class=${'pill small' + (S.engine[p]?.on && S.engine[p].trouble?.kind !== 'login' ? ' ghost' : '')} onClick=${() => pick(p)}>${S.engine[p]?.on ? 'Ansehen' : 'Verbinden'}</button></li>`);
+const EngineLinks = ({ pick }) => canEngine() && Object.entries(PLACES).map(([p, x]) => html`<${LinkRow} key=${p} on=${S.engine[p]?.on} bad=${S.engine[p]?.trouble?.kind === 'login'} sign=${html`<${Icon} n=${x.icon} s=${22} />`} name=${x.name} says=${placeSays(p)} to=${pick(p)} />`);
 function ConnectPlace({ p }) {
   const x = PLACES[p], g = S.engine[p] || {}, [key, setKey] = useState(''), [again, setAgain] = useState(false), [busy, setBusy] = useState(false), [limit, setLimit] = useState(null), t = g.trouble, id = 'key-' + p;
   const link = e => { e.preventDefault(); if (busy || !key.trim()) return; setBusy(true); engine(p, 'connect', key).then(() => { setKey(''); setAgain(false); toast(`${x.name} ist verbunden.`); }, say).finally(() => setBusy(false)); };
   const cap = e => { const n = parseNum(e.currentTarget.value); setLimit(null); if (n >= 0) please('claude', 'limit', n); };
-  if (g.on && !again) return html`<section class="connect done"><h1>${t?.kind === 'login' ? `${x.name} braucht einen neuen Schlüssel.` : `${x.name} ist verbunden.`}</h1><p>${t ? t.text : p === 'eleven' && g.plan ? `${num(g.plan.used)} von ${num(g.plan.of)} Zeichen verbraucht${g.plan.until ? `, neu ab ${fDate(g.plan.until)}` : ''}.` : p === 'claude' ? `Diesen Monat bisher ${euro(g.spent)}.` : p === 'gemini' ? `Texte mit ${S.engine.writer.names[S.engine.writer.best]}: ${QUOTA.hydrogen().says}. Stimme: ${QUOTA.gemini().says}. Neu gezählt wird morgens um neun.` : ''}</p>
+  if (g.on && !again) return html`<section class="connect done"><${Medal} on=${t?.kind !== 'login'}><${Icon} n=${x.icon} s=${38} /></${Medal}><h1>${t?.kind === 'login' ? `${x.name} braucht einen neuen Schlüssel.` : `${x.name} ist verbunden.`}</h1><p>${t ? t.text : p === 'eleven' && g.plan ? `${num(g.plan.used)} von ${num(g.plan.of)} Zeichen verbraucht${g.plan.until ? `, neu ab ${fDate(g.plan.until)}` : ''}.` : p === 'claude' ? `Diesen Monat bisher ${euro(g.spent)}.` : p === 'gemini' ? `Texte mit ${S.engine.writer.names[S.engine.writer.best]}: ${QUOTA.hydrogen().says}. Stimme: ${QUOTA.gemini().says}. Neu gezählt wird morgens um neun.` : ''}</p>
     ${p === 'claude' && html`<p class="cap"><label for="cap">Höchstens im Monat</label><input id="cap" inputmode="decimal" value=${limit ?? nfs.format(g.limit)} onInput=${e => setLimit(e.currentTarget.value)} onChange=${cap} /><span>Dollar. Dann hält die Engine an und fragt dich.</span></p>`}
     ${(p === 'gemini' || p === 'claude') && S.engine.gemini.on && S.engine.claude.on && html`<div class="cap who"><span>Es schreibt</span><${Seg} label="Wer schreibt" value=${writerPlace()} options=${[['gemini', 'Google, kostenlos'], ['claude', 'Claude']]} onPick=${k => please('writer', 'choose', k)} /></div>`}
     <footer><button class="pill" data-focus onClick=${t?.kind === 'login' ? () => setAgain(true) : closeSheet}>${t?.kind === 'login' ? 'Schlüssel erneuern' : 'Fertig'}</button>${t?.kind !== 'login' && html`<button class="pill ghost" onClick=${() => setAgain(true)}>Neuer Schlüssel</button>`}<button class="quiet" onClick=${() => { please(p, 'off'); closeSheet(); }}>Trennen</button></footer></section>`;
-  return html`<section class="connect"><h1>${x.title}</h1><p>${x.about}</p>
+  return html`<section class="connect"><${Medal}><${Icon} n=${x.icon} s=${26} /></${Medal}><h1>${x.title}</h1><p>${x.about}</p>
     <ol>${x.steps.map(([h, t, to]) => html`<li key=${h}><div><h2>${h}</h2><p>${t}</p></div><${Out2} to=${to}>Öffnen</${Out2}></li>`)}
       <li class="drop keys"><form onSubmit=${link}><h2>Schlüssel einsetzen</h2><div><label for=${id}><span class="sr">Schlüssel</span><input id=${id} type="password" autocomplete="off" spellcheck=${false} placeholder=${x.field} value=${key} onInput=${e => setKey(e.currentTarget.value)} /></label><button class="pill" disabled=${!key.trim() || busy}>${busy ? 'Wird geprüft' : 'Verbinden'}</button></div></form></li></ol></section>`;
 }

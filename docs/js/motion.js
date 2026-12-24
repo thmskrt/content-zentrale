@@ -153,3 +153,16 @@ function Lens({ pick = '[aria-pressed="true"]', at }) {
   useEffect(() => { let first = true; const o = new ResizeObserver(() => { if (first) { first = false; return; } place(true); }); o.observe(ref.current.parentElement); return () => o.disconnect(); }, []);
   return html`<i class="lens" ref=${ref} aria-hidden="true" />`;
 }
+
+/* ---------- the light over dark ground ---------- */
+
+// It goes where the pointer is, a little behind it, and returns to its place when the pointer leaves (.lit in app.css). It has a layer of its own only while it is away, so that pages at rest and pages that slide stay light
+(() => {
+  const lights = new WeakMap(); let on = null;
+  const of = el => { let g = lights.get(el); if (!g) lights.set(el, g = Motion.group({ x: 0, y: 0 }, { rest: .4, on: v => { el.style.setProperty('--lx', v.x.toFixed(1) + 'px'); el.style.setProperty('--ly', v.y.toFixed(1) + 'px'); el.toggleAttribute('data-near', !!(v.x || v.y)); } })); return g; };
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || Motion.still.matches) return; const el = e.target.closest?.('.lit') || null;
+    if (on && on !== el && on.isConnected) of(on).to({ x: 0, y: 0 }, { response: 1.2, damping: 1 }); on = el; if (!el) return;
+    const r = el.getBoundingClientRect(); of(el).to({ x: e.clientX - r.x - r.width * .78, y: e.clientY - r.y }, { response: .5, damping: 1 });
+  }, { passive: true });
+})();

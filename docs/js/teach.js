@@ -151,7 +151,7 @@ function Rules({ c, l }) {
   const learns = S.jobs.find(j => j.kind === 'lernen' && j.about === c.id && isStuck(j));
   const off = r => engine('teach', 'unrule', c.id, r.id).then(() => toast('Regel gelöscht', () => please('teach', 'rule', c.id, r, l.indexOf(r))), say);
   return html`<form class="t-add" onSubmit=${add}><label class="sr" for="t-rule">Neue Regel</label><input id="t-rule" autocomplete="off" maxlength="300" placeholder="Neue Regel, ein Satz genügt" value=${b.rule} onInput=${e => { b.rule = e.currentTarget.value; draw(); }} /><button class="round" aria-label="Regel hinzufügen" title="Hinzufügen" disabled=${!b.rule.trim()}><${Icon} n="plus" s=${20} /></button></form>${learns && html`<div class="jobs"><${JobLine} j=${learns} /></div>`}
-    ${l.length ? html`<ul class="t-rules">${[...l].reverse().map(r => html`<li key=${r.id} class=${lit === r.id ? 'lit' : null}><${Line} id=${'t-r-' + r.id} label="Regel" value=${r.text} onSave=${text => text ? please('teach', 'rule', c.id, { id: r.id, text }) : off(r)} /><${Areas} l=${r.for} onPick=${l => please('teach', 'rule', c.id, { id: r.id, for: l })} /><button class="t-x" aria-label=${`Regel „${r.text}“ löschen`} title="Löschen" onClick=${() => off(r)}><${Icon} n="x" s=${15} /></button></li>`)}</ul>`
+    ${l.length ? html`<ul class="t-rules">${[...l].reverse().map(r => html`<li key=${r.id} class=${lit === r.id ? 't-new' : null}><${Line} id=${'t-r-' + r.id} label="Regel" value=${r.text} onSave=${text => text ? please('teach', 'rule', c.id, { id: r.id, text }) : off(r)} /><${Areas} l=${r.for} onPick=${l => please('teach', 'rule', c.id, { id: r.id, for: l })} /><button class="t-x" aria-label=${`Regel „${r.text}“ löschen`} title="Löschen" onClick=${() => off(r)}><${Icon} n="x" s=${15} /></button></li>`)}</ul>`
       : html`<p class="hint">Noch keine. Schreib selbst eine, oder rede und bewerte in deinen Videos: Was sich dort wiederholt, schlägt die Engine hier vor, und erst dein Ja macht es zur Regel.</p>`}`;
 }
 
@@ -218,7 +218,7 @@ return function EnginePage() {
     <header class="page-head tall"><h1>Engine</h1><p>Bring ihr bei, wie dein Kanal sein soll. Alles auf dieser Seite gilt ab ihrem nächsten Vorschlag. Wie man eine Geschichte erzählt, weiß sie schon, und wo ihr verschiedener Meinung seid, hast du recht.</p></header>
     ${s.offers.length > 0 && html`<${Offers} c=${c} l=${s.offers} />`}
     <${Part} id="style" title="Stil">${['vibe', 'who', 'tone', 'tell', 'never'].map(k => html`<${Word} key=${k} c=${c} k=${k} />`)}
-      <div class="t-word t-lang"><label for="t-lang">Sprache der Videos</label><span><select id="t-lang" value=${s.lang} onChange=${e => please('teach', 'lang', c.id, e.currentTarget.value)}>${s.langs.map(([k, name]) => html`<option key=${k} value=${k} selected=${k === s.lang}>${name}</option>`)}</select><${Icon} n="caret-down" s=${14} /></span></div></${Part}>
+      <div class="t-word t-lang"><label for="t-lang">Sprache der Videos</label><select id="t-lang" value=${s.lang} onChange=${e => please('teach', 'lang', c.id, e.currentTarget.value)}>${s.langs.map(([k, name]) => html`<option key=${k} value=${k} selected=${k === s.lang}>${name}</option>`)}</select></div></${Part}>
     <${Part} id="feed" title="Beispiele">${b.plan && html`<${Plan} c=${c} />`}<${Give} c=${c} empty=${!s.feed.length} /><${Pieces} c=${c} l=${s.feed} /></${Part}>
     <${Part} id="rules" title="Regeln"><${Rules} c=${c} l=${s.rules} /></${Part}>
     <${Part} id="probe" title="Probe" side=${html`<${Quotas} uses=${['writer']} />`}><${Probe} c=${c} s=${s} /></${Part}>

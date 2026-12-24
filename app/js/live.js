@@ -109,10 +109,10 @@ const CONSOLE = 'https://console.cloud.google.com/';
 
 // Google wants everyone who reads their numbers with an own app to register it once. The way there, step by step.
 function Connect({ onSkip }) {
-  if (S.phone) return html`<${AtMac} name="YouTube" onSkip=${onSkip} />`;
+  if (S.phone) return html`<${AtMac} p="yt" onSkip=${onSkip} />`;
   const file = useRef(), [over, setOver] = useState(false), y = S.yt;
   const take = async f => { if (!f) return; try { if (f.size > 1e5) throw new Error('Das ist nicht die Datei von Google. Sie heißt client_secret_….json.'); await zentrale.client(await f.text()); } catch (e) { say(e); } };
-  if (y.client) return html`<section class="connect done"><h1>Noch einmal anmelden, dann läuft es.</h1>
+  if (y.client) return html`<section class="connect done"><${Medal}><${Mark} p="yt" s=${34} /></${Medal}><h1>Noch einmal anmelden, dann läuft es.</h1>
     <p>Dein Browser öffnet sich. Wähle dort das Konto deines Kanals und erlaube beide Zugriffe. Google warnt vor einer nicht überprüften App, das ist deine eigene: „Erweitert“ oder „Weiter“ führt dich durch. Solange dein Zugang bei Google im Testmodus ist, fragt es alle sieben Tage neu.</p>
     <footer><button class="pill" disabled=${S.asking} onClick=${signIn}>${S.asking ? 'Warte auf deinen Browser' : 'Mit Google anmelden'}</button>${S.asking && html`<button class="pill ghost" onClick=${signIn}>Browser noch einmal öffnen</button>`}<button class="quiet" onClick=${() => file.current.click()}>Andere Datei wählen</button></footer>
     <input ref=${file} type="file" accept=".json,application/json" class="sr" tabindex="-1" aria-hidden="true" onChange=${e => { take(e.currentTarget.files[0]); e.currentTarget.value = ''; }} /></section>`;
@@ -122,7 +122,7 @@ function Connect({ onSkip }) {
     ['Dich selbst eintragen', 'App-Name und deine E-Mail genügen, als Zielgruppe „Extern“. Danach unter „Zielgruppe“ deine eigene Adresse als Testnutzer hinzufügen.', CONSOLE + 'auth/overview'],
     ['Zugang erstellen', 'Anwendungstyp „Desktop-App“, dann „JSON herunterladen“.', CONSOLE + 'auth/clients/create'],
   ];
-  return html`<section class="connect"><h1>Deine Zahlen, von selbst aktuell.</h1><p>Einmal einrichten, etwa zehn Minuten. Danach holt die Zentrale jede Stunde den neuen Stand direkt von YouTube.</p>
+  return html`<section class="connect"><${Medal}><${Mark} p="yt" s=${24} /></${Medal}><h1>Deine Zahlen, von selbst aktuell.</h1><p>Einmal einrichten, etwa zehn Minuten. Danach holt die Zentrale jede Stunde den neuen Stand direkt von YouTube.</p>
     <ol>${steps.map(([t, d, to]) => html`<li key=${t}><div><h2>${t}</h2><p>${d}</p></div><${Out2} to=${to}>Öffnen</${Out2}></li>`)}
       <li class=${'drop' + (over ? ' over' : '')} onDragOver=${e => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${e => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}><div><h2>Datei hier ablegen</h2><p>Sie heißt client_secret_….json und bleibt verschlüsselt auf diesem Mac.</p></div>
         <button type="button" class="pill small" onClick=${() => file.current.click()}>Datei wählen</button><input ref=${file} type="file" accept=".json,application/json" class="sr" tabindex="-1" aria-hidden="true" onChange=${e => { take(e.currentTarget.files[0]); e.currentTarget.value = ''; }} /></li></ol>
@@ -147,11 +147,11 @@ const NET = {
     ] },
 };
 function ConnectNet({ p, onSkip }) {
-  if (S.phone) return html`<${AtMac} name=${PLATFORMS[p].name} onSkip=${onSkip} />`;
+  if (S.phone) return html`<${AtMac} p=${p} onSkip=${onSkip} />`;
   const n = NET[p], y = S.yt.net[p] || {}, name = PLATFORMS[p].name, [f, setF] = useState({}), [again, setAgain] = useState(false), full = n.fields.every(([k]) => f[k]?.trim());
-  if (y.client && p === 'tt' && !again) return html`<section class="connect done"><h1>Noch einmal erlauben, dann läuft es.</h1><p>Dein Browser öffnet sich. Melde dich mit dem Konto an, das du als „Target user“ eingetragen hast, und erlaube alle Zugriffe.</p>
+  if (y.client && p === 'tt' && !again) return html`<section class="connect done"><${Medal}><${Mark} p=${p} s=${34} /></${Medal}><h1>Noch einmal erlauben, dann läuft es.</h1><p>Dein Browser öffnet sich. Melde dich mit dem Konto an, das du als „Target user“ eingetragen hast, und erlaube alle Zugriffe.</p>
     <footer><button class="pill" disabled=${S.asking === p} onClick=${() => link(p)}>${S.asking === p ? 'Warte auf deinen Browser' : 'Mit TikTok anmelden'}</button>${S.asking === p && html`<button class="pill ghost" onClick=${() => link(p)}>Browser noch einmal öffnen</button>`}<button class="quiet" onClick=${() => setAgain(true)}>Andere Schlüssel einsetzen</button></footer></section>`;
-  return html`<section class="connect"><h1>${name}, von selbst aktuell.</h1><p>Einmal einrichten, etwa ${p === 'tt' ? 'zehn' : 'fünfzehn'} Minuten. Danach holt die Zentrale jede Stunde Follower, Aufrufe und Likes aller Clips direkt von ${name}.</p>
+  return html`<section class="connect"><${Medal}><${Mark} p=${p} s=${24} /></${Medal}><h1>${name}, von selbst aktuell.</h1><p>Einmal einrichten, etwa ${p === 'tt' ? 'zehn' : 'fünfzehn'} Minuten. Danach holt die Zentrale jede Stunde Follower, Aufrufe und Likes aller Clips direkt von ${name}.</p>
     <ol>${n.steps.map(([t, d, to]) => html`<li key=${t}><div><h2>${t}</h2><p>${d}</p></div>${to && html`<${Out2} to=${to}>Öffnen</${Out2}>`}</li>`)}
       <li class="drop keys"><form onSubmit=${e => { e.preventDefault(); if (full) link(p, f); }}><h2>${n.last}</h2><p>${n.lastText}</p>
         <div>${n.fields.map(([k, t]) => html`<label key=${k} for=${'key-' + k}><span class="sr">${t}</span><input id=${'key-' + k} type="password" autocomplete="off" spellcheck=${false} placeholder=${t} value=${f[k] || ''} onInput=${e => setF({ ...f, [k]: e.currentTarget.value })} /></label>`)}<button class="pill" disabled=${!full || S.asking === p}>${S.asking === p ? (p === 'tt' ? 'Warte auf deinen Browser' : 'Wird geprüft') : 'Verbinden'}</button></div></form></li></ol>
@@ -167,16 +167,19 @@ function Fresh({ p = 'yt' }) {
   return html`<p class="fresh" role="status">${t ? html`<b>${t.kind === 'login' ? `${WANTS[p]} möchte, dass du dich neu ${S.phone ? 'am Mac ' : ''}anmeldest.` : t.text}</b> ` : ''}${y.busy ? 'Neue Zahlen werden geladen.' : `Abgerufen ${dayDiff(at0) === 0 ? 'heute' : when(at0).toLowerCase()} um ${fTime(at0)}.`}${last && !y.busy ? ` YouTube liefert die Tageswerte bis zum ${fDate(last.d)}.` : ''}
     ${S.phone ? null : t?.kind === 'login' ? html`<button class="pill small" disabled=${!!S.asking} onClick=${() => renew(p)}>Anmelden</button>` : html`<button class="quiet" disabled=${y.busy} onClick=${() => zentrale.sync(p)}>Aktualisieren</button>`}</p>`;
 }
+// One place in the list. bad: it does not work until something is done there
+const LinkRow = ({ on, bad, sign, name, says, to }) => { const inner = html`<${Medal} on=${on && !bad}>${sign}</${Medal}><span><b>${name}</b><em>${says}</em></span>`; return html`<li class=${bad ? 'bad' : null}>${to ? html`<button type="button" onClick=${to}>${inner}<${Icon} n="caret-right" s=${16} /></button>` : html`<div>${inner}</div>`}</li>`; };
 function ConnectSheet() {
-  const p = S.sheet.p, y = p && !PLACES[p] && stateOf(p), pick = p => { S.sheet = { type: 'connect', p }; draw(); };
-  if (!p) return html`<${Sheet} label="Verbindungen" cls="connect-sheet"><section class="connect"><h1>Verbindungen</h1>
-    <ul class="links">${['yt', ...NETS].map(p => { const y = stateOf(p); return html`<li key=${p}><${Mark} p=${p} s=${24} /><div><h2>${PLATFORMS[p].name}</h2><p>${y.trouble?.kind === 'login' ? 'Bitte neu anmelden' : y.signed ? y.mine ? y.mine.channel.handle || y.mine.channel.name : 'Verbunden' : 'Noch nicht verbunden'}</p></div><button class=${'pill small' + (y.signed && y.trouble?.kind !== 'login' ? ' ghost' : '')} onClick=${() => pick(p)}>${y.signed ? 'Ansehen' : 'Verbinden'}</button></li>`; })}
-      <li><${Mark} p="sc" s=${24} /><div><h2>Snapchat</h2><p>${SNAP}</p></div></li>
-      <li><${Icon} n="device-mobile" s=${24} /><div><h2>iPhone</h2><p>${S.pair.on ? S.pair.trouble && S.pair.trouble.kind !== 'offline' ? S.pair.trouble.text : S.pair.at ? `Abgeglichen ${syncedAt(S.pair.at)}` : 'Verbunden' : 'Noch nicht verbunden'}</p></div><button class=${'pill small' + (S.pair.on ? ' ghost' : '')} onClick=${() => { S.sheet = { type: 'phone' }; draw(); }}>${S.pair.on ? 'Ansehen' : 'Verbinden'}</button></li>${!S.phone && html`<${ImagesLink} pick=${pick} />`}<${EngineLinks} pick=${pick} /></ul></section></${Sheet}>`;
+  const p = S.sheet.p, y = p && !PLACES[p] && stateOf(p), to = s => () => { S.sheet = { ...s, back: S.sheet }; draw(); }, pick = p => to({ type: 'connect', p }), g = S.pair, off = g.trouble && g.trouble.kind !== 'offline';
+  if (!p) return html`<${Sheet} label="Verbindungen" cls="connect-sheet all"><section class="connect"><h1>Verbindungen</h1><div class="groups">
+    <section><h2>Kanäle</h2><ul class="links">${['yt', ...NETS].map(p => { const y = stateOf(p), bad = y.trouble?.kind === 'login'; return html`<${LinkRow} key=${p} on=${y.signed} bad=${bad} sign=${html`<${Mark} p=${p} s=${20} />`} name=${PLATFORMS[p].name} says=${bad ? 'Bitte neu anmelden' : y.signed ? y.mine ? y.mine.channel.handle || y.mine.channel.name : 'Verbunden' : 'Noch nicht verbunden'} to=${pick(p)} />`; })}
+      <${LinkRow} sign=${html`<${Mark} p="sc" s=${20} />`} name="Snapchat" says="Von Hand gepflegt" /></ul><p>${SNAP}</p></section>
+    ${!S.phone && html`<section><h2>Engine</h2><ul class="links"><${EngineLinks} pick=${pick} /><${ImagesLink} pick=${pick} /></ul><p>Alle Schlüssel liegen verschlüsselt auf diesem Mac.</p></section>`}
+    <section class="wide"><h2>Geräte</h2><ul class="links"><${LinkRow} on=${g.on} bad=${g.on && off} sign=${html`<${Icon} n="device-mobile" s=${22} />`} name="iPhone" says=${g.on ? off ? g.trouble.text : g.at ? `Abgeglichen ${syncedAt(g.at)}` : 'Verbunden' : 'Noch nicht verbunden'} to=${to({ type: 'phone' })} /></ul></section></div></section></${Sheet}>`;
   if (p === 'bilder') return html`<${Sheet} label="Bilder" cls="connect-sheet"><${ConnectImages} /></${Sheet}>`;
   if (PLACES[p]) return html`<${Sheet} label=${PLACES[p].name} cls="connect-sheet"><${ConnectPlace} key=${p} p=${p} /></${Sheet}>`;
   const name = y.mine?.channel.name || PLATFORMS[p].name, login = y.trouble?.kind === 'login';
-  return html`<${Sheet} label=${PLATFORMS[p].name + '-Verbindung'} cls="connect-sheet">${y.signed && !S.sheet.fresh ? html`<section class="connect done"><h1>${login ? `${WANTS[p]} möchte, dass du dich neu anmeldest.` : `${name} ist verbunden.`}</h1><p>${login ? 'Deine bisherigen Zahlen bleiben erhalten.' : y.trouble?.text || (p === 'yt' && y.mine?.reachOff ? `Die Klickrate fehlt noch. ${y.mine.reachOff}` : 'Die Zahlen kommen jede Stunde neu, solange die Zentrale läuft.')}</p>
+  return html`<${Sheet} label=${PLATFORMS[p].name + '-Verbindung'} cls="connect-sheet">${y.signed && !S.sheet.fresh ? html`<section class="connect done"><${Medal} on=${!login}><${Mark} p=${p} s=${34} /></${Medal}><h1>${login ? `${WANTS[p]} möchte, dass du dich neu anmeldest.` : `${name} ist verbunden.`}</h1><p>${login ? 'Deine bisherigen Zahlen bleiben erhalten.' : y.trouble?.text || (p === 'yt' && y.mine?.reachOff ? `Die Klickrate fehlt noch. ${y.mine.reachOff}` : 'Die Zahlen kommen jede Stunde neu, solange die Zentrale läuft.')}</p>
     <footer><button class="pill" data-focus onClick=${closeSheet}>Fertig</button><button class="pill ghost" disabled=${!!S.asking} onClick=${() => renew(p)}>Neu anmelden</button><button class="quiet" onClick=${() => { (p === 'yt' ? zentrale.signOut() : zentrale.disconnect(p)).catch(say); closeSheet(); }}>Trennen</button></footer></section>` : p === 'yt' ? html`<${Connect} />` : html`<${ConnectNet} p=${p} />`}</${Sheet}>`;
 }
-const SNAP = 'Snapchat gibt Zahlen nur an Apps heraus, die Snap einzeln freischaltet. Bis dahin trägst du den Stand selbst ein.';
+const SNAP = 'Snapchat gibt Zahlen nur an Apps heraus, die es einzeln freischaltet. Bis dahin trägst du den Stand selbst ein.';

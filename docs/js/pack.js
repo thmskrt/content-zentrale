@@ -125,7 +125,7 @@ function PicturePick({ i }) {
   return html`<span class="pick">${on ? isDrawn(i) && !i.base && html`<span class="pick-say">Platzhalter</span>` : !i.base && html`<${Painted} i=${i} />`}
     ${on && inUse(i) && !p.tools && html`<button class="pill small glass" onClick=${() => pickUp(i)}><${Icon} n="sliders" s=${18} />Von Hand</button>`}
     <input ref=${file} type="file" accept="image/*" class="sr" tabindex="-1" aria-hidden="true" onChange=${e => { take(e.currentTarget.files[0]); e.currentTarget.value = ''; }} />
-    <button class=${'pill small ' + (on ? 'glass' : 'light')} disabled=${busy} onClick=${() => file.current.click()}><${Icon} n="image" s=${18} />${busy ? 'Wird gespeichert' : on ? 'Eigenes Bild' : i.cover && !isDrawn(i) ? 'Bild ersetzen' : 'Bild wählen'}</button></span>`;
+    <button class=${'pill small ' + (on || (i.cover && !isDrawn(i)) ? 'glass' : 'light')} disabled=${busy} onClick=${() => file.current.click()}><${Icon} n="image" s=${18} />${busy ? 'Wird gespeichert' : on ? 'Eigenes Bild' : i.cover && !isDrawn(i) ? 'Bild ersetzen' : 'Bild wählen'}</button></span>`;
 }
 
 /* ---------- versions ---------- */
@@ -143,9 +143,11 @@ function Covers({ i }) {
   const [all, setAll] = useState(false), w = workOf(i), l = w.covers.toReversed(), use = inUse(i), j = jobFor(i, 'cover'), busy = !!j && isWorking(j), make = n => please('pack', 'make', i.id, n);
   const soon = busy ? w.making?.[j.id] || Array(/^Drei/.test(j.title) ? 3 : 1).fill(null) : [], list = all ? l : [...new Set([...l.slice(0, 3), use])].filter(Boolean);
   // The engine changes its own picture along with the title. One that was chosen stays, and the person is told
+  const cloud = writes() && !S.images.on && html`<p class="pk-note">Die Bilder malt Cloudflare, kostenlos.<button class="pill small ghost" onClick=${() => openSheet({ type: 'connect', p: 'bilder' })}>Verbinden</button></p>`;
+  if (!l.length && !busy && writes()) return html`<section class="pk-all"><${JobLines} i=${i} step="verpackung" /><div class="vox-go"><p><b>Die Engine entwirft dir ein Thumbnail</b><span>Passend zum Titel und zum Stil des Kanals. Danach kannst du alles daran ändern.</span></p><button class="pill ghost" onClick=${() => make(3)}>Drei Richtungen</button><button class="pill ghost" onClick=${() => make(1)}>Entwerfen lassen</button></div>${cloud}</section>`;
   const off = use?.spec?.picture && !busy && far(use.title, i.title) && (!isDrawn(i) || l.filter(c => c.auto).length >= 3) && i.title !== i.topic;
   return html`<section class="pk-all"><header><h3 class="sub">Thumbnail</h3>${!busy && writes() && html`${!l.some(c => c.spec) && html`<button class="pill small" onClick=${() => make(1)}>Entwerfen lassen</button>`}<button class="pill small ghost" onClick=${() => make(3)}>Drei neue Richtungen</button>`}</header>
-    ${writes() && !S.images.on && html`<p class="pk-note">Die Bilder malt Cloudflare, kostenlos.<button class="pill small ghost" onClick=${() => openSheet({ type: 'connect', p: 'bilder' })}>Verbinden</button></p>`}
+    ${cloud}
     <${JobLines} i=${i} step="verpackung" />
     ${off && html`<p class="pk-note">Dieses Bild entstand für „${use.title}“.<button class="pill small ghost" onClick=${() => make(1)}>Neu entwerfen</button></p>`}
     ${(soon.length > 0 || list.length > 0) && html`<ul class=${'pk-cs' + (i.kind === 'clip' ? ' v' : '')}>
@@ -183,13 +185,14 @@ function Test({ i }) {
   const clip = i.kind === 'clip', b = brandOf(chan(homeOf(i))), me = { cover: i.cover, title: i.title || 'Ohne Titel', who: b?.name || chan(homeOf(i))?.name || '', logo: b?.logo, sub: 'gerade eben', kind: i.kind };
   const clips = clip && canEngine() ? D().items.filter(x => x !== i && x.kind === 'clip' && x.cover).slice(0, 3).map(x => ({ cover: x.cover, title: x.title, who: chan(homeOf(x))?.name || '', kind: 'clip' })) : [];
   const feed = clips.length ? clips : D().radar.filter(r => r.cover && chan(r.ch)).slice(0, 3).map(r => ({ cover: r.cover, title: r.title, who: chan(r.ch).name, sub: `${short(r.views)} Aufrufe · ${ago(r.at)}` })), alone = !feed.length; feed.splice(1, 0, me);
-  return html`<h3 class="sub">${alone ? 'So steht es im Feed' : 'Fällt es zwischen den anderen auf?'}</h3>
+  return html`<div class=${'pk-see' + (alone ? ' alone' : '')}><h3 class="sub">${alone ? 'So steht es im Feed' : 'Fällt es zwischen den anderen auf?'}</h3>
   <div class=${'pk-test' + (clip && !S.phone ? ' v' : '')}><div class="feed">${feed.map(f => html`<div class="fc"><span class="thumb"><${Pic} i=${f} /></span><div><span class="av">${f.logo ? html`<img src=${f.logo} alt="" />` : f.who?.[0]}</span><p><b>${f.title}</b><span>${f.who}</span><span>${f.sub}</span></p></div></div>`)}</div>
-    ${!S.phone && !clip && html`<ol class="pk-tiny" aria-label="So klein ist es am Handy">${feed.map(f => html`<li><span class="thumb"><${Pic} i=${f} /></span><p><b>${f.title}</b><span>${f.who}</span></p></li>`)}</ol>`}</div>`;
+    ${!S.phone && !clip && html`<ol class="pk-tiny" aria-label="So klein ist es am Handy">${feed.map(f => html`<li><span class="thumb"><${Pic} i=${f} /></span><p><b>${f.title}</b><span>${f.who}</span></p></li>`)}</ol>`}</div></div>`;
 }
 
 function PackStep({ i }) {
-  return mine(i) ? html`<${Covers} key=${i.id} i=${i} /><h3 class="sub">Titel</h3><${Titles} i=${i} /><${Test} i=${i} />` : html`<${Titles} i=${i} /><${Test} i=${i} />`;
+  // The titles and what they look like in the feed stand side by side, as long as that is only one's own video
+  return html`${mine(i) && html`<${Covers} key=${i.id} i=${i} />`}<div class="pk-pair"><div><h3 class="sub">Titel</h3><${Titles} i=${i} /></div><${Test} i=${i} /></div>`;
 }
 
 /* ---------- the text below the video, in the step "Upload" (upload.js) ---------- */

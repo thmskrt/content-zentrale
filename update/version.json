@@ -1,10 +1,10 @@
 {
-  "version": "1.11.0",
+  "version": "1.12.0",
   "gen": 1,
-  "sha256": "df0a5bb27b81ce2dd1be3a7dc57e755f84154fc56c1ee8932d312c790df9b271",
+  "sha256": "20481dbace5b7ef40a999540ca8ad5126c0f011f3c904b47d5b3457e78a72dd2",
   "notes": [
-    "Gemini 4 Hydrogen von Google schreibt jetzt Titel, Skripte und Gespräche, kostenlos über denselben Schlüssel wie die Stimme.",
-    "Ist die Tagesmenge aufgebraucht, hilft ein einfacheres Gratis-Modell aus, oder das Skript geht am nächsten Tag von selbst weiter.",
-    "Claude ist nur noch auf Wunsch dabei: Bist du mit beiden verbunden, wählst du unter „Verbinden“, wer schreibt. Quellen im Netz sucht weiterhin nur Claude."
+    "Die ganze Oberfläche ist neu gestaltet, auf dem Mac und auf dem iPhone.",
+    "Jede Seite ist neu geordnet: Groß steht, worauf du gerade schaust, der Rest wartet klein daneben. Leere Seiten sagen, wann sie sich füllen.",
+    "Im Video steht in jedem Schritt an derselben Stelle, was zu tun ist und wie es weitergeht, auf dem iPhone unten unter dem Daumen."
   ]
 }

@@ -17,7 +17,17 @@ From an idea to a finished video, led by the person. The engine proposes, the pe
 
 As in the rest of the app: no build step, dense lines, short names, comments in English that say why. Everything the person reads is German: plain, short, no exclamation marks, no English loanwords where a German word exists, `„…“` for quotes. What the audience gets is in the language of the channel. Look: black, white, grey (the variables of `app.css`), colour only from content, every piece of information once, no wall of tiles. Use what there is: `.pill`, `.round`, `.quiet`, `.sub`, `.hint`, `.fields`, `Grow`, `Icon`, `toast(text, undo)`, `openSheet`. Everything works with the keyboard, has a label, and holds at a width of 760 px and in the dark (`data-theme`). Respect `prefers-reduced-motion`.
 
-All scripts of the page share one global scope. Give names that nobody else has, or wrap private ones in a block. Load order: `app/index.html`. More icons (Phosphor, `viewBox 0 0 256 256`): see `icons.js`, add yours in your own file with `Object.assign(ICONS, { … })`.
+All scripts of the page share one global scope. Give names that nobody else has, or wrap private ones in a block. That goes for `phone/shell.js` too: a function there with a name from `app/js` silently replaces it on the iPhone (`npm test` looks for both). Load order: `app/index.html`. More icons (Phosphor, `viewBox 0 0 256 256`): see `icons.js`, add yours in your own file with `Object.assign(ICONS, { … })`.
+
+## How it looks
+
+Chrome on black, black on white in the light. One typeface, Mona Sans, and its width sets the voices apart: `--x1` for what is said out loud (titles, the one figure), `--x2` headings, `--x3` names and buttons. One material, the metal of the logo: the next step is metal, and so is whatever is connected. The ball (`--ball`) marks where something stands: today, the step one is at, the end of a curve.
+
+- What one looks at is large, the rest waits small beside or below it. Controls stand at the top right, text edges line up.
+- Nothing hangs in the empty. An empty page keeps its frame, says what is known already and when it fills. An element with nothing to choose is left out, and what stands somewhere already is not said again.
+- One metal button per view (`.pill`), everything else is `.ghost`, `.quiet` or `.round`. What can be done with a picture lies on it, in `.glass`. On the iPhone the way on lies at the bottom, under the thumb.
+- Surfaces: `--plate` with `--edge` (a card), `--well` (a field on a card), `--float` with `--float-edge` (small windows), `.lit` (ground with a light that follows the pointer, only for the one large card). Never give a `select` its own `background`, its arrow is in there.
+- Movement only by `translate`, `scale`, `opacity` or `element.animate`, no `filter` on anything large or moving. A variable that changes while something moves is registered with `inherits: false`.
 
 ## The entry (`data.js`, travels to the iPhone)
 
@@ -73,7 +83,7 @@ A window nobody sees. `Studio.can.<what> = async (x, kit) => result` in `app/js/
 
 ## The page
 
-`engine(part, what, …)` asks, `please(…)` asks and shows an error. `workOf(i)`, `jobsOf(i, step, about)`, `jobFor(i, kind, about)`, `isWorking(j)`, `isStuck(j)`, `S.live[job.id]`, `canEngine()` (own entries, on the Mac), `writes()` (somebody is connected who writes), `writerPlace()` (who, for the connect sheet). Building blocks: `Pen`, `JobLine`, `JobLines`, `Rate`, `Versions`, `Approve`, `Chat`, `Quotas` (stands beside every step by itself). A step registers itself: `DESKS.stimme = { Panel, Stage, Pick, Aside }`. Without the engine (iPhone, example entries, nothing connected) every step works as it did before.
+`engine(part, what, …)` asks, `please(…)` asks and shows an error. `workOf(i)`, `jobsOf(i, step, about)`, `jobFor(i, kind, about)`, `isWorking(j)`, `isStuck(j)`, `S.live[job.id]`, `canEngine()` (own entries, on the Mac), `writes()` (somebody is connected who writes), `writerPlace()` (who, for the connect sheet). Building blocks: `Pen`, `JobLine`, `JobLines`, `Rate`, `Versions`, `Approve`, `Chat`, `Quotas` (in the card it belongs to, `Chat` brings its own), `Medal` and `LinkRow` for connections. A step registers itself: `DESKS.stimme = { Panel, Stage, Pick, Aside, wide }`. Tasks, approval and the way on stand above it by themselves (`ToolHead`). Beside it stands the conversation or what comes next, with `wide` that goes below. Without the engine (iPhone, example entries, nothing connected) every step works as it did before.
 
 The conversation: `Aside: ({ i }) => html\`<${Chat} i=${i} step="stimme" about=${…} onAbout=${…} Offer=${VoiceOffer} hints=${['ruhiger']} />\``. What one could be talking about right now is kept in `here()`, so that it survives a redraw.
 

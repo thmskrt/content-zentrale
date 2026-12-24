@@ -14,4 +14,6 @@ fs.writeFileSync(at('app/css/fonts.css'), `/* Made by build/vendor.mjs. Typeface
   fs.copyFileSync(mod('@fontsource', id, 'files', `${id}-latin-${w}-normal.woff2`), at('app/fonts', id + '.woff2'));
   return `@font-face { font-family: "${name}"; src: url("../fonts/${id}.woff2") format("woff2"); font-weight: ${w}; font-display: block; }`;
 }).join('\n') + '\n');
-console.log('app/fonts', FONTS.length);
+// The typeface of the surface itself, with its axes for weight and width (app.css). It goes to the iPhone as well
+fs.copyFileSync(mod('@fontsource-variable', 'mona-sans', 'files', 'mona-sans-latin-wdth-normal.woff2'), at('app/fonts/mona-sans.woff2'));
+console.log('app/fonts', FONTS.length + 1);

@@ -92,7 +92,7 @@ const Trend = ({ g }) => {
 function Line({ x }) {
   const g = x.days && !x.since && growth([x.days]), n = x.sum ?? x.total;
   return html`<li class="ch"><${Face} c=${x.c} s=${46} /><div class="ch-n"><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, x.c.id)}>${tabName(x.c)}</button><p><${Fans} x=${x} /></p></div>
-    ${n != null || x.dots ? html`<${Trace} x=${x} /><p class="ch-v">${n != null && html`<b>${num(n)}</b>`}<span>${x.since ? `seit ${fShort(x.since)}` : !g ? x.brief : g.was ? html`${ratio(g.now / g.was).replace(/ (als|wie)$/, '')}<i> ${/als$/.test(ratio(g.now / g.was)) ? 'als' : 'wie'} davor</i>` : 'davor keine'}</span></p>`
+    ${x.dawn ? html`<span class="sum-wait" aria-hidden="true" /><p class="ch-v"><span>${x.say}</span></p>` : n != null || x.dots ? html`<${Trace} x=${x} /><p class="ch-v">${n != null && html`<b>${num(n)}</b>`}<span>${x.since ? `seit ${fShort(x.since)}` : !g ? x.brief : g.was ? html`${ratio(g.now / g.was).replace(/ (als|wie)$/, '')}<i> ${/als$/.test(ratio(g.now / g.was)) ? 'als' : 'wie'} davor</i>` : 'davor keine'}</span></p>`
       : html`<p class=${'ch-say' + (x.bad ? ' bad' : '')}><span>${x.say}</span><${Way} x=${x} /></p>`}</li>`;
 }
 
@@ -106,21 +106,23 @@ function Figures({ list }) {
   const part = lead?.shorts > 0 && lead.shorts < lead.sum && PLATFORMS[lead.c.p].wide ? `, ${num(lead.shorts)} davon ${PLATFORMS[lead.c.p].clip}` : ''; // Analyse counts them apart
   const say = !list.length ? ['Kein Kanal offen.', 'Öffne oben den Tab eines eigenen Kanals, dann steht hier, wie er läuft.'] : !lead ? [list.some(x => x.fans != null) ? 'Noch keine Aufrufe.' : 'Noch keine Zahlen.', 'Verbinde deine Kanäle, dann steht hier jeden Tag, wie oft deine Videos gesehen werden.']
     : lead.busy ? ['Deine Zahlen werden geladen.', lead.long] : lead.bad ? ['Das hat noch nicht geklappt.', lead.long] : lead.total === 0 ? ['Noch keine Aufrufe.', lead.note] : ['Noch keine Zahlen.', lead.long];
-  const has = n != null || fansOnly, wide = lead && has;
-  return html`<div><section class=${'sum' + (wide ? ' lead' : '') + (has ? '' : ' bare')} aria-label="Zahlen">
-    ${lead && html`<div class="sum-c"><${Face} c=${lead.c} s=${46} /><div><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, lead.c.id)}>${tabName(lead.c)}</button>${has && html`<p aria-hidden="true">${label + part}</p>`}</div></div>`}
-    ${has ? html`<div class="sum-top"><h1><span class=${lead ? 'sr' : ''}>${label + part}</span> <b>${num(fansOnly ? lead.fans : n)}</b></h1>${lead && !fansOnly && lead.fans != null && html`<p class="sum-f"><b>${num(lead.fans)}</b> <span>${PLATFORMS[lead.c.p].fans}${lead.more ? html` <em>${lead.more > 0 ? '+' : '−'}${num(Math.abs(lead.more))}</em>` : ''}</span></p>`}</div>
-        ${daily.length ? html`<${Trend} g=${growth((lead ? [lead] : daily).map(x => x.days))} />` : lead?.note && html`<p class="trend"><span>${lead.note}</span></p>`}${lead && html`<${Trace} x=${lead} big />`}`
-      : html`<h1 class="sum-say">${say[0]}</h1><p class="sum-why">${say[1]} ${lead && html`<${Way} x=${lead} />`}</p>${lead && html`<span class="sum-wait" aria-hidden="true" />`}`}
+  const has = n != null || fansOnly, wide = lead && has, dawn = lead && !has && lead.total === 0;
+  const part2 = lead && has && html`<p aria-hidden="true">${label + part}</p>`;
+  return html`<div><section class=${'sum' + (wide ? ' lead' : '') + (has ? '' : dawn ? ' dawn' : ' bare')} aria-label="Zahlen">
+    ${dawn ? html`<h1 class="sr">${say[0]}</h1><ul class="chs"><${Line} x=${{ ...lead, say: 'Noch keine Aufrufe', dawn }} /></ul>` : html`
+    ${lead && html`<div class="sum-c"><${Face} c=${lead.c} s=${46} /><div><button class="ch-hit" title="Zur Analyse" onClick=${() => go({ v: 'analyse' }, lead.c.id)}>${tabName(lead.c)}</button>${part2}</div></div>`}
+    ${has ? html`<div class="sum-top"><h1><span class=${lead ? 'sr' : ''}>${label + part}</span> <b style=${`--len:${num(fansOnly ? lead.fans : n).length}`}>${num(fansOnly ? lead.fans : n)}</b></h1>${lead && !fansOnly && lead.fans != null ? html`<p class="sum-f"><b>${num(lead.fans)}</b> <span>${PLATFORMS[lead.c.p].fans}${lead.more ? html` <em>${lead.more > 0 ? '+' : '−'}${num(Math.abs(lead.more))}</em>` : ''}</span></p>` : null}${!lead && daily.length > 0 && html`<${Trend} g=${growth(daily.map(x => x.days))} />`}</div>
+        ${lead && (daily.length ? html`<${Trend} g=${growth([lead.days])} />` : lead.note && html`<p class="trend"><span>${lead.note}</span></p>`)}${lead && html`<${Trace} x=${lead} big />`}`
+      : html`<h1 class="sum-say">${say[0]}</h1><p class="sum-why">${say[1]} ${lead && html`<${Way} x=${lead} />`}</p>${lead && html`<span class="sum-wait" aria-hidden="true" />`}`}`}
   </section>
-  ${rest.length > 0 && html`<ul class="chs" aria-label="Kanäle">${rest.map(x => html`<${Line} key=${x.c.id} x=${x} />`)}</ul>`}<${AllFresh} list=${list} /></div>`;
+  ${rest.length > 0 && html`<ul class="chs" aria-label="Kanäle">${rest.map(x => html`<${Line} key=${x.c.id} x=${x} />`)}</ul>`}<${AllFresh} list=${list} note=${dawn && say[1]} /></div>`;
 }
 
 // One line for the whole page: how fresh the numbers are, or what is in the way
-function AllFresh({ list }) {
+function AllFresh({ list, note }) {
   const ps = [...new Set(list.filter(x => isLive(x.c)).map(x => x.c.p))], all = ps.map(stateOf); if (!ps.length) return null;
   const at0 = new Date(Math.min(...all.map(y => y.mine.at))), busy = all.some(y => y.busy), last = ps.includes('yt') && live.days.at(-1), bad = ps.filter(p => stateOf(p).trouble), login = bad.filter(p => stateOf(p).trouble.kind === 'login');
-  return html`<p class="fresh" role="status">${bad.length > 0 && html`<b>${[...new Set(bad.map(p => login.includes(p) ? wantsBack(p) : stateOf(p).trouble.text))].join(' ')}</b>`}<span>${busy ? 'Neue Zahlen werden geladen.' : `Abgerufen ${dayDiff(at0) === 0 ? 'heute' : when(at0).toLowerCase()} um ${fTime(at0)}.`}${last && !busy ? ` YouTube liefert die Tageswerte bis zum ${fDate(last.d)}.` : ''}</span>
+  return html`<p class="fresh" role="status">${note && html`<span>${note}</span>`}${bad.length > 0 && html`<b>${[...new Set(bad.map(p => login.includes(p) ? wantsBack(p) : stateOf(p).trouble.text))].join(' ')}</b>`}<span>${busy ? 'Neue Zahlen werden geladen.' : `Abgerufen ${dayDiff(at0) === 0 ? 'heute' : when(at0).toLowerCase()} um ${fTime(at0)}.`}${last && !busy && !note ? ` YouTube liefert die Tageswerte bis zum ${fDate(last.d)}.` : ''}</span>
     ${S.phone ? null : login.length ? html`<button class="pill small" disabled=${!!S.asking} onClick=${() => renew(login[0])}>Anmelden</button>` : html`<button class="quiet" disabled=${busy} onClick=${() => ps.forEach(p => zentrale.sync(p))}>Aktualisieren</button>`}</p>`;
 }
 
@@ -139,16 +141,27 @@ function Online({ open }) {
   const mine = new Set(open.map(c => c.id)), items = D().items, h = here(), posts = i => i.posts.filter(p => mine.has(p.ch)), at = i => posts(i).reduce((a, p) => p.at > a ? p.at : a, '');
   const out = sorted(items.filter(i => i.state === 'online' && i.posts.some(p => mine.has(p.ch))), at, true), by = shelfOf(items);
   const [some, end] = useSome('last', out, 16), n = h.many?.below || 6, tile = i => html`<${Latest} key=${i.id} i=${i} posts=${posts(i)} by=${by} />`;
-  if (!out.length) { const now = iso(new Date()), next = byDate(items.filter(i => i.state === 'work' && nextPost(i)?.at > now))[0]; return html`<${Still} title="Zuletzt online" text="Noch nichts.">${!next ? ' Dein erstes Video steht hier, sobald es online ist.' : html` Geplant für ${fFull(nextPost(next).at)}: <button onClick=${() => openVideo(next.id)}>${next.title}</button>`}</${Still}>`; }
-  return html`<${Shelf} title="Zuletzt online">${S.phone ? html`<div class="lasts">${out.slice(0, n).map(tile)}</div>${out.length > n && html`<button class="quiet more" onClick=${() => { (h.many ||= {}).below = n + 12; draw(); }}>Ältere zeigen</button>`}` : html`<${Rail} cls="strip-pics">${some.map(tile)}${end}</${Rail}>`}</${Shelf}>`;
+  if (!out.length) { const next = byDate(items.filter(i => i.state === 'work' && (i.posts.length ? i.posts.some(p => mine.has(p.ch)) : mine.has(homeOf(i)))))[0]; return next ? html`<${Soon} i=${next} />` : html`<${Still} title="Zuletzt online" text="Noch nichts. Dein erstes Video steht hier, sobald es online ist." />`; }
+  return html`<${Shelf} title="Zuletzt online">${S.phone ? html`<div class="lasts">${out.slice(0, n).map(tile)}</div>${out.length > n && html`<button class="quiet" onClick=${() => { (h.many ||= {}).below = n + 12; draw(); }}>Ältere zeigen</button>`}` : html`<${Rail} cls="strip-pics">${some.map(tile)}${end}</${Rail}>`}</${Shelf}>`;
 }
+// As long as nothing is online, that place belongs to the first video: as wide as the page, with how far it has come. Only to look at, a click opens it
+function Soon({ i }) {
+  const clip = i.kind === 'clip';
+  return html`<section class=${`stage soon${clip ? ' clip' : ''}${i.cover ? '' : ' bare'}`} data-id=${i.id} aria-label=${clip ? 'Dein erster Clip' : 'Dein erstes Video'}>
+    <${StagePic} i=${i} />
+    <div class="stage-in"><p class="stage-when"><span>${clip ? 'Dein erster Clip' : 'Dein erstes Video'}</span><span class="soon-at">${due(i)}</span></p><h2><button class="soon-hit" data-still onClick=${e => openVideo(i.id, null, e.currentTarget)}>${i.title}</button></h2></div>
+    <${Scrub} i=${i} still />
+  </section>`;
+}
+// Which channel an idea is for is only said where there is more than one
 function Ideas() {
-  const all = sorted(D().items.filter(i => i.state === 'idea'), i => i.made || '', true), [some, end] = useSome('ideas', all);
+  const all = sorted(D().items.filter(i => i.state === 'idea'), i => i.made || '', true), [some, end] = useSome('ideas', all), many = D().channels.filter(c => c.own).length > 1;
   if (!all.length) return html`<${Still} title="Ideen" text="Noch keine gesammelt. Neue schreibst du im Tab deines Kanals auf." />`;
-  return html`<${Shelf} title="Ideen"><div class="thoughts">${some.map(i => { const c = chan(homeOf(i)); return html`<article key=${i.id} class=${'thought' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id}><button class="last-hit" onClick=${e => openVideo(i.id, null, e.currentTarget)}>
-    <span class="thumb">${i.cover ? html`<${Pic} i=${i} pos=${i.pos} />` : html`<${Icon} n="lightbulb" s=${22} />`}</span><span class="last-t"><span class="last-n">${i.title}</span>${c && html`<span class="last-m"><${Mark} p=${c.p} s=${14} />${tabName(c)}</span>`}</span></button></article>`; })}${end}</div></${Shelf}>`;
+  const tile = i => { const c = many && chan(homeOf(i)); return html`<article key=${i.id} class=${'thought' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id}><button class="last-hit" onClick=${e => openVideo(i.id, null, e.currentTarget)}>
+    <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span><span class="last-t"><span class="last-n">${i.title}</span>${c && html`<span class="last-m"><${Mark} p=${c.p} s=${14} />${tabName(c)}</span>`}</span></button></article>`; };
+  return html`<${Shelf} title="Ideen">${S.phone ? html`<div class="thoughts">${some.map(tile)}${end}</div>` : html`<${Rail} cls=${'thoughts' + (all.length < 4 ? ' few' : '')}>${some.map(tile)}${end}</${Rail}>`}</${Shelf}>`;
 }
-const Still = ({ title, text, children }) => html`<section class="still"><h2>${title}</h2><p>${text}${children}</p></section>`;
+const Still = ({ title, text }) => html`<section class="still"><h2>${title}</h2><p>${text}</p></section>`;
 
 // On the iPhone the logo stands large on the empty page. When the first numbers arrive, it flies up into the header
 function Logo() { useLayoutEffect(() => () => queueMicrotask(() => Logo3.show()), []); return html`<${Room} />`; }

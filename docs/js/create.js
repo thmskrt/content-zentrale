@@ -16,7 +16,7 @@ function makeItem({ title, kind, c, from, date, pen }) {
   if (S.sheet) closeSheet(); toast(c ? `Idee für ${tabName(c)} gespeichert` : 'Als Idee gespeichert');
 }
 
-// One field, a choice of what it becomes, one button. The line between them says for whom and when.
+// One field, a choice of what it becomes, when it comes out, and a button. For whom is said above it, by the page or the sheet.
 // h keeps what is typed and chosen (text, kind, at), so that a tab still has it when one comes back.
 function Composer({ c, id, h, from, focus }) {
   const [, again] = useState(0), kinds = kindsFor(c), kind = kinds.some(k => k[0] === h.kind) ? h.kind : h.kind === 'long' ? 'clip' : 'idea', text = h.text || '';
@@ -25,12 +25,12 @@ function Composer({ c, id, h, from, focus }) {
   const pen = () => { if (writes()) make(true); else openSheet({ type: 'connect', p: writerPlace(), back: S.sheet }); };
   return html`<form class="mk-form" onSubmit=${add}>
     <label class="sr" for=${id}>Worum geht es?</label>
-    <div class="mk-top"><div class="grow mk-text"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id=${id} data-focus=${focus} rows="1" autocomplete="off" enterkeyhint="done" placeholder=${from ? 'Dein eigener Dreh' : 'Worum geht es?'} value=${text}
-      onInput=${e => put('text', e.currentTarget.value.replace(/\s*\n\s*/g, ' '))} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) add(e); }} /></div>${canEngine() && html`<${Pen} label="Titel vorschlagen lassen" disabled=${writes() && !text.trim()} onClick=${pen} />`}</div>
+    <div class="grow mk-text"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id=${id} data-focus=${focus} rows="1" autocomplete="off" enterkeyhint="done" placeholder=${from ? 'Dein eigener Dreh' : 'Worum geht es?'} value=${text}
+      onInput=${e => put('text', e.currentTarget.value.replace(/\s*\n\s*/g, ' '))} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) add(e); }} /></div>
     <footer>
       <${Seg} label="Was entsteht" value=${kind} options=${kinds} onPick=${v => put('kind', v)} />
-      ${c && html`<div class="mk-to"><p><${Mark} p=${c.p} s=${18} />Für ${tabName(c)}</p><${Termin} key=${c.id + kind} at=${h.at} ch=${c.id} kind=${kind === 'idea' ? mainOf(c) : kind} label="Wann es erscheint" onPick=${v => put('at', v)} /></div>`}
-      <button class="pill light" disabled=${!text.trim()}>Erstellen</button>
+      ${c && html`<div class="mk-to"><${Termin} key=${c.id + kind} at=${h.at} ch=${c.id} kind=${kind === 'idea' ? mainOf(c) : kind} label="Wann es erscheint" onPick=${v => put('at', v)}><${Icon} n="calendar-blank" s=${17} />${h.at ? when(h.at, true) : 'TBD'}</${Termin}></div>`}
+      ${canEngine() && html`<${Pen} label="Titel vorschlagen lassen" says="Titel vorschlagen" disabled=${writes() && !text.trim()} onClick=${pen} />`}<button class="pill light" disabled=${!text.trim()}>Erstellen</button>
     </footer>
   </form>`;
 }
@@ -41,7 +41,7 @@ function Create({ c }) {
   const all = scoped(), work = byDate(all.filter(i => i.state === 'work')), on = work.slice(0, S.phone ? 5 : 7);
   return html`<div class="page start make">
     <${Bio} c=${c} />
-    <section class="mk-box" aria-label="Neu"><${Composer} c=${c} id="make-in" h=${here().make ||= { kind: 'idea' }} /></section>
+    <section class="mk-box lit" aria-label="Neu"><${Composer} c=${c} id="make-in" h=${here().make ||= { kind: 'idea' }} /></section>
     ${on.length ? html`<${GoOn} list=${on} />` : all.length > 0 && html`<p class="mk-none">Gerade ist nichts in Arbeit.</p>`}
     <${Shelves} c=${c} not=${on} />
   </div>`;
@@ -59,24 +59,29 @@ const goOf = i => stepNow(i)?.go || 'Veröffentlichen';
 function GoOn({ list: [i, ...rest] }) {
   const clip = i.kind === 'clip', bare = !i.cover && !clip;
   return html`<${Shelf} title="Weitermachen">
-    <article class=${'mk-next' + (clip ? ' clip' : '')} data-card=${i.id}>
+    <article class=${'mk-next lit' + (clip ? ' clip' : '')} data-card=${i.id}>
       <button class="mk-pic" tabindex="-1" aria-hidden="true" onClick=${e => openVideo(i.id, null, e.currentTarget)}><span class="thumb"><${Pic} i=${i} pos=${clip ? i.pos : null} /></span></button>
       <div class="mk-in"><p class="mk-due">${due(i)}</p><h3 class=${bare ? 'sr' : ''}>${i.title}</h3>
         <button class="pill" onClick=${e => openVideo(i.id, null, e.currentTarget)}><${Icon} n="play-fill" s=${18} />${goOf(i)}</button>
         <${Scrub} i=${i} onPick=${(step, el) => openVideo(i.id, step, el)} /></div>
     </article>
     ${rest.length > 0 && html`<ul class="mk-list">${rest.map(x => html`<li key=${x.id} data-card=${x.id}><button class=${'mk-row' + (x.kind === 'clip' ? ' clip' : '')} onClick=${e => openVideo(x.id, null, e.currentTarget)}>
-      <span class="thumb"><${Pic} i=${x} pos=${x.pos} /></span><span class="mk-t"><b>${x.title}</b><span>${S.phone ? `${stepNow(x)?.name || 'Bereit'} · ${due(x, true)}` : due(x)}</span></span><span class="pill small ghost">${goOf(x)}</span></button></li>`)}</ul>`}
+      <span class="thumb"><${Pic} i=${x} pos=${x.pos} /></span><span class="mk-t"><b>${x.title}</b><span><em>${goOf(x)}</em>${due(x, true)}</span></span><${Icon} n="caret-right" s=${16} /></button></li>`)}</ul>`}
   </${Shelf}>`;
 }
 
 /* ---------- a video before its release ---------- */
 
-// The big picture on top of the work page, with the way into every step
+// The picture that fills a stage. The title stands large on it, so the one without the writing of the thumbnail is taken (pack.js)
+function StagePic({ i, plain = true }) {
+  const clip = i.kind === 'clip', pic = plain && i.base ? { ...i, id: i.id + '/', cover: i.base, drawn: isDrawn(i) && i.base } : i;
+  return i.cover ? html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(pic.cover, false, 480)} />`}<${Pic} key=${pic.cover} i=${pic} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>` : null;
+}
+// On top of the work page, with the way into every step
 function Stage({ i, children, cls = '' }) {
-  const { at, chs } = placesOf(i), h = here(), clip = i.kind === 'clip', pic = i.base ? { ...i, id: i.id + '/', cover: i.base, drawn: isDrawn(i) && i.base } : i; // the title stands large on it, so the one without the writing of the thumbnail (pack.js)
+  const { at, chs } = placesOf(i), h = here(), clip = i.kind === 'clip';
   return html`<section class=${`stage work${clip ? ' clip' : ''}${i.cover ? '' : ' bare'} ${cls}`} data-id=${i.id}>
-    ${i.cover && html`<div class="stage-pic">${clip && html`<${Blur} src=${coverUrl(pic.cover, false, 480)} />`}<${Pic} key=${pic.cover} i=${pic} big pos=${clip ? i.pos : FOCUS[i.cover]} /></div>`}
+    <${StagePic} i=${i} />
     ${children || html`<div class="stage-in">
       <div class="stage-when">${i.state === 'idea' && html`<span>Idee</span>`}${S.tab === 'alle' && html`<${Glyphs} posts=${chs.map(ch => ({ ch }))} />`}<${Termin} at=${at} ch=${chs[0]} kind=${i.kind} label="Wann es erscheint" onPick=${v => { setDate(i, chs, v); draw(); }} /></div>
       <h1>${i.title}</h1>

@@ -6,7 +6,8 @@ const Icon = ({ n, s = 24 }) => html`<svg class="ic" width=${s} height=${s} view
 const Mark = ({ p, s = 18 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" aria-hidden="true"><path d=${MARKS[p]} /></svg>`;
 // A channel's face: its own picture, else that of its brand, else its first letter. The platform sits in a notch at the edge
 const faceOf = (c, size = 96) => coverUrl(c.cover || (c.own && D().channels.find(x => x.own && x.brand && x.brand === c.brand && x.cover)?.cover), false, size) || (c.own && brandOf(c)?.logo) || null;
-const Face = ({ c, s = 30 }) => { const [bad, setBad] = useState(null), f = faceOf(c), src = f !== bad && f; return html`<span class="face" style=${`--s:${s}px`}><span class="face-pic">${src ? html`<img src=${src} alt="" draggable=${false} onError=${() => setBad(src)} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span><${Mark} p=${c.p} s=${Math.round(s * .47)} /></span>`; };
+// m: how large the sign of the platform is, as a share of the picture
+const Face = ({ c, s = 30, m = .47 }) => { const [bad, setBad] = useState(null), f = faceOf(c), src = f !== bad && f; return html`<span class="face" style=${`--s:${s}px;--m:${m}`}><span class="face-pic">${src ? html`<img src=${src} alt="" draggable=${false} onError=${() => setBad(src)} />` : html`<b>${(c.name || '?').replace('@', '')[0]?.toUpperCase()}</b>`}</span><${Mark} p=${c.p} s=${Math.round(s * m)} /></span>`; };
 const Logo = ({ src, s = 26 }) => html`<img class="logo" src=${src} width=${s} height=${s} alt="" />`;
 
 // Picture of a video. Without one, a plate is drawn from the title (shelves.js).
@@ -33,13 +34,14 @@ function Blur({ src }) {
   return html`<canvas class="blur" width="1" height="1" ref=${ref} aria-hidden="true" />`;
 }
 
-// The progress bar: one chapter per production step, as wide as its share of the work
-function Scrub({ i, now, onPick }) {
+// The progress bar: one chapter per production step, as wide as its share of the work. still: the same with its names, but only to look at
+function Scrub({ i, now, onPick, still }) {
   const cur = now ?? stepNow(i)?.id;
-  if (!onPick) return html`<span class="bar" aria-hidden="true">${stepsOf(i).map(s => html`<i style=${`flex:${s.w}`}><b style=${`width:${share(i, s.id) * 100}%`} /></i>`)}</span>`;
-  return html`<div class="scrub" role="group" aria-label="Arbeitsschritte">
-    ${stepsOf(i).map(s => { const f = share(i, s.id); return html`<button key=${s.id} class=${'seg' + (s.id === cur ? ' on' : '')} style=${`flex:${s.w}`} aria-current=${s.id === cur ? 'step' : null} aria-label=${`${s.name}, ${Math.round(f * 100)} % fertig`} onClick=${e => onPick(s.id, e.currentTarget)}>
-      <i><b style=${`width:${f * 100}%`} />${s.id === cur && html`<u style=${`left:${f * 100}%`} />`}</i><span>${s.name}</span></button>`; })}
+  if (!onPick && !still) return html`<span class="bar" aria-hidden="true">${stepsOf(i).map(s => html`<i style=${`flex:${s.w}`}><b style=${`width:${share(i, s.id) * 100}%`} /></i>`)}</span>`;
+  const T = still ? 'div' : 'button';
+  return html`<div class=${'scrub' + (still ? ' still-bar' : '')} role="group" aria-label="Arbeitsschritte">
+    ${stepsOf(i).map(s => { const f = share(i, s.id); return html`<${T} key=${s.id} class=${'seg' + (s.id === cur ? ' on' : '')} style=${`flex:${s.w}`} aria-current=${s.id === cur ? 'step' : null} aria-label=${`${s.name}, ${Math.round(f * 100)} % fertig`} onClick=${still ? null : e => onPick(s.id, e.currentTarget)}>
+      <i><b style=${`width:${f * 100}%`} />${s.id === cur && html`<u style=${`left:${f * 100}%`} />`}</i><span>${s.name}</span></${T}>`; })}
   </div>`;
 }
 
@@ -229,34 +231,43 @@ function Guide() {
 
 let sheetFrom = null;
 function openSheet(s) { sheetFrom = document.activeElement; S.sheet = s; draw(); }
-// back: the sheet one came from and returns to, with what was typed there
-function closeSheet() { S.sheet = S.sheet?.back || null; draw(); if (!S.sheet && sheetFrom?.isConnected) sheetFrom.focus?.(); }
+// back: the sheet one came from and returns to, with what was typed there. all: past the list of connections, which is only a way station
+function closeSheet(all) { let s = S.sheet?.back; if (all === true) while (s?.type === 'connect') s = s.back; S.sheet = s || null; draw(); if (!S.sheet && sheetFrom?.isConnected) sheetFrom.focus?.(); }
 
-function Sheet({ label, children, cls = '' }) {
-  const ref = useRef();
-  useEffect(() => { ref.current.querySelector('[data-focus]')?.focus(); }, []);
+// What it shows scrolls inside of it, so its corners stay whole. When one sheet follows another it does not jump, it grows or shrinks to the new size. bare: without a cross, for the search
+function Sheet({ label, children, cls = '', bare }) {
+  const ref = useRef(), was = useRef({}).current, list = S.sheet?.back?.type === 'connect';
+  useEffect(() => { const s = ref.current; if (!s.contains(document.activeElement)) (s.querySelector('[data-focus]') || s).focus({ preventScroll: true }); }, [label]);
+  useLayoutEffect(() => {
+    const el = ref.current, other = was.label && was.label !== label; if (other) was.run?.cancel(); const w = el.offsetWidth, h = el.offsetHeight;
+    if (other && !calm.matches && (w !== was.w || h !== was.h)) { const o = { duration: 460, easing: 'cubic-bezier(.32, .72, 0, 1)' }; was.run = el.animate([{ width: was.w + 'px', height: was.h + 'px' }, { width: w + 'px', height: h + 'px' }], o); el.firstElementChild.animate([{ width: w + 'px', marginLeft: (was.w - w) / 2 + 'px' }, { width: w + 'px', marginLeft: 0 }], o); }
+    Object.assign(was, { label, w, h });
+  });
   const trap = e => {
     if (e.key === 'Escape') { e.stopPropagation(); closeSheet(); }
     if (e.key !== 'Tab') return;
     const f = [...ref.current.querySelectorAll('button,input,textarea,select,a[href]')].filter(x => !x.disabled && x.offsetParent); if (!f.length) return;
     if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && document.activeElement === f.at(-1)) { e.preventDefault(); f[0].focus(); }
   };
-  return html`<div class="veil" onMouseDown=${e => { if (e.target === e.currentTarget) closeSheet(); }}><div class=${'sheet ' + cls} role="dialog" aria-modal="true" aria-label=${label} ref=${ref} onKeyDown=${trap}>${children}</div></div>`;
+  return html`<div class="veil" onMouseDown=${e => { if (e.target === e.currentTarget) closeSheet(); }}><div class=${`sheet ${cls}${list ? ' deep' : ''}`} role="dialog" aria-modal="true" aria-label=${label} tabindex="-1" ref=${ref} onKeyDown=${trap}><div class="sheet-in" key=${label}>${children}</div>
+    ${list && html`<button type="button" class="sheet-b" onClick=${() => closeSheet()}><${Icon} n="caret-left" s=${16} />Verbindungen</button>`}${!bare && html`<button type="button" class="sheet-x" aria-label="Schließen" title="Schließen ( Esc )" onClick=${() => closeSheet(true)}><${Icon} n="x" s=${15} /></button>`}</div></div>`;
 }
+// The disc with the sign of a place. It is of metal as soon as the connection stands
+const Medal = ({ on, children }) => html`<span class=${'medal' + (on ? ' on' : '')} aria-hidden="true">${children}</span>`;
 
 function SearchSheet() {
   const [q, setQ] = useState(''), [k, setK] = useState(0), t = q.trim().toLowerCase();
   const hit = s => s.toLowerCase().includes(t);
   const list = [
     ...D().items.filter(i => t ? hit(i.title) || i.titles?.some(hit) || hit(Secs.scriptOf(i)) : i.state === 'work').sort((a, b) => hit(b.title) - hit(a.title)).map(i => ({ key: i.id, i, run: () => openVideo(i.id) })),
-    ...(t ? D().channels.filter(c => hit(c.name) || hit(PLATFORMS[c.p].name) || hit(c.handle || '')).map(c => ({ key: 'c' + c.id, c, run: () => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); } })) : []),
+    ...D().channels.filter(c => t ? hit(c.name) || hit(PLATFORMS[c.p].name) || hit(c.handle || '') : c.open).map(c => ({ key: 'c' + c.id, c, run: () => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); } })),
     ...(t ? sectionsFor(S.tab).filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
   ].slice(0, 8);
   const keys = e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setK(x => (x + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % (list.length || 1)); }
     if (e.key === 'Enter' && list[k]) { e.preventDefault(); list[k].run(); }
   };
-  return html`<${Sheet} label="Suchen" cls="search-sheet">
+  return html`<${Sheet} label="Suchen" cls="search-sheet" bare>
     <div class="search-top"><${Icon} n="magnifying-glass" s=${24} /><label class="sr" for="find">Videos, Kanäle und Skripte durchsuchen</label><input id="find" data-focus autocomplete="off" placeholder="Videos, Kanäle, Skripte" value=${q} onInput=${e => { setQ(e.currentTarget.value); setK(0); }} onKeyDown=${keys} /></div>
     <ul>${list.map((r, n) => html`<li key=${r.key}><button class=${n === k ? 'on' : ''} onMouseMove=${() => n !== k && setK(n)} onClick=${r.run}>
       ${r.i ? html`<span class=${'thumb' + (r.i.kind === 'clip' ? ' v' : '')}><${Pic} i=${r.i} pos=${r.i.pos} /></span><span class="r-t">${r.i.title}</span><span class="r-s">${{ idea: 'Idee', work: stepNow(r.i)?.name || 'Bereit', online: 'Online' }[r.i.state]}</span>`

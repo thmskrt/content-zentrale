@@ -221,7 +221,7 @@ function CutStep({ i }) {
     o.tasks.moment.forEach(t => t.done = true); save(o); draw(); toast('Clip angelegt', () => { D().items.splice(D().items.indexOf(o), 1); own.drop('items', o.id); });
   };
   return html`${scenes}<h3 class="sub">Stellen für Clips</h3>
-    ${list.length > 0 && html`<ul class="moments">${list.map(m => html`<li key=${m.t}><span>${clock(m.at)}</span><p>${m.t}</p>${m.clip ? html`<button class="pill small ghost" onClick=${() => openVideo(m.clip.id)}>Clip öffnen</button>` : html`<button class="pill small" onClick=${() => make(m)}><${Icon} n="scissors" s=${16} />Clip anlegen</button>`}</li>`)}</ul>`}
+    ${list.length > 0 && html`<ul class="moments">${list.map(m => html`<li key=${m.t}><span>${clock(m.at)}</span><p>${m.t}</p>${m.clip ? html`<button class="pill small ghost" onClick=${() => openVideo(m.clip.id)}>Clip öffnen</button>` : html`<button class="pill small ghost" onClick=${() => make(m)}><${Icon} n="scissors" s=${16} />Clip anlegen</button>`}</li>`)}</ul>`}
     <div class="cut" role="group" aria-label="Sätze im Skript">${text.split('\n').filter(l => l.trim()).map(l => html`<p>${sentences(l).map(s => { const t = s.trim(); return html`<span role="button" tabindex="0" aria-pressed=${marks.includes(t)} onClick=${() => flip(t)} onKeyDown=${e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(t); } }}>${t}</span> `; })}</p>`)}</div>`;
 }
 

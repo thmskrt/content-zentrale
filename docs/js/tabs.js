@@ -74,7 +74,10 @@ function turnPage() {
   return (dir, down) => {
     const now = main.firstElementChild, by = n => down ? `translate3d(0,${n * .55}px,0)` : `translate3d(${n}px,0,0)`; if (!now) return; document.body.append(old); const off = () => old.remove();
     old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: by(-dir * 18) }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).finished.then(off, off);
-    now.animate([{ transform: by(dir * 64) }, { transform: 'none' }], { duration: 620, easing: GLIDE }); now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: 20, easing: 'ease-out', fill: 'backwards' });
+    // What stands further down comes from further away, so the page unfolds instead of arriving as one board
+    const parts = [...now.children].filter(e => e.offsetHeight && e.getBoundingClientRect().top < innerHeight).slice(0, 7), many = parts.length > 1 ? parts : [now];
+    many.forEach((e, k) => e.animate([{ transform: by(dir * (56 + k * 34)) }, { transform: 'none' }], { duration: 620, easing: GLIDE }));
+    now.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: 20, easing: 'ease-out', fill: 'backwards' });
   };
 }
 

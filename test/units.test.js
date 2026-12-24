@@ -1,4 +1,4 @@
-const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), vm = require('node:vm');
 const { Data } = require('../main/data.js'), { Google, readClient } = require('../main/google.js'), { YouTube, seconds, median, csv } = require('../main/youtube.js'), fake = require('./fake.js'), { TikTok, Instagram, grow, rowsOf, firstLine } = require('../main/clips.js');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'zentrale-'));
 const client = JSON.stringify({ installed: { client_id: 'id', client_secret: 'geheim' } });
@@ -105,4 +105,10 @@ test('update: fetched, checked, foreign or damaged files refused', async () => {
   pack('1.3.0', good, { sha256: '0'.repeat(64) }); await assert.rejects(up().look(), /beschädigt/); pack('1.3.0', { ...good, 'main/../../x': '1' }); await assert.rejects(up().look(), /fremde/); assert.equal(s.use, undefined);
   pack('1.3.0', good); assert.equal(await up().look(), 'new'); assert.equal(s.use, '1.3.0'); assert.deepEqual(told, ['1.3.0']); assert.ok(fs.existsSync(path.join(root, '1.3.0/main/main.js')));
   s.bad = ['1.3.0']; assert.equal(await up().look(), 'same');
+});
+
+/* all files of the page share one scope, and of two functions with one name the later one silently wins. Inside a block that is a syntax error */
+test('page: no name is declared twice, on the Mac and on the iPhone', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), whole = list => new vm.Script(`'use strict'; {${list.map(read).join('\n')}}`), mac = [...read('app/index.html').matchAll(/<script src="(js\/(?!vendor)[^"]+)"/g)].map(m => 'app/' + m[1]);
+  assert.ok(mac.length > 20); whole(mac); whole([...mac.filter(f => !f.includes('/draw/')), ...['bridge', 'start', 'shell'].map(n => `phone/${n}.js`)]);
 });

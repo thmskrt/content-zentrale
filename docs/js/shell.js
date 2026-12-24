@@ -50,7 +50,9 @@ Keys.hear(x => { const d = $('.dock-row'); if (d) d.style.transform = x ? `trans
 
 const Pager = (() => {
   let box, track, list = SECT, w = 390;
-  const pos = Motion.spring(0, { response: .44, damping: .86, rest: .0008, on: (p, v) => { if (track) track.style.transform = `translate3d(${(-p * w).toFixed(2)}px,0,0)`; Bar.show(p, v); Logo3.show(); } });
+  const pos = Motion.spring(0, { response: .44, damping: .86, rest: .0008, on: (p, v) => { if (track) track.style.transform = `translate3d(${(-p * w).toFixed(2)}px,0,0)`; dusk(p); Bar.show(p, v); Logo3.show(); } });
+  // The header takes on the night of the radar as it comes nearer. Somebody else's channel is such a page as a whole
+  const dusk = p => $('.hd')?.style.setProperty('--night', (list.length === 1 ? 1 : clamp(1 - Math.abs(p - list.indexOf('radar')))).toFixed(3));
   const pane = (k = list.indexOf(section())) => track?.children[k];
   // Only the section in view can be read aloud or reached with the keyboard
   const quietly = () => { if (track) [...track.children].forEach((e, k) => { e.inert = k !== list.indexOf(section()); }); };
@@ -270,9 +272,9 @@ const Zoom = (() => {
 })();
 function Over({ id }) {
   const ref = useRef(); useLayoutEffect(() => Zoom.open(ref.current), []);
-  // The way back stays in reach. Once the picture has scrolled away, the title stands beside it
+  // The way back stays in reach. Once the large title has gone under it, the small one stands beside it
   useLayoutEffect(() => {
-    const [main, bar] = ref.current.children, on = () => { const low = (main.querySelector('.stage')?.offsetHeight || 340) - bar.offsetHeight - 40, q = clamp((main.scrollTop - low + 70) / 70); bar.style.setProperty('--past', q.toFixed(3)); };
+    const [main, bar] = ref.current.children, on = () => { const t = main.querySelector('.stage h1') || main.querySelector('.stage'), low = t ? t.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom : 0, q = clamp((16 - low) / 44); bar.style.setProperty('--past', q.toFixed(3)); };
     main.addEventListener('scroll', on, { passive: true }); on(); return () => main.removeEventListener('scroll', on);
   }, []);
   return html`<div class="over" data-id=${id} ref=${ref}><main id="main" tabindex="-1"><${Video} /></main><div class="over-bar"><button class="round glass" aria-label="Zurück" onClick=${closeVideo}><${Icon} n="caret-left" s=${20} /></button><b aria-hidden="true">${item(id)?.title}</b></div></div>`;

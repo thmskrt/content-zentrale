@@ -93,7 +93,7 @@ function Scope({ r, top, busy, onPick }) {
   return html`<div class=${'scope' + (busy ? ' busy' : '')} ref=${box} role="group" aria-label=${dots.length ? `Radar: ${dots.length} Videos von ${new Set(dots.map(d => d.i.s.id)).size} Kanälen` : 'Radar, noch leer'} onKeyDown=${move}>
     <svg viewBox="0 0 100 100" aria-hidden="true">
       <defs><radialGradient id="depth"><stop offset="0" stop-color="#123542" /><stop offset="1" stop-color="#081a22" /></radialGradient></defs>
-      <circle class="disc" cx="50" cy="50" r=${OUT} />${[.75, .5, .25].map(f => html`<circle class="ring" cx="50" cy="50" r=${ring(f)} />`)}
+      <circle class="ticks" cx="50" cy="50" r=${OUT + 1.6} pathLength="360" /><circle class="disc" cx="50" cy="50" r=${OUT} />${[.75, .5, .25].map(f => html`<circle class="ring" cx="50" cy="50" r=${ring(f)} />`)}
       ${rays.map(({ s, deg }) => { const [a, b] = spot(deg, IN), [x, y] = spot(deg, OUT); return html`<line key=${s.id} class=${'ray' + (cur?.i.s.id === s.id ? ' on' : '')} x1=${a} y1=${b} x2=${x} y2=${y} />`; })}
     </svg>
     <i class="sweep" ref=${sweep} aria-hidden="true" />
@@ -121,13 +121,15 @@ function Shot({ r, big }) {
   return open ? html`<button class="out-pic" aria-label=${`„${r.title}“ auf ${PLATFORMS[chan(r.ch)?.p || 'yt'].name} ansehen`} onClick=${open}>${pic}<i class="play" aria-hidden="true"><${Icon} n="play-fill" s=${16} /></i></button>` : html`<div class="out-pic">${pic}</div>`;
 }
 const Note = ({ id, onNote }) => notedAs(id) ? html`<p class="noted"><${Icon} n="check" s=${16} />Als Idee gemerkt</p>` : html`<button class="pill small ghost" onClick=${onNote}>Als Idee merken</button>`;
+// The same on a small card, there it lies on the picture
+const NoteOn = ({ id, onNote }) => notedAs(id) ? html`<span class="round glass note-on" role="img" aria-label="Als Idee gemerkt" title="Als Idee gemerkt"><${Icon} n="check" s=${18} /></span>` : html`<button class="round glass note-on" aria-label="Als Idee merken" title="Als Idee merken" onClick=${onNote}><${Icon} n="lightbulb" s=${19} /></button>`;
 const Who = ({ s, at }) => html`<p class="who"><${Face} c=${s.c || { p: 'yt', name: s.name, cover: s.face }} s=${24} /><span><b>${s.name}</b> · ${ago(at)}</span></p>`;
 
 function Idea1({ x, top }) {
   return html`<article class=${'out' + (top ? ' top' : '')} data-idea=${x.id} tabindex="-1" onPointerEnter=${e => e.pointerType !== 'touch' && light(x.id)} onPointerLeave=${() => light(null)}>
     <div class="out-side"><${Shot} r=${x} big=${top} />${top && html`<${Note} id=${x.id} onNote=${() => remember(x)} />`}</div>
     <div class="out-in"><h3>${x.title}</h3><p class="score"><span class="sr">Potential </span><b>${x.p.score}</b><span>von 100</span></p>
-      <${Who} s=${x.s} at=${x.at} /><${Why} x=${x} only=${top ? null : ['lift', 'fit']} />${!top && html`<${Note} id=${x.id} onNote=${() => remember(x)} />`}</div>
+      <${Who} s=${x.s} at=${x.at} /><${Why} x=${x} only=${top ? null : ['lift', 'fit']} /></div>${!top && html`<${NoteOn} id=${x.id} onNote=${() => remember(x)} />`}
   </article>`;
 }
 
@@ -202,23 +204,27 @@ function Radar() {
   return html`<div class=${'page radar' + (r.all.length ? '' : ' bare')}>
     <aside class="watchman" ref=${side}><${Scope} r=${r} top=${top} busy=${!!scan().busy} onPick=${pick} />
       ${r.all.length > 0 && html`<div class="legend"><p>Großer Punkt: viel Potential. Nah an der Mitte: passt zu deinen Themen.</p><ul>${r.foreign.length > 0 && html`<li><i class="l-rim" />Beobachtest du</li>`}${r.found.length > 0 && html`<li><i class="l-rim new" />Neu gefunden</li>`}${r.all.some(x => notedAs(x.id)) && html`<li><i class="l-dot done" />Schon deine Idee</li>`}</ul></div>`}
-      <${Status} told=${!top.length && !scan().at} /></aside>
+      ${r.all.length > 0 && html`<${Status} />`}</aside>
     <div class="reads">
-      ${top.length ? html`<header class="lead"><h1>${HEADS[top.length]}</h1></header><div class="tops">${top.map(x => html`<${Idea1} key=${x.id} x=${x} top />`)}</div>` : html`<${Nothing} r=${r} />`}
+      ${top.length ? html`<header class="lead"><h1>${HEADS[top.length]}</h1></header><div class="tops">${top.map(x => html`<${Idea1} key=${x.id} x=${x} top />`)}</div>` : html`<${Nothing} r=${r} />`}${!r.all.length && html`<${Status} told=${!scan().at} />`}
       ${more.length > 0 && html`<div class="outs">${more.map(x => html`<${Idea1} key=${x.id} x=${x} />`)}</div>`}
       ${list.length > n && html`<button class="pill ghost load" onClick=${() => grow(n + MORE)}>Mehr laden</button>`}
-      <section class="shelf"><header><h2>Deine Kanäle</h2></header><p class="sub-p">Was dort weit über dem Üblichen liegt, erscheint oben als Idee.</p><${AddChannel} />${r.foreign.length > 0 && html`<ul class="list">${r.foreign.map(c => html`<${Listed} key=${c.id} c=${c} />`)}</ul>`}</section>
+      <section class="shelf"><header><h2>Kanäle, die du beobachtest</h2></header><p class="sub-p">Was dort weit über dem Üblichen liegt, erscheint hier als Idee.</p><${AddChannel} />${r.foreign.length > 0 && html`<ul class="list">${r.foreign.map(c => html`<${Listed} key=${c.id} c=${c} />`)}</ul>`}</section>
       ${r.found.length > 0 && html`<section class="shelf"><header><h2>Neue Kanäle für dich</h2></header><div class="newcomers">${r.found.slice(0, news).map(f => html`<${Newcomer} key=${f.id} f=${f} not=${shown} />`)}</div>${r.found.length > news && html`<button class="pill ghost load" onClick=${() => setNews(news + MORE)}>Mehr laden</button>`}</section>`}
     </div></div>`;
 }
 
 /* ---------- tab of one watched channel ---------- */
 
-// Each bar is one upload, old to new. The line is what is usual there, a bar doubles in height with every fourfold
+// Each dot is one upload, old to new. The line is what is usual there, with every fourfold a dot stands twice as far away from it.
+// Dots shine like those on the instrument, from the same point on
+const BASE = 36; // where the line lies, there is more to see above it than below
 function Echo({ list, usual, onPick }) {
-  const l = [...list].sort((a, b) => a.at < b.at ? -1 : 1).slice(-30); if (l.length < 3 || !usual) return null;
-  const high = f => clampTo(50 + Math.log2(f) * 14, 5, 100);
-  return html`<figure class=${'echo' + (l.length > 11 ? ' many' : '')} style=${`--n:${l.length}`}><div>${l.map(r => { const f = r.views / usual; return html`<button key=${r.id} class=${f >= Signal.OUTLIER ? 'hot' : ''} data-still style=${`--h:${high(f).toFixed(1)}%`} title=${r.title} aria-label=${`${r.title}, ${times(f)} so viel wie üblich`} onClick=${() => onPick(r)}><i /></button>`; })}</div><figcaption><span>${fShort(l[0].at)}</span><span>Linie: dort üblich</span><span>${fShort(l.at(-1).at)}</span></figcaption></figure>`;
+  const [on, setOn] = useState(null), l = [...list].sort((a, b) => a.at < b.at ? -1 : 1).slice(-30); if (l.length < 3 || !usual) return null;
+  const high = f => clampTo(BASE + Math.log2(f) * 14, 4, 100), cur = l.find(r => r.id === on);
+  return html`<figure class="echo"><div>${l.map(r => { const f = r.views / usual, h = high(f), hot = f >= Signal.OUTLIER; return html`<button key=${r.id} class=${hot ? 'hot' : ''} data-still style=${`--h:${h.toFixed(1)}%;--low:${Math.min(BASE, h).toFixed(1)}%;--far:${Math.abs(h - BASE).toFixed(1)}%`} aria-label=${`${r.title}, ${times(f)} so viel wie üblich`}
+      onPointerEnter=${() => setOn(r.id)} onPointerLeave=${() => setOn(null)} onFocus=${() => setOn(r.id)} onBlur=${() => setOn(null)} onClick=${() => onPick(r)}><i /><u />${hot && html`<b>${times(f)}</b>`}</button>`; })}</div>
+    <figcaption><span>${fShort(l[0].at)}</span>${cur ? html`<span class="echo-on"><b>${cur.title}</b> ${times(cur.views / usual)}, ${fShort(cur.at)}</span>` : html`<span>Jeder Punkt ein Video, die Linie ist dort üblich</span>`}<span>${fShort(l.at(-1).at)}</span></figcaption></figure>`;
 }
 const clampTo = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -229,7 +235,7 @@ function Watched({ c }) {
   const note = v => { const old = D().radar.find(r => r.id === v.id); if (old) openSheet({ type: 'create', kind: 'idea', from: v.id }); else remember({ ...v, s: { id: c.id, name: c.name } }); };
   const cards = {
     echo: (l, usual) => html`<${Echo} list=${l.filter(v => v.views != null)} usual=${usual} onPick=${v => look(v)} />`,
-    card: (r, usual, more) => { const k = usual && r.views != null ? r.views / usual : 0; return html`<article key=${r.id} class=${'out' + (k >= Signal.OUTLIER ? ' hot' : '')} data-idea=${r.id} tabindex="-1"><${Shot} r=${r} /><div class="out-in"><h3><button aria-label=${`Statistik zu „${r.title}“`} onClick=${() => look(r)}>${r.title}</button></h3>${k > 0 && html`<p class="score"><b>${times(k)}</b></p>`}<p class="who"><span>${r.views != null ? `${short(r.views)} Aufrufe · ` : ''}${ago(r.at)}</span></p>${more && html`<p class="more">${more}</p>`}<${Note} id=${r.id} onNote=${() => note(r)} /></div></article>`; },
+    card: (r, usual, more) => { const k = usual && r.views != null ? r.views / usual : 0; return html`<article key=${r.id} class=${'out' + (k >= Signal.OUTLIER ? ' hot' : '')} data-idea=${r.id} tabindex="-1"><${Shot} r=${r} /><div class="out-in"><h3><button aria-label=${`Statistik zu „${r.title}“`} onClick=${() => look(r)}>${r.title}</button></h3>${k > 0 && html`<p class="score"><b>${times(k)}</b></p>`}<p class="who"><span>${r.views != null ? `${short(r.views)} Aufrufe · ` : ''}${ago(r.at)}</span></p>${more && html`<p class="more">${more}</p>`}</div><${NoteOn} id=${r.id} onNote=${() => note(r)} /></article>`; },
   }, look = v => openSheet({ type: 'seen', ch: c.id, id: v.id, note: () => note(v) });
   return html`<div class="page radar one"><${Bio} c=${c}>
     ${c.missing ? html`<p>${PLATFORMS[c.p].name} findet keinen ${c.p === 'ig' ? 'Creator- oder Business-Kanal' : 'Kanal'} mit dem Namen ${c.handle}. Entferne ihn auf dem Radar und trag ihn mit dem Link zum Kanal neu ein.</p>` : own1 && auto ? html`<p>Die Videos werden geladen.</p>` : own1 ? html`<label class="usual" for="usual">Übliche Aufrufe je Video<input id="usual" inputmode="numeric" placeholder="0" value=${c.usual ? num(c.usual) : ''} onChange=${e => { c.usual = parseNum(e.currentTarget.value) || 0; saveChannels(); draw(); }} /></label>`

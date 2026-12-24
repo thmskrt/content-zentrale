@@ -1,7 +1,7 @@
 // Step "Idee": the topic, a title for it, what the video is about and why somebody clicks, and what its claims stand on.
 // On the iPhone, with the examples and without a connection it is a page with three fields.
 
-const { IdeaStep, pitch } = (() => {
+const { IdeaStep, BackToIdeas, pitch } = (() => {
 const same = t => (t || '').replace(/\s+/g, ' ').trim();
 // Older entries have no topic, there the title says it. undecided: nobody has chosen a title yet, the topic only stands in for it
 const topicOf = i => i.topic ?? i.title, undecided = i => i.topic != null && i.title === i.topic && !i.ok?.idee && !(i.titles?.length > 1 && i.titles.includes(i.title)) && !tasksOf(i, 'verpackung').some(t => t.t === 'Titel gewählt' && t.done);
@@ -62,7 +62,7 @@ const Merits = ({ x }) => html`<p class="idea-say">${x.say}</p>${tooLong(x)}
 function Other({ i, x, best }) {
   const has = i.titles?.includes(x.title), mark = () => { const was = i.titles; i.titles = [...(undecided(i) ? (was || []).filter(t => t !== i.title) : was || [i.title]), x.title]; save(i); draw(); toast('Als Variante gemerkt', () => { i.titles = was; save(i); }); };
   return html`<li class="idea-x"><p class="idea-a">${best ? 'Empfehlung' : x.angle}</p><h4>${x.title}</h4><p class="idea-say">${x.say}</p>${tooLong(x)}
-    <p class="idea-q" title=${HOW}><b>${x.score}</b><span>Catching Score, Einschätzung<br />Neugier ${x.curiosity}, Klarheit ${x.clarity}, Zielgruppe ${x.fit}</span></p>
+    <p class="idea-q" title=${HOW}><b>${x.score}</b><span>Catching Score<small>Neugier ${x.curiosity}, Klarheit ${x.clarity}, Zielgruppe ${x.fit}</small></span></p>
     <p class="idea-m">Monetarisierbar: ${EARNS[x.ads].toLowerCase()}${x.note && html`<span>${x.note}</span>`}</p>
     <footer><button class="pill small ghost" aria-label=${`„${x.title}“ nehmen`} onClick=${() => takeTitle(i, x)}>Nehmen</button>${has ? html`<span class="idea-has">Steht bei den Varianten</span>` : html`<button class="quiet" onClick=${mark}>Als Variante merken</button>`}<${TitleRate} i=${i} x=${x} /></footer></li>`;
 }
@@ -112,17 +112,23 @@ function Sources({ i }) {
 function IdeaStep({ i }) {
   const r = i.from && D().radar.find(x => x.id === i.from), on = canEngine(), done = on && jobsOf(i, 'idee').some(j => j.state === 'ready');
   useEffect(() => { if (done) please('jobs', 'seen', i.id, 'idee'); }, [done, i.id]);
-  return html`<div class=${'fields' + (on ? ' idea' : '')}>
-    <${Topic} key=${'t' + i.id} i=${i} />
-    ${on && html`<${Titles} key=${i.id} i=${i} />`}
-    <${Words} i=${i} k="premise" label="Worum geht es?" placeholder="Ein Satz, den auch ein Zehnjähriger versteht" />
-    <${Words} i=${i} k="why" label="Warum klickt jemand darauf?" placeholder="Weil …" />
-    ${on && html`<${Sources} i=${i} />`}
-    ${r && html`<div class="ref"><span class="thumb"><${Pic} i=${r} /></span><p><b>Ausgelöst von</b>${r.title}<span>${chan(r.ch)?.name || r.who}</span></p></div>`}
-    <div class="acts">${i.state === 'idea' ? html`<button class="pill" onClick=${() => { const b = beginItem(i); draw(); toast(i.posts[0]?.at ? `Geplant für ${fFull(i.posts[0].at)}` : 'In Arbeit', () => { Object.assign(i, b); save(i); }); }}>Beginnen</button>` : html`<button class="pill ghost" onClick=${() => { const b = { state: i.state, posts: i.posts }; i.state = 'idea'; i.posts = []; save(i); closeVideo(); toast('Zurück bei den Ideen', () => { Object.assign(i, b); save(i); }); }}>Zurück zu den Ideen</button>`}</div>
-  </div>`;
+  // On the left what it is called, on the right what it is about, so that the whole idea can be seen at once
+  return html`<div class=${'halves fields' + (on ? ' idea' : '')}><div>
+      <${Topic} key=${'t' + i.id} i=${i} />
+      ${on && html`<${Titles} key=${i.id} i=${i} />`}
+      ${r && html`<div class="ref"><span class="thumb"><${Pic} i=${r} /></span><p><b>Ausgelöst von</b>${r.title}<span>${chan(r.ch)?.name || r.who}</span></p></div>`}
+    </div><div>
+      <${Words} i=${i} k="premise" label="Worum geht es?" placeholder="Ein Satz, den auch ein Zehnjähriger versteht" />
+      <${Words} i=${i} k="why" label="Warum klickt jemand darauf?" placeholder="Weil …" />
+      ${on && html`<${Sources} i=${i} /><${Quotas} uses=${USES.idee} />`}
+    </div></div>`;
 }
-return { IdeaStep, pitch };
+// Not now after all: the video goes back to the ideas, with everything that is done
+function BackToIdeas({ i }) {
+  if (i.state !== 'work') return null;
+  return html`<span class="pick"><button class="pill small glass" title="Zurück zu den Ideen" onClick=${() => { const b = { state: i.state, posts: i.posts }; i.state = 'idea'; i.posts = []; save(i); closeVideo(); toast('Zurück bei den Ideen', () => { Object.assign(i, b); save(i); }); }}><${Icon} n="lightbulb" s=${18} /><span>Zurück zu den Ideen</span></button></span>`;
+}
+return { IdeaStep, BackToIdeas, pitch };
 })();
 
-DESKS.idee = { Panel: IdeaStep };
+DESKS.idee = { Panel: IdeaStep, Pick: BackToIdeas, wide: true };

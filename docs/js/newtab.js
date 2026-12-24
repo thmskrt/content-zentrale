@@ -1,5 +1,5 @@
-// The new-tab page. As in a browser the places one goes to stand there already: his own channels first, then those he observes.
-// The field on top finds one of them or opens another one.
+// The new-tab page. As in a browser there is a field on top and below it, as round pictures, the places one goes to: his own channels
+// large, then those he observes. The field finds one of them or opens another one.
 
 const HOSTS = [['yt', /youtu\.?be/], ['tt', /tiktok\./], ['ig', /instagram\./], ['sc', /snapchat\./], ['tw', /twitch\./], ['x', /(^|\/|\.)(x|twitter)\.com/]];
 const showChannel = c => { if (S.phone || !c.open) openTab(c); else go({}, c.id); };
@@ -7,7 +7,7 @@ const showChannel = c => { if (S.phone || !c.open) openTab(c); else go({}, c.id)
 function Door({ c, first }) {
   const line = c.own ? isLive(c) ? `${short(c.fans)} ${PLATFORMS[c.p].fans}` : stateOf(c.p).signed && !stateOf(c.p).mine ? 'Wird geladen' : c.fans ? `${short(c.fans)} ${PLATFORMS[c.p].fans}` : S.mode === 'own' && WANTS[c.p] ? 'Noch nicht verbunden' : 'Von Hand gepflegt' : c.usual ? `üblich ${short(c.usual)} Aufrufe` : PLATFORMS[c.p].name;
   const name = c.own ? tabName(c) : c.name;
-  return html`<button type="button" class=${'door' + (first ? ' first' : '')} data-door=${c.id} aria-label=${`${name} öffnen`} onClick=${() => showChannel(c)}><${Face} c=${c} s=${c.own ? 60 : 44} /><span><b>${name}</b><em>${line}${c.own && c.name && !name.startsWith(c.name) && D().channels.some(x => x.own && x.name && x.name !== c.name) ? ' · ' + c.name : ''}</em></span></button>`;
+  return html`<button type="button" class=${'door' + (first ? ' first' : '')} data-door=${c.id} aria-label=${`${name} öffnen`} onClick=${() => showChannel(c)}><${Face} c=${c} s=${S.phone ? c.own ? 84 : 60 : c.own ? 128 : 76} m=${c.own ? .3 : .36} /><span><b>${name}</b><em>${line}${c.own && c.name && !name.startsWith(c.name) && D().channels.some(x => x.own && x.name && x.name !== c.name) ? ' · ' + c.name : ''}</em></span></button>`;
 }
 
 function NewTab() {
@@ -27,10 +27,10 @@ function NewTab() {
     if (!old) all.push(c); openTab(c);
   };
   return html`<div class="page newtab"><form onSubmit=${e => { e.preventDefault(); hit ? showChannel(hit) : add(); }}>
-    <h1><label for="new-handle">Welcher Kanal?</label></h1>
-    <input id="new-handle" class="giant" autocomplete="off" autocapitalize="off" spellcheck=${false} placeholder="Suchen, @name oder Link" value=${t} onInput=${e => type(e.currentTarget.value)} /></form>
-  ${own0.length + missing.length > 0 && html`<section class="shelf"><header><h2>Deine Kanäle</h2></header><div class="doors big">${own0.map(c => html`<${Door} key=${c.id} c=${c} first=${c === hit} />`)}
-    ${missing.map(x => html`<button type="button" key=${x} class="door off" onClick=${() => openSheet({ type: 'connect', p: x })}><span class="door-m"><${Mark} p=${x} s=${26} /></span><span><b>${PLATFORMS[x].name}</b><em>Verbinden</em></span></button>`)}</div></section>`}
+    <h1 class="sr"><label for="new-handle">Welcher Kanal?</label></h1>
+    <input id="new-handle" class="giant" aria-describedby="new-how" autocomplete="off" autocapitalize="off" spellcheck=${false} placeholder="Welcher Kanal?" value=${t} onInput=${e => type(e.currentTarget.value)} /><p id="new-how">Name, @name oder Link</p></form>
+  ${own0.length + missing.length > 0 && html`<section class="shelf"><h2 class="sr">Deine Kanäle</h2><div class="doors big">${own0.map(c => html`<${Door} key=${c.id} c=${c} first=${c === hit} />`)}
+    ${missing.map(x => html`<button type="button" key=${x} class="door off" onClick=${() => openSheet({ type: 'connect', p: x })}><span class="door-m"><${Mark} p=${x} s=${S.phone ? 30 : 44} /></span><span><b>${PLATFORMS[x].name}</b><em>Verbinden</em></span></button>`)}</div></section>`}
   ${seen.length > 0 && html`<section class="shelf"><header><h2>Beobachtet</h2></header><div class="doors">${seen.map(c => html`<${Door} key=${c.id} c=${c} first=${c === hit} />`)}</div></section>`}
   ${q && html`<section class="shelf other"><header><h2>${hit ? `Oder „${handle}“ neu öffnen` : `„${handle}“ öffnen`}</h2></header>
     <div class="plats" role="group" aria-label="Plattform">${Object.entries(PLATFORMS).map(([id, x]) => html`<button type="button" key=${id} aria-pressed=${p === id} onClick=${() => setP(id)}><${Mark} p=${id} s=${28} /><span>${x.name}</span></button>`)}</div>

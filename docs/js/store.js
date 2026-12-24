@@ -113,9 +113,10 @@ function go(patch, tab = S.tab, after) {
 // The clicked picture grows into the stage
 function openVideo(id, step, el) {
   const src = el?.closest('.stage') || el?.closest('[data-card]')?.querySelector('.thumb');
-  if (src) src.style.viewTransitionName = 'stage';
+  // From one video to the next there is a stage already, and two of the same name would call the change off
+  const now = src && document.querySelector('#main .stage.work'); if (now) now.style.viewTransitionName = 'none'; if (src) src.style.viewTransitionName = 'stage';
   const h = here(); if (h.v !== 'video') { h.back = h.v; h.backScroll = document.getElementById('main')?.scrollTop || 0; }
-  go({ v: 'video', id, step: step || null }, S.tab, () => { if (src?.isConnected) src.style.viewTransitionName = ''; });
+  go({ v: 'video', id, step: step || null }, S.tab, () => { for (const e of [src, now]) if (e?.isConnected) e.style.viewTransitionName = ''; });
 }
 // and shrinks back to where it came from
 function closeVideo() {

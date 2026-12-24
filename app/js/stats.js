@@ -53,23 +53,24 @@ function Seen({ c, cards }) {
   const lately = list.filter(v => age(v.at) <= 90), span = list.length ? Math.min(90, age(list.reduce((a, v) => v.at < a ? v.at : a, list[0].at))) : 0, monthly = span >= 14 ? lately.length / span * 30.4 : null;
   const usual = kind === 'all' ? c.usual : middle(counted.filter(v => age(v.at) > 7).map(v => v.views)) ?? c.usual, sorts = { new: v => v.at, top: v => v.views ?? -1, pace: v => v.pace ?? -1, talk: v => v.views > 0 && v.comments != null ? v.comments / v.views : -1 };
   const shown = sorted(list, sorts[order] || sorts.new, true), [some, end] = useSome('seen' + kind + order, shown, 18), set = (k, v) => { h[k] = v; draw(); };
-  const daily = perDay(days, 'views'), fans = PLATFORMS[c.p].fans, total = w?.total, week = daily.slice(-7);
+  const daily = perDay(days, 'views'), fans = PLATFORMS[c.p].fans, total = w?.total, gone = moved(days, 'fans', 30), // how many there are stands in the head already
+    week = daily.slice(-7);
   if (!all.length) return null;
   const orders = [['new', 'Neueste'], ['top', 'Meiste Aufrufe'], ...(list.some(v => v.pace != null) ? [['pace', 'Wächst gerade']] : []), ...(list.some(v => v.comments != null) ? [['talk', 'Meiste Diskussion']] : [])];
   return html`${kinds && html`<div class="seen-pick"><${Seg} label="Art der Videos" value=${kind} options=${[['all', 'Alles'], ['long', 'Über 3 Minuten'], ['short', 'Kürzer']]} onPick=${v => set('seenKind', v)} /></div>`}
+    ${cards.echo(list, usual)}
     <${Tiles} label="Kennzahlen" list=${[
-      total && [fans, total.fans != null ? short(total.fans) : null, movedText(moved(days, 'fans', 30))],
+      gone && [fans, signed(gone.by), `in ${gone.days === 1 ? 'einem Tag' : gone.days + ' Tagen'}`],
       total?.views != null && ['Aufrufe gesamt', short(total.views), movedText(moved(days, 'views', 30))],
       week.length > 0 && ['Aufrufe am Tag', short(sumOf(week, 'v') / week.length), week.length > 1 ? `Schnitt aus ${week.length} Tagen` : 'seit gestern'],
       ['Üblich je Video', usual ? short(usual) : null, usual && c.fans ? `${share(usual / c.fans * 100)} der ${fans}` : null],
-      ['Neue Videos', monthly != null ? `${nfs.format(monthly)} im Monat` : null, total?.n != null ? `${num(total.n)} insgesamt` : null],
+      ['Neue Videos', monthly != null ? nfs.format(monthly) : null, 'im Monat'],
       ['Likes', liked != null ? rate(liked) : null, 'der Aufrufe'],
       ['Kommentare', talked != null ? nfs.format(talked) : null, 'je 1.000 Aufrufe'],
       ['Übliche Länge', middle(list.filter(v => v.dur).map(v => v.dur)) != null ? length(middle(list.filter(v => v.dur).map(v => v.dur))) : null],
     ]} />
-    ${cards.echo(list, usual)}
     ${days.length > 0 && (days.length > 2 ? html`<${Curve} title="Verlauf" sets=${[{ id: 'views', name: 'Aufrufe am Tag', fmt: num, rows: daily }, { id: 'fans', name: fans, fmt: num, rows: days.filter(r => r.fans != null).map(r => ({ d: asDay(r.d), v: r.fans })) }]} />`
-      : html`<p class="seen-note">Der Verlauf wächst ab jetzt mit. ${PLATFORMS[c.p].name} verrät bei fremden Kanälen nur den Stand von heute, deshalb schreibt die Zentrale ihn jeden Tag auf. Die Kurve steht in zwei Tagen hier.</p>`)}
+      : html`<p class="seen-note">${PLATFORMS[c.p].name} verrät bei fremden Kanälen nur den Stand von heute. Die Zentrale schreibt ihn jeden Tag auf, in zwei Tagen steht hier die Kurve.</p>`)}
     <${Works} list=${counted} />
     <section class="shelf"><header><h2>${wide ? 'Videos' : 'Beiträge'}</h2>${orders.length > 1 && html`<${Seg} label="Reihenfolge" value=${order} options=${orders} onPick=${v => set('seenOrder', v)} />`}</header>
       <div class="outs">${some.map(v => cards.card(v, usual, line(v, order)))}${end}</div></section>
@@ -156,7 +157,7 @@ function DeepClip({ c, v, many }) {
 /* ---------- his own channel ---------- */
 
 function Viewers({ c }) {
-  const n = here().range ?? 28, on = S.mode === 'own' && c?.p === 'yt' && isLive(c), { d, no } = useDetail(null, n, on); if (!on || (!d && !no)) return null;
+  const n = here().range ?? 28, on = S.mode === 'own' && c?.p === 'yt' && isLive(c) && live.days.length > 0, { d, no } = useDetail(null, n, on); if (!on || (!d && !no)) return null;
   return html`<section class="block deep"><header class="block-head"><h2>Wer zuschaut</h2><p>${n ? `Die letzten ${n} Tage` : 'Seit Beginn'}, alle Videos zusammen.</p></header>${d ? html`<${Origins} d=${d} />` : html`<p class="hint">${no}</p>`}</section>`;
 }
 
@@ -165,7 +166,7 @@ const COLS = [['at', 'Datum', v => fShort(v.at)], ['views', 'Aufrufe', v => num(
 function Every({ c }) {
   const h = here(), m = c && isLive(c) ? (c.p === 'yt' ? S.yt.mine : netOf(c)?.mine) : null, [n, setN] = useState(12); if (!m || m.videos.length < 2) return null;
   const of = col => col[3] || (v => v[col[0]]), cols = COLS.filter(x => m.videos.some(v => of(x)(v) != null)), by = cols.find(x => x[0] === h.every) || cols.find(x => x[0] === 'views') || cols[0], list = sorted(m.videos, v => of(by)(v) ?? -1, true), mine = byVid(c);
-  return html`<section class="block"><header class="block-head"><h2>Alle Videos</h2><p>Tippe auf eine Spalte, um danach zu ordnen.</p></header><div class="tbl every" tabindex="0"><table><thead><tr><th scope="col">Video</th>${cols.map(x => html`<th scope="col" key=${x[0]} aria-sort=${x === by ? 'descending' : 'none'}><button onClick=${() => { h.every = x[0]; draw(); }}>${x[1]}</button></th>`)}</tr></thead>
+  return html`<section class="block"><header class="block-head"><h2>Alle Videos</h2></header><div class="tbl every" tabindex="0"><table><thead><tr><th scope="col">Video</th>${cols.map(x => html`<th scope="col" key=${x[0]} aria-sort=${x === by ? 'descending' : 'none'}><button title="Danach ordnen" onClick=${() => { h.every = x[0]; draw(); }}>${x[1]}</button></th>`)}</tr></thead>
     <tbody>${list.slice(0, n).map(v => { const i = mine.get(v.vid); return html`<tr key=${v.vid} data-card=${i?.id}><th scope="row">${i ? html`<button onClick=${() => openVideo(i.id)}><span class=${'thumb' + (i.kind === 'clip' ? ' v' : '')}><${Pic} i=${i} pos=${i.pos} /></span><span>${v.title || i.title}</span></button>` : v.title}</th>${cols.map(x => html`<td key=${x[0]} class=${x === by ? 'on' : ''}>${of(x)(v) != null ? x[2](v) : '–'}</td>`)}</tr>`; })}</tbody></table></div>
     ${list.length > n && html`<button class="pill ghost more-v" onClick=${() => setN(n + 24)}>Mehr laden</button>`}</section>`;
 }
