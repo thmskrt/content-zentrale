@@ -24,6 +24,9 @@ test('learning: a no lowers the topics that led there, a yes lifts them', () => 
   const w = log => S.topics({ log }).get('paradox').w, no = { id: 'r-UC1', radar: 'no', words: ['paradox'] }, base = w([]);
   assert.ok(w([no]) < base); assert.ok(w([no, no, no]) < w([no])); assert.ok(w([no, no, no, no, no, no, no, no, no, no]) > .15 * base, 'never to nothing'); assert.ok(w([{ ...no, radar: 'yes' }]) > base); assert.equal(w([{ ...no, radar: 'off' }]), base); assert.equal(w([{ id: 'yt-2026-12-22', ch: 'yt', fans: 3 }]), base);
 });
+test('learning: a watched channel that is hidden teaches nothing', () => {
+  const T = mute => S.topics({ channels: [{ id: 'c', usual: 1000, ...(mute && { mute: '2026-12-24' }) }], radar: [{ ch: 'c', title: 'The Silent Library', views: 9000 }] }); assert.ok(T(false).has('silent ' + S.stem('library')) && !T(true).has('silent ' + S.stem('library')));
+});
 test('order: at most two of one channel in three, and new topics before more of the same', () => {
   const l = [['a', 9], ['a', 8], ['a', 7], ['b', 6], ['a', 5], ['c', 4]], d = S.deal(l, x => x[0]); assert.deepEqual(d.map(x => x[1]), [9, 8, 6, 7, 5, 4]); assert.equal(S.deal([['a', 3], ['a', 2], ['a', 1]], x => x[0]).length, 3, 'one channel alone is still shown');
   assert.deepEqual(S.mixed([['x', 90], ['x', 88], ['y', 80]], c => c[1], c => c[0]).map(c => c[1]), [90, 80, 88]);
@@ -62,4 +65,12 @@ test('quota: own ceiling, the end of Google\'s, and a new day in California', as
 });
 test('no connection: said, tried again an hour later', async () => {
   const x = await setup(); x.f.server.closeAllConnections(); await new Promise(ok => x.f.server.close(ok)); await x.scout.run(); assert.equal(x.scout.trouble.kind, 'offline'); assert.equal(x.scout.busy, false); assert.ok(!x.scout.due); x.later(61 * 6e4); assert.ok(x.scout.due);
+});
+test('hidden: a refused one stays away, waits aside through a search and comes back as soon as it may', async t => {
+  const x = await setup(); t.after(() => x.f.server.close()); await x.scout.run(); x.all.log.push({ id: 'r-UChollow', radar: 'no', words: [] }); await x.scout.run(); const s = x.scout.state();
+  assert.ok(!s.found.some(c => c.id === 'UChollow')); assert.deepEqual(s.aside.map(c => c.id), ['UChollow']); x.all.log.pop(); assert.ok(x.scout.state().found.some(c => c.id === 'UChollow')); assert.equal(x.scout.state().aside.length, 0);
+});
+test('hidden: a silent watched channel stays known, its recommendations no longer count', async t => {
+  const x = await setup({ channels: [{ id: 'k1', p: 'yt', own: false, handle: '@veritasium', name: 'Veritasium', mute: '2026-12-24' }] }); t.after(() => x.f.server.close()); x.cache.watched = { k1: await x.tube.watch('@veritasium') }; await x.scout.run();
+  assert.equal(x.calls('channelSections').length, 0); assert.ok(!x.scout.state().found.some(c => c.tip || c.id === 'UCo'));
 });
