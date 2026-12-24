@@ -12,10 +12,10 @@ const undo = (i, text) => v => v && toast(text, () => please('work', 'back', i.i
 // Lets the engine find titles for a topic. Also called from the Create page. Without a connection it leads there, and goes on by itself afterwards
 function pitch(i) {
   if (!canEngine()) return; if (!same(topicOf(i))) { document.getElementById('f-topic')?.focus(); return; }
-  const p = please('idea', 'titles', i.id); if (!S.engine.claude.on) openSheet({ type: 'connect', p: 'claude' }); return p;
+  const p = please('idea', 'titles', i.id); if (!writes()) openSheet({ type: 'connect', p: writerPlace() }); return p;
 }
 // What the step asks for without a connection waits as a job, the way to connect opens at once
-const askFor = (i, what, ...a) => { please('idea', what, i.id, ...a); if (!S.engine.claude.on) openSheet({ type: 'connect', p: 'claude' }); };
+const askFor = (i, what, ...a) => { please('idea', what, i.id, ...a); if (!writes()) openSheet({ type: 'connect', p: writerPlace() }); };
 
 /* ---------- fields ---------- */
 
@@ -98,13 +98,13 @@ function Titles({ i }) {
 
 const siteOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 function Sources({ i }) {
-  const l = i.sources || [], j = jobFor(i, 'sources'), s = workOf(i).idea || {}, doubt = s.doubt?.of === [i.title, i.premise].join('\n') && s.doubt.text; if (!l.length && !j && !same(i.premise)) return null;
+  const l = i.sources || [], j = jobFor(i, 'sources'), s = workOf(i).idea || {}, doubt = s.doubt?.of === [i.title, i.premise].join('\n') && s.doubt.text, lost = writes() && !S.engine.writer.search; if (!l.length && !j && !same(i.premise)) return null;
   const drop = (x, k) => { i.sources = l.filter(y => y !== x); save(i); draw(); toast('Quelle entfernt', () => { i.sources = i.sources.toSpliced(k, 0, x); save(i); }); };
   return html`<section class="idea-f idea-s" aria-labelledby="idea-s"><p class="idea-l"><b id="idea-s">Quellen</b></p>
     <div class="idea-sl">${l.length ? html`<ul>${l.map((x, k) => html`<li key=${x.url + k}><div><p>${x.claim}</p><button onClick=${() => zentrale.open(x.url).catch(say)} title=${x.url}>${x.title || siteOf(x.url)}<span>${siteOf(x.url)}</span></button></div><button class="job-x" aria-label=${`Quelle „${x.title || siteOf(x.url)}“ entfernen`} title="Entfernen" onClick=${() => drop(x, k)}><${Icon} n="x" s=${14} /></button></li>`)}</ul>`
-      : (!j || isStuck(j)) && html`<p class="idea-none">${s.none ? 'Die Suche hat nichts Verlässliches gefunden.' : 'Was im Video behauptet wird, bekommt hier seinen Beleg.'}</p>`}
+      : (!j || isStuck(j)) && html`<p class="idea-none">${s.none ? 'Die Suche hat nichts Verlässliches gefunden.' : lost ? 'Quellen im Netz sucht nur Claude. Bei Google ist das nicht kostenlos.' : 'Was im Video behauptet wird, bekommt hier seinen Beleg.'}</p>`}
       ${s.none && l.length > 0 && !j && html`<p class="idea-none">Mehr hat die Suche nicht gefunden.</p>`}${doubt && html`<p class="idea-d"><${Icon} n="warning-circle" s=${20} /><span>${doubt}</span></p>`}${j && html`<${JobLine} j=${j} />`}</div>
-    <${Pen} label=${l.length ? 'Weitere Quellen suchen' : 'Quellen suchen'} busy=${j && isWorking(j)} onClick=${() => askFor(i, 'sources')} /></section>`;
+    ${!lost && html`<${Pen} label=${l.length ? 'Weitere Quellen suchen' : 'Quellen suchen'} busy=${j && isWorking(j)} onClick=${() => askFor(i, 'sources')} />`}</section>`;
 }
 
 /* ---------- the step ---------- */

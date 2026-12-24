@@ -47,5 +47,5 @@
 @media (hover: hover) { .hints button:hover { color: var(--ink); } }
 @media (max-width: 1080px) { .side:has(.chat) { position: static; } .chat { max-height: none; } .talk { max-height: 60vh; } }
 
-.cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .cap label { font-weight: 700; color: var(--ink); } .cap input { width: 84px; height: 40px; padding: 0 12px; border-radius: 12px; background: var(--fill); text-align: center; font-weight: 700; color: var(--ink); }
+.cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .cap.who { margin-top: 18px; } .cap label { font-weight: 700; color: var(--ink); } .cap input { width: 84px; height: 40px; padding: 0 12px; border-radius: 12px; background: var(--fill); text-align: center; font-weight: 700; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .job-spin, .pen.busy::after, .thinks i { animation-duration: 3s; } }

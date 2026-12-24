@@ -22,7 +22,7 @@ Object.assign(ICONS, { sliders: 'M40,76H130.34a32,32,0,0,1,59.32,0H216a12,12,0,0
 const { PackStep, PackStage, PicturePick, PackOffer, Describe } = (() => {
 const W = i => i.kind === 'clip' ? 720 : 1280, H = i => i.kind === 'clip' ? 1280 : 720, covers = i => canEngine() ? workOf(i).covers : [];
 // Whether the step is the engine's: connected, or there is something it has made
-const mine = i => canEngine() && typeof Thumb === 'object' && !!(S.engine.claude.on || workOf(i).covers.length);
+const mine = i => canEngine() && typeof Thumb === 'object' && !!(writes() || workOf(i).covers.length);
 // The version that is in use. was: names its picture had before it was changed by hand
 const inUse = i => { const l = i.cover ? covers(i) : []; return l.find(c => c.cover === i.cover) || l.find(c => c.was?.includes(i.cover)) || null; };
 const nameOf = c => c.label || c.spec?.name || (c.own ? 'Dein Bild' : 'Fassung'), url = (c, size) => coverUrl(c, true, size);
@@ -102,7 +102,7 @@ function Tools({ i, p }) {
 
 // The thumbnail as large as it gets, beside it the title it stands with, or the tools
 function PackStage({ i }) {
-  const on = mine(i), p = desk(i), c = inUse(i), clip = i.kind === 'clip', h = here(), asked = [i.id, S.engine.claude.on, S.images.on].join(); if (on) follow(i, p);
+  const on = mine(i), p = desk(i), c = inUse(i), clip = i.kind === 'clip', h = here(), asked = [i.id, writes(), S.images.on].join(); if (on) follow(i, p);
   useEffect(() => { if (canEngine()) engine('pack', 'open', i.id).catch(e => console.error(e)); }, [asked]);
   useEffect(() => { const k = e => { if (e.key === 'Escape' && !S.sheet && !e.isComposing) { const p = desk(i); if (p.tools || p.peek) { e.stopPropagation(); e.preventDefault(); p.tools = false; delete p.peek; draw(); } } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true); }, [i.id]);
   if (!on) return html`<${Stage} i=${i} work />`;
@@ -144,8 +144,8 @@ function Covers({ i }) {
   const soon = busy ? w.making?.[j.id] || Array(/^Drei/.test(j.title) ? 3 : 1).fill(null) : [], list = all ? l : [...new Set([...l.slice(0, 3), use])].filter(Boolean);
   // The engine changes its own picture along with the title. One that was chosen stays, and the person is told
   const off = use?.spec?.picture && !busy && far(use.title, i.title) && (!isDrawn(i) || l.filter(c => c.auto).length >= 3) && i.title !== i.topic;
-  return html`<section class="pk-all"><header><h3 class="sub">Thumbnail</h3>${!busy && S.engine.claude.on && html`${!l.some(c => c.spec) && html`<button class="pill small" onClick=${() => make(1)}>Entwerfen lassen</button>`}<button class="pill small ghost" onClick=${() => make(3)}>Drei neue Richtungen</button>`}</header>
-    ${S.engine.claude.on && !S.images.on && html`<p class="pk-note">Die Bilder malt Cloudflare, kostenlos.<button class="pill small ghost" onClick=${() => openSheet({ type: 'connect', p: 'bilder' })}>Verbinden</button></p>`}
+  return html`<section class="pk-all"><header><h3 class="sub">Thumbnail</h3>${!busy && writes() && html`${!l.some(c => c.spec) && html`<button class="pill small" onClick=${() => make(1)}>Entwerfen lassen</button>`}<button class="pill small ghost" onClick=${() => make(3)}>Drei neue Richtungen</button>`}</header>
+    ${writes() && !S.images.on && html`<p class="pk-note">Die Bilder malt Cloudflare, kostenlos.<button class="pill small ghost" onClick=${() => openSheet({ type: 'connect', p: 'bilder' })}>Verbinden</button></p>`}
     <${JobLines} i=${i} step="verpackung" />
     ${off && html`<p class="pk-note">Dieses Bild entstand für „${use.title}“.<button class="pill small ghost" onClick=${() => make(1)}>Neu entwerfen</button></p>`}
     ${(soon.length > 0 || list.length > 0) && html`<ul class=${'pk-cs' + (i.kind === 'clip' ? ' v' : '')}>
@@ -200,7 +200,7 @@ function Describe({ i }) {
   // The chapters move when recordings and scenes come in, so their times are looked at anew
   useEffect(() => { if (!on || clip || !x?.chapters?.length) { setTimes(null); return; } const t = setTimeout(() => engine('pack', 'times', i.id).then(setTimes, () => {}), 500); return () => clearTimeout(t); }, [on, i.id, i.desc, w]);
   if (!on) return html`<label for="f-desc">${name}</label>${field}`;
-  const ask = () => { please('pack', 'describe', i.id); if (!S.engine.claude.on) openSheet({ type: 'connect', p: 'claude' }); }, back = was => { if (was != null) toast('Übernommen', () => { i.desc = was; save(i); }); }, answer = yes => engine('pack', 'text', i.id, yes).then(back, say), same = x && (i.desc || '').trim() === x.text.trim();
+  const ask = () => { please('pack', 'describe', i.id); if (!writes()) openSheet({ type: 'connect', p: writerPlace() }); }, back = was => { if (was != null) toast('Übernommen', () => { i.desc = was; save(i); }); }, answer = yes => engine('pack', 'text', i.id, yes).then(back, say), same = x && (i.desc || '').trim() === x.text.trim();
   return html`<div class="pk-d"><div class="pk-dl"><label for="f-desc">${name}</label>${same && html`<${Rate} key=${x.id} i=${i} step="upload" id=${x.id} what=${`${name} „${x.text.slice(0, 200)}“`} />`}</div>${field}
     <${Pen} label=${i.desc?.trim() ? `${name} neu vorschlagen` : `${name} schreiben lassen`} busy=${j && isWorking(j)} onClick=${ask} />
     <div class="pk-db">${j && html`<${JobLine} j=${j} />`}

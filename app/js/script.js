@@ -6,7 +6,7 @@ const TARGET = { long: 480, clip: 35 }, LENGTHS = { long: [300, 480, 600, 900, 1
 const HINT = { text: 'Was wird gesprochen?', bild: 'Was sieht man?', ton: 'Was hört man?' }, NAME = { text: 'Sprechtext', bild: 'Bild', ton: 'Ton' }, KINDS = { hook: 'Einstieg', faden: 'Roter Faden', laenge: 'Länge', wiederholung: 'Wiederholung', fakt: 'Ohne Quelle', werbung: 'Werbung' };
 // "8" and "8:30" are minutes, for a Short a single number is seconds
 const seconds = (t, i) => { const m = /^\s*(\d+)(?:[:.,](\d\d?))?/.exec(t); if (!m) return null; const n = m[2] != null || i.kind !== 'clip' ? +m[1] * 60 + +(m[2] || 0) : +m[1]; return n >= 5 && n <= 7200 ? n : null; };
-const claudeOn = () => canEngine() && S.engine.claude.on, about = n => `ungefähr ${num(Math.round(n / 60 * WPM / 10) * 10)} Wörter`;
+const scriptAi = () => canEngine() && writes(), about = n => `ungefähr ${num(Math.round(n / 60 * WPM / 10) * 10)} Wörter`;
 
 /* ---------- working on the sections ---------- */
 
@@ -94,11 +94,11 @@ const talk = (i, s) => { here().sec = s.id; draw(); document.getElementById('cha
 function Note({ i, s, n, name }) {
   const at = id => name(id) || 'einer anderen Stelle', says = n.text ? n.text.replace(/\[\[(\w+)\]\]/g, (_, id) => at(id)) : n.kind === 'laenge' ? `Zu lang für ein einziges Bild, das sind ${Math.round(s.dur)} Sekunden.` : `„${n.quote}“ kommt schon in ${at(n.with)} vor.`;
   const wish = n.wish || (n.text ? n.text.replace(/\[\[(\w+)\]\]/g, (_, id) => at(id)) : n.kind === 'laenge' ? 'Teile diesen Abschnitt in zwei, jeder mit seinem eigenen Bild.' : `Sag das hier anders: „${n.quote}“ kommt schon in ${at(n.with)} vor.`);
-  return html`<div class="sk-note"><p><b>${KINDS[n.kind] || 'Hinweis'}</b> ${says}</p>${claudeOn() && (n.asked ? html`<span>Im Gespräch</span>` : html`<button class="quiet ask" onClick=${() => { here().sec = s.id; please('script', 'ask', i.id, n.id, wish, { id: s.id, label: s.name }); }}>Ändern lassen</button>`)}<button class="quiet" onClick=${() => please('script', 'settle', i.id, n.id)}>Erledigt</button></div>`;
+  return html`<div class="sk-note"><p><b>${KINDS[n.kind] || 'Hinweis'}</b> ${says}</p>${scriptAi() && (n.asked ? html`<span>Im Gespräch</span>` : html`<button class="quiet ask" onClick=${() => { here().sec = s.id; please('script', 'ask', i.id, n.id, wish, { id: s.id, label: s.name }); }}>Ändern lassen</button>`)}<button class="quiet" onClick=${() => please('script', 'settle', i.id, n.id)}>Erledigt</button></div>`;
 }
 // A section draws itself anew only when something in it has changed. With eighty of them that is what keeps typing light
 function Sec({ i, s, k, n, many, open, setOpen, notes, name }) {
-  const kept = useRef({}), on = canEngine(), ai = claudeOn(), mine = here().sec === s.id, rate = on && workOf(i).rates.find(r => r.ref === s.id && r.step === 'skript'), key = print([s.text, s.bild, s.ton, s.chap, s.name, clock(s.at), k === n - 1, !k, many, open, on, ai, mine, rate?.v, notes, notes.map(n => name(n.with)), S.phone]);
+  const kept = useRef({}), on = canEngine(), ai = scriptAi(), mine = here().sec === s.id, rate = on && workOf(i).rates.find(r => r.ref === s.id && r.step === 'skript'), key = print([s.text, s.bild, s.ton, s.chap, s.name, clock(s.at), k === n - 1, !k, many, open, on, ai, mine, rate?.v, notes, notes.map(n => name(n.with)), S.phone]);
   if (kept.current.key === key && kept.current.i === i) return kept.current.v;
   const v = html`<li class=${'sk-sec' + (open ? ' open' : '') + (mine && on ? ' mine' : '')} data-id=${s.id}>
     ${k > 0 && html`<button class="sk-gap" tabindex="-1" aria-label=${`Abschnitt vor ${s.name} einfügen`} title="Abschnitt einfügen" onClick=${() => add(i, s.id, 'before')}><${Icon} n="plus" s=${14} /></button>`}
@@ -140,7 +140,7 @@ const dropDraft = i => please('script', 'drop', i.id).then(() => toast('Verworfe
 /* ---------- the step ---------- */
 
 function ScriptStep({ i }) {
-  const h = here(), [open, setOpen] = useState(null), w = canEngine() ? workOf(i) : {}, x = w.script || {}, secs = list(i), blank = Secs.blank(secs), ai = claudeOn(), job = canEngine() && jobFor(i, 'script'), live = job && S.live[job.id], d = canEngine() && x.draft && (job || x.draft.plan) ? x.draft : null, busy = !!job && isWorking(job);
+  const h = here(), [open, setOpen] = useState(null), w = canEngine() ? workOf(i) : {}, x = w.script || {}, secs = list(i), blank = Secs.blank(secs), ai = scriptAi(), job = canEngine() && jobFor(i, 'script'), live = job && S.live[job.id], d = canEngine() && x.draft && (job || x.draft.plan) ? x.draft : null, busy = !!job && isWorking(job);
   useLayoutEffect(placeCaret); const news = canEngine() && jobsOf(i, 'skript').some(j => j.state === 'ready'); useEffect(() => { if (news) please('jobs', 'seen', i.id, 'skript'); }, [news]);
   const fresh = d && (blank || h.view !== 'mine'), draft = d && draftOf(d, live), l = Secs.timed(fresh ? draft.secs : secs), many = l.at(-1)?.part > 1, total = l.reduce((n, s) => n + s.dur, 0), words = l.reduce((n, s) => n + s.words, 0), target = fresh ? d.target : targetOf(i);
   const names = new Map(l.map(s => [s.id, s.name])), name = id => names.get(id), open_ = (x.notes || []).filter(n => Secs.holds(n, secs)), by = new Map(); for (const n of open_) by.set(n.sec, [...by.get(n.sec) || [], n]);

@@ -114,7 +114,7 @@ module.exports = host => {
   const CHANGE = obj({ part: one(['words', 'font', 'size', 'place', 'color', 'zoom', 'focus', 'flip', 'bright', 'contrast', 'vignette', 'shade', 'repaint', 'rework', 'grey']), value: str('The new value of this part, as text') });
   const DIRECTION = obj({ idea: str('One short German sentence for the person: what can be seen and why somebody clicks'), name: str('Two to four German words that name this direction'), prompt: str('The picture for the image model, in English'), words: str('The words in the picture, empty for none'), font: one(FONTS), size: int('Height of the capitals in percent of the shorter side'), place: one(PLACES), color: str('Colour of the words, like #ffffff'), vignette: int('How dark the edges get, 0 to 100, usually 20 to 45') });
 
-  const ready = () => host.claude.on && host.images.on, up = i => i.kind === 'clip', size = i => up(i) ? [720, 1280] : [1280, 720], look = i => host.teach.look(host.channelOf(i)?.id);
+  const ready = () => host.writer.on && host.images.on, up = i => i.kind === 'clip', size = i => up(i) ? [720, 1280] : [1280, 720], look = i => host.teach.look(host.channelOf(i)?.id);
   // Whether this entry has the step at all: a video, or a Short that is not cut from one
   const mine = i => ['idea', 'work'].includes(i.state) && !!i.title?.trim() && (!up(i) || !i.parent && !i.quote && !i.tasks?.moment?.some(t => t.done));
   const has = (c, name) => !!name && (c.cover === name || !!c.was?.includes(name)), version = i => rec(i.id).covers.find(c => c.cover === i.cover) || rec(i.id).covers.find(c => has(c, i.cover)) || null;
@@ -157,7 +157,7 @@ module.exports = host => {
     const ask = refused ? `The image model refused to paint this: ${refused}\nFind one direction with the same tension that shows nobody hurt, undressed or in danger.` : n > 1 ? `Design ${n} thumbnails for this video that really are different directions: another subject, another moment, another composition each, and the words on other places. Not three variations of one idea, and none of the versions there are.` : 'Design one thumbnail for this video. Think of several directions, then give the strongest.';
     const { value } = await host.think(i, { what: 'thumbnail', for: 'verpackung', system: CRAFT, messages: [{ role: 'user', content: [...await style(i), text([host.facts({ ...i, title: aim(i) }, { script: true }), house(i), before(i), ask].filter(Boolean).join('\n\n'))] }], schema: obj({ directions: list(DIRECTION, `Exactly ${n}`) }), ctx });
     const l = look(i), out = value.directions.filter(d => prompt(d.prompt)).slice(0, n).map(d => { const s = plain(l), w = lines(d.words, 48); return { ...s, name: lines(d.name, 60), idea: lines(d.idea, 240), picture: { prompt: prompt(d.prompt), seed: seed(), grey: !!l.bw }, light: { ...s.light, vignette: num(d.vignette, 0, 80, 30) }, text: { ...s.text, words: tokens(w).size > 6 || repeats(w, aim(i)) ? '' : w, font: d.font, size: num(d.size, 12, 40, 20), ...spot(d.place), color: color(d.color, l.ink) } }; });
-    if (!out.length) throw fault('later', 'Claude hat kein Bild entworfen.'); return out;
+    if (!out.length) throw fault('later', 'Es kam kein Entwurf zustande.'); return out;
   }
   // The picture without writing, a little larger than needed: it costs the same and leaves room for getting closer. Answers 'asset:…'
   async function paint(i, p, from, signal) {
@@ -246,7 +246,7 @@ module.exports = host => {
       names = v.chapters.map(c => ({ id: c.id, name: flat(c.name, 80).replace(/\n/g, ' ').replace(STAMP, '').trim() })).filter(c => c.name && Secs.secsOf(i).some(s => s.id === c.id)); const ch = chapters(i, names).lines, seen = new Set(), src = (i.sources || []).filter(s => s.url && !seen.has(s.url) && seen.add(s.url));
       words = [flat(v.lead, 400), flat(v.more, 2600), ch.length && `${flat(v.chapters_word, 40).replace(/:$/, '') || 'Chapters'}:\n${ch.map(c => `${clock(c.at)} ${c.name}`).join('\n')}`, src.length && `${flat(v.sources_word, 40).replace(/:$/, '') || 'Sources'}:\n${src.map(s => [flat(s.title, 160), s.url].filter(Boolean).join(': ')).join('\n')}`, tags(v.tags)].filter(Boolean).join('\n\n').slice(0, 5000);
     }
-    ctx.check(); const free = !host.item(i.id)?.desc?.trim(), x = { id: newId(), at: host.clock(), text: words, chapters: names, open: !free }; if (!words) throw fault('later', 'Claude hat nichts geschrieben.');
+    ctx.check(); const free = !host.item(i.id)?.desc?.trim(), x = { id: newId(), at: host.clock(), text: words, chapters: names, open: !free }; if (!words) throw fault('later', 'Es kam kein Text zustande.');
     host.work.change(i.id, w => { w.text = x; }); if (free) say(i.id, x); return null; // what somebody has written stays, then this is only a proposal beside it
   }
   function say(id, x) { host.change(id, i => { i.desc = x.text; }); host.tick(id, 'upload', 'Beschreibung'); host.tick(id, 'upload', 'Text zum Clip'); const c = chapters(host.item(id), x.chapters); if (c.lines.length && !c.rough) host.tick(id, 'upload', 'Kapitelmarken'); }
@@ -267,7 +267,7 @@ module.exports = host => {
     covers: i => mine(i) && (!i.cover || !!i.paint) && ready() && (soon.has('first' + i.id) || busy('cover', i.id) || rec(i.id).covers.length > 0),
     asks: {
       // Somebody looks at the step: what has no picture of its own yet gets one, a picture of the person's becomes a version
-      open: id => { const i = host.item(id); if (!i || !host.claude.on) return; own(i); for (const c of rec(id).covers) if (c.due) settle(id, c.id).catch(e => console.error(e)); if (rec(id).covers.some(c => !c.file)) files(id); if (open(i) && ready() && untouched(id) && !soon.has('first' + id) && !begun.has(id)) { begun.add(id); begin(id, 1, true); } }, // once, whoever stops it does not want it
+      open: id => { const i = host.item(id); if (!i || !host.writer.on) return; own(i); for (const c of rec(id).covers) if (c.due) settle(id, c.id).catch(e => console.error(e)); if (rec(id).covers.some(c => !c.file)) files(id); if (open(i) && ready() && untouched(id) && !soon.has('first' + id) && !begun.has(id)) { begun.add(id); begin(id, 1, true); } }, // once, whoever stops it does not want it
       make: (id, n) => { if (host.item(id)) begin(id, n === 3 ? 3 : 1); },
       choose: (id, cid) => choose(id, find(id, cid)),
       // Changed by hand: { crop, light, text }. The first change makes a version of its own, the next ones within half an hour belong to it. Answers its id
@@ -308,7 +308,7 @@ module.exports = host => {
     } },
     changed(was, now) {
       if (!mine(now)) return; if (!was) { if (!now.cover && ready() && host.clock() - new Date(now.made) < 2 * DAY) first(now.id); return; }
-      if (was.cover !== now.cover) { if (host.claude.on) own(now); if (now.base && version(now)?.base !== now.base) host.change(now.id, i => { delete i.base; }); } // the picture was replaced, so what lay under the old one is no longer true
+      if (was.cover !== now.cover) { if (host.writer.on) own(now); if (now.base && version(now)?.base !== now.base) host.change(now.id, i => { delete i.base; }); } // the picture was replaced, so what lay under the old one is no longer true
       if (was.title !== now.title && now.base && now.drawn === now.cover) renew(now.id);
       if (now.paint && !was.paint && now.base && now.drawn === now.cover && ready() && !busy('cover', now.id)) begin(now.id, 1); // asked for on the iPhone
       if (now.base && now.drawn && !host.allowed(was, 'idee') && host.allowed(now, 'idee')) host.change(now.id, i => { delete i.drawn; }); // approved is as good as chosen

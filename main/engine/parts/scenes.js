@@ -261,7 +261,7 @@ module.exports = host => {
       follow(id);
     }
     ctx.live(null); const left = list(host.item(id)).filter(s => tried.has(s.id)); put(id, { todo: cut(id).todo.filter(x => tried.has(x.sec)), of: 0 }); writing.delete(id); follow(id); // what did not work stays on the list for another try
-    if (left.length) throw fault('refused', `Zu ${left.map(s => s.name).join(' und ')} kam keine Szene zustande.`, { service: 'claude' });
+    if (left.length) throw fault('refused', `Zu ${left.map(s => s.name).join(' und ')} kam keine Szene zustande.`, { service: host.writer.by });
   }
   // Writes some scenes at once. What comes back broken is asked for once more, with what was wrong. Answers a Map from the section to { spec, why }
   async function write(i, group, l, ctx) {

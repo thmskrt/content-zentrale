@@ -7,7 +7,7 @@ const { item } = require('./help.js');
 
   /* without a connection the pen leads to it, and goes on by itself */
   await t.video('a', 'idee'); ok('the topic stands in its field, no title yet', await val('#f-topic') === L && await val('#f-title') === ''); await look('01-leer');
-  await T('.f-topic .pen').click(); await w(500); ok('without a connection the pen leads there', (await T('.connect h1').innerText()).includes('Claude schreibt mit')); f.mode.claudeWait = 900; await T('#key-claude').fill(f.CLAUDE); await T('.keys .pill').click(); await t.until(() => S.engine.claude.on); await p.keyboard.press('Escape'); await w(300);
+  await T('.f-topic .pen').click(); await w(500); ok('without a connection the pen leads there', (await T('.connect h1').innerText()).includes('Google schreibt')); f.mode.claudeWait = 900; await t.run(() => openSheet({ type: 'connect', p: 'claude' })); await T('#key-claude').fill(f.CLAUDE); await T('.keys .pill').click(); await t.until(() => S.engine.claude.on); await p.keyboard.press('Escape'); await w(300);
   ok('and the titles come by themselves', await T('.f-topic .job').count() === 1 && await T('.f-topic .pen').isDisabled()); await look('02-laeuft');
 
   /* the proposals */

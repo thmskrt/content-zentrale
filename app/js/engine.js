@@ -1,7 +1,7 @@
 // The engine as the page sees it: what it is working on, what it has made, and how one talks with it.
 // The work itself happens on the Mac (main/engine). On the iPhone and with the example entries none of this is offered.
 
-S.engine = { claude: {}, eleven: {}, gemini: {}, painter: {} }; // connections: { on, trouble, … }
+S.engine = { writer: {}, claude: {}, eleven: {}, gemini: {}, painter: {} }; // connections: { on, trouble, … }
 S.jobs = [];  // what is being worked on, for all videos: { id, kind, title, item, step, about, state, text, done, error, result }
 S.work = {};  // per video: talks, takes, scenes, earlier versions (main/engine/work.js), loaded when somebody asks
 S.live = {};  // per job: something half done to show meanwhile
@@ -10,6 +10,9 @@ const canEngine = () => S.mode === 'own' && !S.phone;
 // Asks the Mac. What was typed last goes first, so that the engine knows it too. please() says it when something goes wrong
 const engine = (part, what, ...a) => { own.flush(); return zentrale.engine(part, what, ...a); };
 const please = (part, what, ...a) => engine(part, what, ...a).catch(say);
+
+// Whether somebody is there who writes, and where to connect them otherwise. Google costs nothing, so it comes first
+const writes = () => !!S.engine.writer?.on, writerPlace = () => S.engine.writer?.by || 'gemini';
 
 /* ---------- what there is ---------- */
 
@@ -69,16 +72,19 @@ function Versions({ i, step }) {
 
 // What a step uses up, beside it and always as it is right now: { name, says, share } or null while a service is not connected. share: how much is gone, 0 to 1
 const QUOTA = {
+  writer: () => writerPlace() === 'claude' ? QUOTA.claude() : QUOTA.hydrogen(),
+  // The best model has few requests a day. After that a simpler one goes on, and that shall not be a secret
+  hydrogen: () => { const g = S.engine.gemini, m = S.engine.writer?.best; if (!g?.on || !m) return null; const n = g.used?.[m] || 0, of = g.limit?.[m]; return { says: of ? n < of ? `Noch ${of - n} Anfragen heute` : 'Für heute aufgebraucht, ein einfacheres Modell macht weiter' : !n ? 'Heute noch keine Anfrage' : n === 1 ? 'Eine Anfrage heute' : `${n} Anfragen heute`, share: of ? n / of : 0 }; },
   claude: () => { const g = S.engine.claude; return g.on && { says: `${euro(g.spent).replace(' $', '')} von ${nfs.format(g.limit)} $ diesen Monat`, share: g.limit ? g.spent / g.limit : 1 }; },
   eleven: () => { const g = S.engine.eleven, p = g.plan; return g.on && p?.of > 0 && { says: `Noch ${num(Math.max(0, p.of - p.used))} Zeichen`, share: p.used / p.of }; },
   // Google never says how much is left, only when nothing is. Until then stands here what was used
-  gemini: () => { const g = S.engine.gemini; if (!g?.on) return null; const l = Object.entries(g.used || {}).filter(x => x[1]), n = l.reduce((n, x) => n + x[1], 0), one = l.length === 1 && g.limit?.[l[0][0]]; return { says: one ? n < one ? `Noch ${one - n} Anfragen heute` : 'Für heute aufgebraucht' : !n ? 'Heute noch keine Anfrage' : n === 1 ? 'Eine Anfrage heute' : `${n} Anfragen heute`, share: one ? n / one : 0 }; },
+  gemini: () => { const g = S.engine.gemini; if (!g?.on) return null; const l = Object.entries(g.used || {}).filter(x => x[1] && (!g.models || g.models.includes(x[0]))), n = l.reduce((n, x) => n + x[1], 0), one = l.length === 1 && g.limit?.[l[0][0]]; return { says: one ? n < one ? `Noch ${one - n} Anfragen heute` : 'Für heute aufgebraucht' : !n ? 'Heute noch keine Anfrage' : n === 1 ? 'Eine Anfrage heute' : `${n} Anfragen heute`, share: one ? n / one : 0 }; },
   bilder: () => S.images?.on && S.images.left != null && { says: S.images.left ? `Noch ${S.images.left} Bilder heute` : 'Heute keine Bilder mehr', share: 1 - S.images.left / 61 },
 };
-const USES = { idee: ['claude'], verpackung: ['claude', 'bilder'], skript: ['claude'], stimme: ['claude', 'gemini', 'eleven'], schnitt: ['claude', 'bilder', 'eleven'], upload: ['claude'] };
+const USES = { idee: ['writer'], verpackung: ['writer', 'bilder'], skript: ['writer'], stimme: ['writer', 'gemini', 'eleven'], schnitt: ['writer', 'bilder', 'eleven'], upload: ['writer'] };
 function Quotas({ uses }) {
   const l = canEngine() ? uses.map(p => [p, QUOTA[p]()]).filter(x => x[1]) : [];
-  return l.length > 0 && html`<ul class="quotas" aria-label="Was noch übrig ist">${l.map(([p, q]) => html`<li key=${p}><b>${SERVICE[p]}</b><span>${q.says}</span><i><u style=${`width:${Math.min(100, Math.max(q.share > 0 ? 1 : 0, q.share * 100))}%`} /></i></li>`)}</ul>`;
+  return l.length > 0 && html`<ul class="quotas" aria-label="Was noch übrig ist">${l.map(([p, q]) => html`<li key=${p}><b>${p === 'writer' ? writerPlace() === 'claude' ? 'Claude' : S.engine.writer.names[S.engine.writer.best] : p === 'gemini' && uses.includes('writer') ? 'Stimme' : SERVICE[p]}</b><span>${q.says}</span><i><u style=${`width:${Math.min(100, Math.max(q.share > 0 ? 1 : 0, q.share * 100))}%`} /></i></li>`)}</ul>`;
 }
 
 /* ---------- the three approvals ---------- */
@@ -86,7 +92,7 @@ function Quotas({ uses }) {
 // gate: what is approved, on which steps it checks everything off, and what is said
 const GATES = { verpackung: { gate: 'idee', steps: ['idee', 'verpackung'], go: 'Idee freigeben', ok: i => !!i.title.trim() && !!i.cover }, skript: { gate: 'skript', steps: ['skript'], go: 'Skript freigeben', ok: i => wordsIn(Secs.scriptOf(i)) > 0 }, schnitt: { gate: 'schnitt', steps: ['schnitt'], go: 'Rohschnitt freigeben', ok: i => { const l = Secs.secsOf(i).filter(s => s.text.trim()); return l.length > 0 && l.every(s => Secs.sceneOf(workOf(i), s)); } } };
 const approved = (i, gate) => !!i.ok?.[gate];
-const engineOn = () => canEngine() && !!(S.engine.claude.on || S.engine.eleven.on || S.engine.gemini?.on);
+const engineOn = () => canEngine() && !!(writes() || S.engine.eleven.on || S.engine.gemini?.on);
 function Approve({ i, step }) {
   const g = GATES[step]; if (!g || !engineOn()) return null; const on = approved(i, g.gate);
   const flip = () => {
@@ -112,7 +118,7 @@ function Chat({ i, step, about = null, onAbout, Offer, hints = [] }) {
         ${m.offer.state === 'open' ? html`<footer><button class="pill small" onClick=${() => take(m)}>Übernehmen</button><button class="pill small ghost" onClick=${() => please('chat', 'drop', i.id, step, m.id)}>Verwerfen</button></footer>` : html`<footer><span>${m.offer.state === 'taken' ? 'Übernommen' : 'Verworfen'}</span></footer>`}</div>`}</article>`)}
       ${mine && isWorking(mine) && html`<p class="thinks" role="status"><i /><span>${mine.text || (mine.error ? 'Versucht es gleich noch einmal' : 'Denkt nach')}</span></p>`}</div>`}
     ${mine && isStuck(mine) && html`<${JobLine} j=${mine} />`}
-    ${!S.engine.claude.on ? html`<div class="chat-off"><p>Verbinde Claude, dann änderst du hier alles im Gespräch.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'claude' })}>Verbinden</button></div>`
+    ${!writes() ? html`<div class="chat-off"><p>Verbinde Google, dann änderst du hier alles im Gespräch.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: writerPlace() })}>Verbinden</button></div>`
       : html`<form class="chat-in" onSubmit=${e => { e.preventDefault(); send(text); }}>
         ${about && html`<p class="chat-about">Nur ${about.label}<button type="button" aria-label="Wieder alles" onClick=${() => onAbout?.(null)}><${Icon} n="x" s=${12} /></button></p>`}
         <div class="grow"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id="chat-in" rows="1" aria-label="Was soll anders werden?" placeholder=${n ? 'Antworten' : 'Was soll anders werden?'} value=${text} onInput=${e => put(e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(text); } }} /></div>
@@ -130,22 +136,23 @@ const DESKS = {};
 /* ---------- connecting ---------- */
 
 const PLACES = {
-  claude: { name: 'Claude', icon: 'pen-nib', does: 'Titel, Skript und Gespräche', title: 'Claude schreibt mit.', about: 'Titel, Skripte und alle Gespräche kommen von Claude, über deinen eigenen Zugang. Bezahlt wird nach Verbrauch, ein ganzes Video kostet ungefähr zwei bis vier Dollar. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk-ant-',
-    steps: [['Konto anlegen und Guthaben aufladen', 'Das ist ein eigenes Konto bei Anthropic, unabhängig von deinem Claude-Abo. Fünf Dollar reichen für den Anfang.', 'https://platform.claude.com/settings/billing'], ['Schlüssel erstellen', 'Wähle „Create Key“, nenne ihn „Content-Zentrale“ und kopiere ihn. Er wird nur einmal gezeigt.', 'https://platform.claude.com/settings/keys']] },
-  gemini: { name: 'Google AI Studio', icon: 'user-sound', does: 'Stimme, kostenlos', title: 'Google spricht.', about: 'Von dort kommt die Stimme deiner Videos, kostenlos bis zu einer Tagesmenge, die Google festlegt. Ist sie aufgebraucht, macht die Zentrale am nächsten Tag von selbst weiter. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit AIza oder AQ.',
+  gemini: { name: 'Google AI Studio', icon: 'user-sound', does: 'Titel, Skript, Gespräche und Stimme, kostenlos', title: 'Google schreibt und spricht.', about: 'Gemini 4 Hydrogen schreibt Titel, Skripte und Gespräche, eine Stimme von Google spricht sie ein. Kostenlos bis zu einer Tagesmenge, die Google festlegt. Danach hilft ein einfacheres Modell aus, oder es geht am nächsten Tag von selbst weiter. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit AIza oder AQ.',
     steps: [['Schlüssel erstellen', 'Melde dich mit deinem Google-Konto an, wähle „API-Schlüssel erstellen“ und kopiere ihn. Eine Zahlungsart brauchst du nicht.', 'https://aistudio.google.com/api-keys']] },
+  claude: { name: 'Claude', icon: 'pen-nib', does: 'Schreibt auf Wunsch statt Google, kostenpflichtig', title: 'Claude schreibt mit.', about: 'Titel, Skripte und alle Gespräche kommen dann von Claude, über deinen eigenen Zugang. Bezahlt wird nach Verbrauch, ein ganzes Video kostet ungefähr zwei bis vier Dollar. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk-ant-',
+    steps: [['Konto anlegen und Guthaben aufladen', 'Das ist ein eigenes Konto bei Anthropic, unabhängig von deinem Claude-Abo. Fünf Dollar reichen für den Anfang.', 'https://platform.claude.com/settings/billing'], ['Schlüssel erstellen', 'Wähle „Create Key“, nenne ihn „Content-Zentrale“ und kopiere ihn. Er wird nur einmal gezeigt.', 'https://platform.claude.com/settings/keys']] },
   eleven: { name: 'ElevenLabs', icon: 'waveform', does: 'Musik und Geräusche, auf Wunsch auch Stimmen', title: 'ElevenLabs macht Musik und Geräusche.', about: 'Von dort kommen die Musik und die Geräusche, auf Wunsch auch andere Stimmen. Für Videos, mit denen du Geld verdienst, brauchst du mindestens den Tarif „Starter“. Der Schlüssel bleibt verschlüsselt auf diesem Mac.', field: 'Schlüssel, beginnt mit sk_',
     steps: [['Konto anlegen', 'Mit dem kostenlosen Tarif kannst du Stimmen ausprobieren, Musik gibt es erst ab „Starter“.', 'https://elevenlabs.io/app/subscription'], ['Schlüssel erstellen', 'Wähle „Create API Key“. Erlaube Text to Speech, Sound Effects, Music Generation und Voices (Read), dazu User (Read) für das Guthaben.', 'https://elevenlabs.io/app/settings/api-keys']] },
 };
 const euro = n => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' $';
-const placeSays = p => { const g = S.engine[p] || {}; return !g.on ? PLACES[p].does : g.trouble ? g.trouble.text : p === 'claude' ? `${euro(g.spent)} diesen Monat` : g.plan ? `${num(g.plan.of - g.plan.used)} Zeichen übrig` : p === 'gemini' ? QUOTA.gemini().says : 'Verbunden'; };
+const placeSays = p => { const g = S.engine[p] || {}; return !g.on ? PLACES[p].does : g.trouble ? g.trouble.text : p === 'claude' ? `${euro(g.spent)} diesen Monat` : g.plan ? `${num(g.plan.of - g.plan.used)} Zeichen übrig` : p === 'gemini' ? QUOTA.hydrogen().says : 'Verbunden'; };
 const EngineLinks = ({ pick }) => canEngine() && Object.entries(PLACES).map(([p, x]) => html`<li key=${p}><${Icon} n=${x.icon} s=${24} /><div><h2>${x.name}</h2><p>${placeSays(p)}</p></div><button class=${'pill small' + (S.engine[p]?.on && S.engine[p].trouble?.kind !== 'login' ? ' ghost' : '')} onClick=${() => pick(p)}>${S.engine[p]?.on ? 'Ansehen' : 'Verbinden'}</button></li>`);
 function ConnectPlace({ p }) {
   const x = PLACES[p], g = S.engine[p] || {}, [key, setKey] = useState(''), [again, setAgain] = useState(false), [busy, setBusy] = useState(false), [limit, setLimit] = useState(null), t = g.trouble, id = 'key-' + p;
   const link = e => { e.preventDefault(); if (busy || !key.trim()) return; setBusy(true); engine(p, 'connect', key).then(() => { setKey(''); setAgain(false); toast(`${x.name} ist verbunden.`); }, say).finally(() => setBusy(false)); };
   const cap = e => { const n = parseNum(e.currentTarget.value); setLimit(null); if (n >= 0) please('claude', 'limit', n); };
-  if (g.on && !again) return html`<section class="connect done"><h1>${t?.kind === 'login' ? `${x.name} braucht einen neuen Schlüssel.` : `${x.name} ist verbunden.`}</h1><p>${t ? t.text : p === 'eleven' && g.plan ? `${num(g.plan.used)} von ${num(g.plan.of)} Zeichen verbraucht${g.plan.until ? `, neu ab ${fDate(g.plan.until)}` : ''}.` : p === 'claude' ? `Diesen Monat bisher ${euro(g.spent)}.` : p === 'gemini' ? `${QUOTA.gemini().says}. Neu gezählt wird morgens um neun.` : ''}</p>
+  if (g.on && !again) return html`<section class="connect done"><h1>${t?.kind === 'login' ? `${x.name} braucht einen neuen Schlüssel.` : `${x.name} ist verbunden.`}</h1><p>${t ? t.text : p === 'eleven' && g.plan ? `${num(g.plan.used)} von ${num(g.plan.of)} Zeichen verbraucht${g.plan.until ? `, neu ab ${fDate(g.plan.until)}` : ''}.` : p === 'claude' ? `Diesen Monat bisher ${euro(g.spent)}.` : p === 'gemini' ? `Texte mit ${S.engine.writer.names[S.engine.writer.best]}: ${QUOTA.hydrogen().says}. Stimme: ${QUOTA.gemini().says}. Neu gezählt wird morgens um neun.` : ''}</p>
     ${p === 'claude' && html`<p class="cap"><label for="cap">Höchstens im Monat</label><input id="cap" inputmode="decimal" value=${limit ?? nfs.format(g.limit)} onInput=${e => setLimit(e.currentTarget.value)} onChange=${cap} /><span>Dollar. Dann hält die Engine an und fragt dich.</span></p>`}
+    ${(p === 'gemini' || p === 'claude') && S.engine.gemini.on && S.engine.claude.on && html`<div class="cap who"><span>Es schreibt</span><${Seg} label="Wer schreibt" value=${writerPlace()} options=${[['gemini', 'Google, kostenlos'], ['claude', 'Claude']]} onPick=${k => please('writer', 'choose', k)} /></div>`}
     <footer><button class="pill" data-focus onClick=${t?.kind === 'login' ? () => setAgain(true) : closeSheet}>${t?.kind === 'login' ? 'Schlüssel erneuern' : 'Fertig'}</button>${t?.kind !== 'login' && html`<button class="pill ghost" onClick=${() => setAgain(true)}>Neuer Schlüssel</button>`}<button class="quiet" onClick=${() => { please(p, 'off'); closeSheet(); }}>Trennen</button></footer></section>`;
   return html`<section class="connect"><h1>${x.title}</h1><p>${x.about}</p>
     <ol>${x.steps.map(([h, t, to]) => html`<li key=${h}><div><h2>${h}</h2><p>${t}</p></div><${Out2} to=${to}>Öffnen</${Out2}></li>`)}

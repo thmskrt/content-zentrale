@@ -142,7 +142,7 @@ module.exports = host => {
 
   const ratings = ch => { const x = of(ch); return [...x.heard.flatMap(id => { const i = host.item(id); return i ? host.work.get(id).rates.map(r => ({ ...r, title: i.title })) : []; }), ...x.probes.filter(p => p.v).map(p => ({ at: p.rated, step: 'skript', what: `Probe: ${p.text.slice(0, 400)}`, v: p.v, note: p.note, title: p.topic }))].sort((a, b) => a.at - b.at); };
   // A rating alone says little. Only when several notes have come together, Claude looks once whether something shows in them
-  function listen(ch) { const x = of(ch); if (host.claude.on && x.offers.length < OPEN && ratings(ch).filter(r => r.note?.trim() && r.at > x.looked).length >= 3) host.jobs.add({ kind: 'lernen', title: 'Lernt aus deinen Bewertungen', about: ch, key: 'lernen ' + ch, input: { channel: ch }, quiet: true }); }
+  function listen(ch) { const x = of(ch); if (host.writer.on && x.offers.length < OPEN && ratings(ch).filter(r => r.note?.trim() && r.at > x.looked).length >= 3) host.jobs.add({ kind: 'lernen', title: 'Lernt aus deinen Bewertungen', about: ch, key: 'lernen ' + ch, input: { channel: ch }, quiet: true }); }
   async function learn(job, ctx) {
     const { channel: ch } = job.input, l = ratings(ch), until = l.at(-1)?.at || 0, x = of(ch); if (!l.some(r => r.at > x.looked)) return;
     const text = [`Ratings, oldest first:\n${l.slice(-40).map(r => `- [${r.step}, "${r.title}"] ${r.v > 0 ? 'liked' : 'disliked'}: ${String(r.what || '').slice(0, 500)}${r.note ? `. Note: "${r.note}"` : ''}`).join('\n')}`, x.no.length && `Refused as a rule:\n${x.no.map(t => `- ${t}`).join('\n')}`, x.offers.length && `Already proposed, not decided yet:\n${x.offers.map(o => `- ${o.text}`).join('\n')}`].filter(Boolean).join('\n\n');

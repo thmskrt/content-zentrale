@@ -22,11 +22,11 @@ function Composer({ c, id, h, from, focus }) {
   const [, again] = useState(0), kinds = kindsFor(c), kind = kinds.some(k => k[0] === h.kind) ? h.kind : h.kind === 'long' ? 'clip' : 'idea', text = h.text || '';
   const put = (k, v) => { h[k] = v; again(n => n + 1); }, make = pen => { const title = text.trim(), date = h.at; if (!title) return; h.text = ''; h.at = null; makeItem({ title, kind, c, from, date, pen }); again(n => n + 1); }, add = e => { e.preventDefault(); make(); };
   // Without Claude the pen leads to the connection, and back here with everything that was typed
-  const pen = () => { if (S.engine.claude.on) make(true); else openSheet({ type: 'connect', p: 'claude', back: S.sheet }); };
+  const pen = () => { if (writes()) make(true); else openSheet({ type: 'connect', p: writerPlace(), back: S.sheet }); };
   return html`<form class="mk-form" onSubmit=${add}>
     <label class="sr" for=${id}>Worum geht es?</label>
     <div class="mk-top"><div class="grow mk-text"><div aria-hidden="true">${(text || ' ') + '\n'}</div><textarea id=${id} data-focus=${focus} rows="1" autocomplete="off" enterkeyhint="done" placeholder=${from ? 'Dein eigener Dreh' : 'Worum geht es?'} value=${text}
-      onInput=${e => put('text', e.currentTarget.value.replace(/\s*\n\s*/g, ' '))} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) add(e); }} /></div>${canEngine() && html`<${Pen} label="Titel vorschlagen lassen" disabled=${S.engine.claude.on && !text.trim()} onClick=${pen} />`}</div>
+      onInput=${e => put('text', e.currentTarget.value.replace(/\s*\n\s*/g, ' '))} onKeyDown=${e => { if (e.key === 'Enter' && !e.isComposing) add(e); }} /></div>${canEngine() && html`<${Pen} label="Titel vorschlagen lassen" disabled=${writes() && !text.trim()} onClick=${pen} />`}</div>
     <footer>
       <${Seg} label="Was entsteht" value=${kind} options=${kinds} onPick=${v => put('kind', v)} />
       ${c && html`<div class="mk-to"><p><${Mark} p=${c.p} s=${18} />Für ${tabName(c)}</p><${Termin} key=${c.id + kind} at=${h.at} ch=${c.id} kind=${kind === 'idea' ? mainOf(c) : kind} label="Wann es erscheint" onPick=${v => put('at', v)} /></div>`}

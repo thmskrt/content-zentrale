@@ -1,10 +1,10 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "gen": 1,
-  "sha256": "54140e2b12c9140b7c83bdd1a30b2f03a73aa56df1a77a6287e2d34fb98aaf8d",
+  "sha256": "df0a5bb27b81ce2dd1be3a7dc57e755f84154fc56c1ee8932d312c790df9b271",
   "notes": [
-    "Google spricht jetzt deine Videos, kostenlos: Verbinde Google AI Studio einmal unter „Verbinden“.",
-    "Such dir im Schritt „Stimme“ oder auf der Seite „Engine“ eine Stimme aus und stell Stil, Tempo, Ausdruck und Modell ein.",
-    "Ist die Tagesmenge von Google aufgebraucht, geht die Aufnahme am nächsten Tag von selbst weiter. ElevenLabs bleibt für Musik und Geräusche."
+    "Gemini 4 Hydrogen von Google schreibt jetzt Titel, Skripte und Gespräche, kostenlos über denselben Schlüssel wie die Stimme.",
+    "Ist die Tagesmenge aufgebraucht, hilft ein einfacheres Gratis-Modell aus, oder das Skript geht am nächsten Tag von selbst weiter.",
+    "Claude ist nur noch auf Wunsch dabei: Bist du mit beiden verbunden, wählst du unter „Verbinden“, wer schreibt. Quellen im Netz sucht weiterhin nur Claude."
   ]
 }

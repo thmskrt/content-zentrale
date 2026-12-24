@@ -175,7 +175,7 @@ module.exports = host => {
   // What the video will claim, with pages that carry it. Only addresses that really came out of the search
   const same = u => String(u || '').replace(/#.*$/, '').replace(/[?&]utm_[^&]*/g, '').replace(/\/$/, '');
   async function sources(job, ctx) {
-    const i = host.item(job.item), w = host.work.get(job.item); if (!i) return; ctx.say('Liest nach, was belegt ist');
+    const i = host.item(job.item), w = host.work.get(job.item); if (!i || (host.writer.on && !host.writer.search)) return; ctx.say('Liest nach, was belegt ist');
     const have = i.sources || [], gone = (w.idea?.given || []).filter(u => !have.some(s => same(s.url) === same(u)));
     const { value, sources: seen } = await host.think(i, { what: 'idea:sources', for: 'titel', system: SOURCES, search: SEARCHES, effort: 'medium', ctx, schema: obj({ list: list(obj({ claim: str('German, one sentence'), url: str('Exactly as the search returned it') })), doubt: or(str('German')) }),
       messages: [block('video', host.facts({ ...i, topic: topicOf(i) })), have.length > 0 && 'The sources listed there are in place already. Look for what they leave open.', block('removed', gone.map(u => '- ' + u), 'The person has thrown these pages out. Do not bring them back.'), 'Find the sources.'].filter(Boolean).join('\n\n') });
@@ -196,7 +196,7 @@ module.exports = host => {
       // Takes a proposal: title, variants, and the texts that go with it. Answers the version from before, for an undo
       take: (id, pid) => {
         const i = entry(id), w0 = host.work.get(id), x = find(w0, pid); if (!x) throw host.fault('gone', 'Diesen Vorschlag gibt es nicht mehr.'); if (i.title === x.title && w0.idea?.took === pid) return null;
-        const v = host.work.keep(id, 'idee', x.title, snapshot(i)), first = host.claude.on && !w0.idea?.asked && !i.sources?.length;
+        const v = host.work.keep(id, 'idee', x.title, snapshot(i)), first = host.writer.on && host.writer.search && !w0.idea?.asked && !i.sources?.length;
         both(id, (i, w) => {
           const l = (i.titles?.length ? i.titles : [i.title]).filter(t => t !== i.title || i.topic == null || !undecided(i)); // a topic alone is no variant, it stands in its own field
           if (!l.includes(x.title)) l.push(x.title); i.topic ??= i.title; i.titles = l; i.title = x.title;
@@ -208,7 +208,7 @@ module.exports = host => {
       words: (id, k) => { entry(id); if (!FIELDS.includes(k)) throw new Error('Unbekanntes Feld'); return host.jobs.add({ kind: 'words', title: NAMES[k], item: id, step: 'idee', about: k, input: { k }, quiet: true }); },
       // The text that waits below a field: into the field, or away with it
       offer: (id, k, yes) => { const i = entry(id), o = FIELDS.includes(k) && host.work.get(id).idea?.offers?.[k]; if (!o) return null; const v = yes ? host.work.keep(id, 'idee', NAMES[k], snapshot(i)) : null; both(id, (i, w) => { if (yes) i[k] = o.text; delete w.idea.offers[k]; }); return v; },
-      sources: id => search(entry(id)),
+      sources: id => { const i = entry(id); if (host.writer.on && !host.writer.search) throw new Error('Quellen im Netz sucht nur Claude. Bei Google ist das nicht kostenlos.'); return search(i); },
     },
     // One of the proposals has become the title in another way, in the packaging or on the iPhone: its texts come along
     changed(was, now) {

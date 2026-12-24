@@ -11,19 +11,20 @@ const sampleOf = id => `https://docs.cloud.google.com/static/text-to-speech/docs
 const day = t => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(t); // the day ends at midnight in California
 const newDay = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(t).map(x => [x.type, +x.value])); return t + DAY - ((p.hour * 60 + p.minute) * 60 + p.second) * 1000 + MINUTE; };
 
-async function why(r) {
+// texts: it was about writing, not about speaking
+async function why(r, texts) {
   let d = await r.json().catch(() => null); if (Array.isArray(d)) d = d[0]; const e = d?.error || {}, more = e.details || [], of = t => more.find(x => String(x['@type']).endsWith(t)), said = `${e.status || ''} ${e.message || ''}`.toLowerCase(), reason = of('ErrorInfo')?.reason;
   if (reason === 'API_KEY_INVALID' || r.status === 401 || /api key (not valid|expired)/.test(said)) return fault('login', 'Google nimmt den Schlüssel nicht mehr an.');
   if (r.status === 403) return fault('login', 'Dem Schlüssel von Google fehlt das Recht auf die Gemini API.');
   if (r.status === 429) {
-    const l = of('QuotaFailure')?.violations || [], daily = l.find(v => /perday/i.test(v.quotaId || '')), n = daily?.quotaValue == null ? NaN : +daily.quotaValue; if (l.some(v => v.quotaValue != null && +v.quotaValue === 0)) return fault('money', 'Dieses Modell gibt es bei Google für dein Konto nicht kostenlos.');
-    if (daily) return fault('later', 'Die Aufnahmen, die Google dir am Tag gibt, sind für heute aufgebraucht.', { daily: true, limit: n || null });
-    return fault('later', 'Google nimmt nur wenige Aufnahmen in der Minute an.', { after: 1000 * (parseFloat(of('RetryInfo')?.retryDelay) || 25) });
+    const l = of('QuotaFailure')?.violations || [], daily = l.find(v => /perday/i.test(v.quotaId || '')), n = daily?.quotaValue == null ? NaN : +daily.quotaValue; if (l.some(v => v.quotaValue != null && +v.quotaValue === 0)) return fault('money', 'Dieses Modell gibt es bei Google für dein Konto nicht kostenlos.', { none: true });
+    if (daily) return fault('later', `Die ${texts ? 'Texte' : 'Aufnahmen'}, die Google dir am Tag gibt, sind für heute aufgebraucht.`, { daily: true, limit: n || null });
+    return fault('later', `Google nimmt nur wenige ${texts ? 'Anfragen' : 'Aufnahmen'} in der Minute an.`, { minute: true, after: 1000 * (parseFloat(of('RetryInfo')?.retryDelay) || 25) });
   }
   if (r.status >= 500 || r.status === 408) return fault('later', 'Google ist gerade überlastet.');
   if (/billing/.test(said)) return fault('money', 'Google verlangt dafür ein Konto mit Zahlungsart.');
-  if (r.status === 404) return fault('refused', 'Dieses Modell gibt es bei Google nicht mehr.', { detail: said });
-  return fault('refused', /voice/.test(said) ? 'Diese Stimme gibt es bei Google nicht mehr.' : 'Google konnte damit nichts anfangen.', { detail: said });
+  if (r.status === 404) return fault('refused', 'Dieses Modell gibt es bei Google nicht mehr.', { detail: said, none: true });
+  return fault('refused', !texts && /voice/.test(said) ? 'Diese Stimme gibt es bei Google nicht mehr.' : 'Google konnte damit nichts anfangen.', { detail: said, status: r.status });
 }
 
 class Gemini {
@@ -33,13 +34,13 @@ class Gemini {
   // used: requests of today per model. limit: how many Google allows, known only after it has said so
   state() { const m = this.mem.get(), now = m.day === day(this.clock()); return { on: this.on, trouble: this.trouble, used: now ? m.used || {} : {}, limit: m.limit || {}, models: MODELS }; }
   count(model, n, limit) { const s = this.state(), used = { ...s.used, [model]: limit ? Math.max(limit, s.used[model] || 0) : (s.used[model] || 0) + n }, of = { ...s.limit, ...(limit && { [model]: limit }) }; if (!limit && used[model] > of[model]) delete of[model]; this.mem.set({ day: day(this.clock()), used, limit: of }); this.tell(); }
-  async call(path, { method = 'GET', body, signal, key = this.vault.get().key, ms = 5 * MINUTE } = {}) {
+  async call(path, { method = 'GET', body, signal, key = this.vault.get().key, ms = 5 * MINUTE, texts = false } = {}) {
     if (!key) throw fault('login', 'Google ist noch nicht verbunden.', { service: 'gemini' });
     let r; const limit = AbortSignal.timeout(ms);
     try { r = await this.fetch(API + path, { method, headers: { 'x-goog-api-key': key, ...(body && { 'content-type': 'application/json' }) }, ...(body && { body: JSON.stringify(body) }), signal: signal ? AbortSignal.any([signal, limit]) : limit }); }
     catch { throw signal?.aborted ? fault('stopped', 'Angehalten.') : fault('offline', 'Keine Verbindung zu Google.'); }
     if (r.ok) { if (this.trouble) { this.trouble = null; this.tell(); } return r; }
-    const e = Object.assign(await why(r), { service: 'gemini' }); if (['login', 'money'].includes(e.kind) && this.on) { this.trouble = { kind: e.kind, text: e.message }; this.tell(); } throw e;
+    const e = Object.assign(await why(r, texts), { service: 'gemini' }); if (['login', 'money'].includes(e.kind) && !(texts && e.none) && this.on) { this.trouble = { kind: e.kind, text: e.message }; this.tell(); } throw e;
   }
   async connect(input) {
     const key = /AIza[\w-]{30,}|AQ\.[\w.-]{20,}/.exec(String(input || ''))?.[0]; if (!key) throw new Error('Das ist kein Schlüssel aus Google AI Studio.');

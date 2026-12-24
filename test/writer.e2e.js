@@ -1,0 +1,11 @@
+// Google writes: connecting, the whole start of a video without Claude, the count beside the steps, no search for sources, choosing between the two
+(async () => {
+  const L = 'What if your whole life is a move somebody else has planned', t = await require('./help.js')('writer', { on: ['bilder'], items: [{ ...require('./help.js').item('a'), title: L, titles: [L], premise: '' }] }), { T, ok, w, p, f } = t;
+  await t.video('a', 'idee'); await T('.f-topic .pen').click(); await w(500); ok('the pen leads to Google', (await T('.connect h1').innerText()) === 'Google schreibt und spricht.'); await t.shot('1-verbinden');
+  await T('#key-gemini').fill(f.GEMINI); await T('.keys .pill').click(); await t.until(() => S.engine.gemini.on); await w(300); await t.shot('2-verbunden'); await p.keyboard.press('Escape');
+  ok('and the titles come by themselves', await t.until(() => document.querySelector('.idea-best'))); await w(700); ok('from the best model', f.asked[0].model === 'gemini-4-hydrogen' && f.asked.every(a => a.by === 'google')); ok('no sources are searched', !f.asked.some(a => /sources/.test(a.task)));
+  const left = await T('.quotas').innerText(); ok('what was asked stands beside the step ' + JSON.stringify(left), /Gemini 4 Hydrogen/.test(left) && /Anfrage/.test(left)); await t.shot('3-idee');
+  await t.video('a', 'skript'); await w(300); await t.shot('4-skript'); await t.video('a', 'stimme'); await w(300); await t.shot('5-stimme'); ok('texts and voice are counted apart', /Hydrogen/.test(await T('.quotas').innerText()));
+  await t.run(k => zentrale.engine('claude', 'connect', k), f.CLAUDE); await w(300); ok('Claude beside it changes nothing by itself', await t.run(() => S.engine.writer.by) === 'gemini'); await t.run(() => MENU.connect()); await w(400); await t.shot('6-verbindungen');
+  await t.run(() => openSheet({ type: 'connect', p: 'gemini' })); await w(400); await t.shot('7-wahl'); await T('.connect .seg-ctl button').filter({ hasText: 'Claude' }).click(); ok('one can choose Claude', await t.until(() => S.engine.writer.by === 'claude')); await T('.connect .seg-ctl button').filter({ hasText: 'Google' }).click(); ok('and Google again', await t.until(() => S.engine.writer.by === 'gemini')); await t.end();
+})();

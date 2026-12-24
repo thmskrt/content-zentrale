@@ -13,6 +13,11 @@ function wrong(s, at = '$') {
 const fill = (s, name = 'Text') => s.anyOf ? fill(s.anyOf[0], name) : s.enum ? s.enum[0] : s.type === 'object' ? Object.fromEntries(Object.entries(s.properties).map(([k, x]) => [k, fill(x, k)])) : s.type === 'array' ? [fill(s.items, name), fill(s.items, name)] : s.type === 'integer' || s.type === 'number' ? 50 : s.type === 'boolean' ? true : `(${name})`;
 function fits(v, s) { if (s.anyOf) return s.anyOf.some(x => fits(v, x)); if (s.enum) return s.enum.includes(v); if (s.type === 'null') return v === null; if (s.type === 'array') return Array.isArray(v) && v.every(x => fits(x, s.items)); if (s.type === 'object') return !!v && typeof v === 'object' && Object.keys(v).every(k => k in s.properties) && s.required.every(k => k in v && fits(v[k], s.properties[k])); return s.type === 'integer' ? Number.isInteger(v) : typeof v === s.type; }
 
+// What a model says to a question in Claude's form, as text, or { wrong } when it does not fit
+async function answer(b, task, schema) {
+  const make = ANSWERS[task] || (task.startsWith('chat:') && ANSWERS['chat:*']), text = make ? await make(b, { last: () => { const c = b.messages.at(-1).content; return typeof c === 'string' ? c : c.filter(x => x.type === 'text').at(-1).text; }, all: JSON.stringify([b.system, b.messages]), fill: () => fill(schema) }) : schema ? fill(schema) : 'Eine Antwort.';
+  if (schema && !fits(text, schema)) { console.error(`fake: the answer for "${task}" does not fit its schema`, JSON.stringify(text).slice(0, 300)); return { wrong: true }; } return { text: typeof text === 'string' ? text : JSON.stringify(text) };
+}
 module.exports = (mode, asked) => async (u, body, q) => {
   if (u.host !== 'api.anthropic.com') return null; const json = (status, d, h) => ({ status, type: 'application/json', headers: h, body: JSON.stringify(d) }), no = (status, type, message) => json(status, { type: 'error', error: { type, message } });
   if ((q.headers.authorization || '') !== 'Bearer ' + KEY && q.headers['x-api-key'] !== KEY || mode.claude === 'login') return no(401, 'authentication_error', 'invalid x-api-key');
@@ -22,12 +27,11 @@ module.exports = (mode, asked) => async (u, body, q) => {
   if (!b.max_tokens || !b.stream || b.thinking || 'temperature' in b || !task || b.messages[0].role !== 'user' || b.messages.some((m, k) => k && m.role === b.messages[k - 1].role && m.role === 'user')) return no(400, 'invalid_request_error', 'malformed');
   const w = schema && wrong(schema); if (w) { console.error('fake Claude: ' + w); return no(400, 'invalid_request_error', w); }
   asked.push({ task, ...b }); if (mode.claudeWait) await new Promise(ok => setTimeout(ok, mode.claudeWait));
-  const make = ANSWERS[task] || (task.startsWith('chat:') && ANSWERS['chat:*']), text = make ? await make(b, { last: () => { const c = b.messages.at(-1).content; return typeof c === 'string' ? c : c.filter(x => x.type === 'text').at(-1).text; }, all: JSON.stringify([b.system, b.messages]), fill: () => fill(schema) }) : schema ? fill(schema) : 'Eine Antwort.';
-  if (schema && !fits(text, schema)) { console.error(`fake Claude: the answer for "${task}" does not fit its schema`, JSON.stringify(text).slice(0, 300)); return no(500, 'api_error', 'answer'); }
-  const t = typeof text === 'string' ? text : JSON.stringify(text), stop = mode.claude === 'refuse' ? 'refusal' : mode.claude === 'cut' ? 'max_tokens' : 'end_turn', ev = (type, x) => `event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`, parts = t.match(/[\s\S]{1,400}/g) || [''];
+  const said = await answer(b, task, schema); if (said.wrong) return no(500, 'api_error', 'answer');
+  const t = said.text, stop = mode.claude === 'refuse' ? 'refusal' : mode.claude === 'cut' ? 'max_tokens' : 'end_turn', ev = (type, x) => `event: ${type}\ndata: ${JSON.stringify({ type, ...x })}\n\n`, parts = t.match(/[\s\S]{1,400}/g) || [''];
   return { status: 200, type: 'text/event-stream', body: ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: b.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1200, output_tokens: 1, cache_read_input_tokens: 800, cache_creation_input_tokens: 0 } } })
     + (b.found ? ev('content_block_start', { index: 0, content_block: { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: b.found.map(r => ({ type: 'web_search_result', ...r, encrypted_content: 'x', page_age: null })) } }) + ev('content_block_stop', { index: 0 }) : '') // an answer may say what its search has found
     + ev('content_block_start', { index: +!!b.found, content_block: { type: 'text', text: '' } }) + parts.map(text => ev('content_block_delta', { index: +!!b.found, delta: { type: 'text_delta', text } })).join('') + ev('content_block_stop', { index: +!!b.found })
     + ev('message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: Math.ceil(t.length / 4) } }) + ev('message_stop', {}) };
 };
-module.exports.KEY = KEY;
+Object.assign(module.exports, { KEY, answer, wrong });

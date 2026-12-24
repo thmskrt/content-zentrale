@@ -165,13 +165,13 @@ function Thumbs({ c, p }) {
 }
 const Sample = ({ c, p, name, lang }) => html`<article><header>${name && html`<h3>${name}</h3>`}<${Thumbs} c=${c} p=${p} /></header><p class="t-text" lang=${lang}>${p.text}</p></article>`;
 function Probe({ c, s }) {
-  const b = bench(c.id), l = s.probes, last = l.at(-1), j = S.jobs.find(j => j.kind === 'probe' && j.about === c.id), busy = j && isWorking(j), topic = b.topic ?? last?.topic ?? '', live = j && S.live[j.id], from = busy ? last : l.at(-2), was = from?.topic === (busy ? b.asked : last?.topic) ? from : null, now = busy ? null : last, on = S.engine.claude.on;
+  const b = bench(c.id), l = s.probes, last = l.at(-1), j = S.jobs.find(j => j.kind === 'probe' && j.about === c.id), busy = j && isWorking(j), topic = b.topic ?? last?.topic ?? '', live = j && S.live[j.id], from = busy ? last : l.at(-2), was = from?.topic === (busy ? b.asked : last?.topic) ? from : null, now = busy ? null : last, on = writes();
   // What has come in between the two, so that one sees what made the difference
   const fresh = (p, q) => p && q ? p.rules.filter(t => !q.rules.includes(t)) : [], gone = (p, q) => p && q ? q.rules.filter(t => !p.rules.includes(t)) : [];
   const go = e => { e.preventDefault(); if (!topic.trim() || busy) return; b.asked = topic.trim(); send(c.id); please('teach', 'probe', c.id, topic); };
   const plus = now && fresh(now, was), less = now && gone(now, was);
   return html`${on && html`<form class="t-add" onSubmit=${go}><label class="sr" for="t-topic">Thema für einen Absatz</label><input id="t-topic" autocomplete="off" maxlength="300" placeholder="Worum soll es gehen?" value=${topic} onInput=${e => { b.topic = e.currentTarget.value; draw(); }} /><button class="pill" disabled=${!topic.trim() || busy}>${busy ? 'Schreibt' : last && topic.trim() === last.topic ? 'Neu schreiben' : 'Schreiben'}</button></form>`}
-    ${!on ? html`<div class="vox-off"><p>Verbinde Claude, dann liest du hier sofort, wie ein Absatz nach deinen Regeln klingt.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'claude' })}>Verbinden</button></div>`
+    ${!on ? html`<div class="vox-off"><p>Verbinde Google, dann liest du hier sofort, wie ein Absatz nach deinen Regeln klingt.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: writerPlace() })}>Verbinden</button></div>`
       : j && isStuck(j) ? html`<div class="jobs"><${JobLine} j=${j} /></div>` : !last && !busy ? html`<p class="hint">Die Engine schreibt den Anfang eines Skripts, so wie sie deinen Stil jetzt versteht. Ändere danach etwas und vergleiche.</p>`
       : s.stale && !busy && html`<p class="t-soft t-stale">Seitdem hast du etwas geändert. Lass den Absatz neu schreiben, dann stehen beide Fassungen nebeneinander.</p>`}
     ${(last || busy) && html`<div class=${'t-pair' + (was && (now || busy) ? ' two' : '')}>${was && html`<${Sample} key=${was.id} c=${c} p=${was} lang=${s.lang} name="Davor" />`}
@@ -221,7 +221,7 @@ return function EnginePage() {
       <div class="t-word t-lang"><label for="t-lang">Sprache der Videos</label><span><select id="t-lang" value=${s.lang} onChange=${e => please('teach', 'lang', c.id, e.currentTarget.value)}>${s.langs.map(([k, name]) => html`<option key=${k} value=${k} selected=${k === s.lang}>${name}</option>`)}</select><${Icon} n="caret-down" s=${14} /></span></div></${Part}>
     <${Part} id="feed" title="Beispiele">${b.plan && html`<${Plan} c=${c} />`}<${Give} c=${c} empty=${!s.feed.length} /><${Pieces} c=${c} l=${s.feed} /></${Part}>
     <${Part} id="rules" title="Regeln"><${Rules} c=${c} l=${s.rules} /></${Part}>
-    <${Part} id="probe" title="Probe" side=${html`<${Quotas} uses=${['claude']} />`}><${Probe} c=${c} s=${s} /></${Part}>
+    <${Part} id="probe" title="Probe" side=${html`<${Quotas} uses=${['writer']} />`}><${Probe} c=${c} s=${s} /></${Part}>
     <${Part} id="look" title="Aussehen"><${Look} c=${c} s=${s} /><${Word} c=${c} k="thumb" /><${Word} c=${c} k="motion" /></${Part}>
     <${Part} id="voice" title="Stimme" side=${html`<${Quotas} uses=${['gemini', 'eleven']} />`}><${VoicePick} c=${c} /><${Word} c=${c} k="speak" /></${Part}>
     ${over && html`<div class="t-over" style=${`left:${over[0]}px;top:${over[1]}px;width:${over[2]}px;height:${over[3]}px`} aria-hidden="true"><p>Loslassen, dann sieht es die Engine</p></div>`}
