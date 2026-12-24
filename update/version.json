@@ -1,10 +1,8 @@
 {
-  "version": "1.15.2",
+  "version": "1.15.3",
   "gen": 1,
-  "sha256": "b0d01917faaf95a53245fb8228951cdfa0eb89014be49e52dbbc1c6cb29933a9",
+  "sha256": "739879f1720d4b7907b1a26047758f5f2e2db3167ca15efdb2352f6f1e4082e7",
   "notes": [
-    "Farbige Lichter pulsieren in der Seitenleiste, der Hintergrund ist fast schwarz",
-    "Das Z steht als feines Wasserzeichen im Hintergrund",
-    "Ein anderer Tab beginnt immer mit Create"
+    "Die Lichter in der Seitenleiste sind weicher, alles ist einen Hauch dunkler"
   ]
 }
