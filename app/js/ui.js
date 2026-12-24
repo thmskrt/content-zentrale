@@ -216,7 +216,7 @@ function netErrands() {
 function errands() {
   const by = new Map(), at = (key, o) => { if (!by.has(key)) by.set(key, { key, jobs: [], ...o }); return by.get(key); }; if (!canEngine()) return [];
   for (const j of S.jobs) {
-    const i = j.item && item(j.item), x = isStuck(j) && j.error, svc = x && HOLDS.includes(x.kind) && SIGNS[x.service] && x.service; if (j.item && !i) continue;
+    const i = j.item && item(j.item), x = isStuck(j) && j.error, svc = x && HOLDS.includes(x.kind) && SIGNS[x.service] && x.service; if (j.item && !i || j.kind === 'pots') continue; // the judging of ideas runs in silence
     (svc ? at(`${svc} ${x.kind}`, { svc, all: [] }) : at(`${j.item} ${j.step}`, { i, step: j.step })).jobs.push(j); if (svc && i) by.get(`${svc} ${x.kind}`).all.push(i);
   }
   return [...netErrands(), ...[...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, ...(g.all && { all: [...new Set(g.all)] }), bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; })];

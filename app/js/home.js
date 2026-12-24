@@ -145,10 +145,9 @@ function Soon({ i }) {
 }
 // Which channel an idea is for is only said where there is more than one
 function Ideas() {
-  const all = sorted(D().items.filter(i => i.state === 'idea'), i => i.made || '', true), [some, end] = useSome('ideas', all), many = D().channels.filter(c => c.own).length > 1;
+  const all = ideaOrder(D().items.filter(i => i.state === 'idea')), [some, end] = useSome('ideas', all), many = D().channels.filter(c => c.own).length > 1;
   if (!all.length) return html`<${Still} title="Ideen" text="Noch keine gesammelt. Neue schreibst du im Tab deines Kanals auf." />`;
-  const tile = i => { const c = many && chan(homeOf(i)); return html`<article key=${i.id} class=${'thought' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id}><button class="last-hit" onClick=${e => openVideo(i.id, null, e.currentTarget)}>
-    <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span><span class="last-t"><span class="last-n">${i.title}</span>${c && html`<span class="last-m"><${Mark} p=${c.p} s=${14} />${tabName(c)}</span>`}</span></button></article>`; };
+  const tile = i => html`<${IdeaCard} key=${i.id} i=${i} cls="thought" p=${many && chan(homeOf(i))?.p} />`;
   return html`<${Shelf} title="Ideen">${S.phone ? html`<div class="thoughts">${some.map(tile)}${end}</div>` : html`<${Rail} cls=${'thoughts' + (all.length < 4 ? ' few' : '')}>${some.map(tile)}${end}</${Rail}>`}</${Shelf}>`;
 }
 const Still = ({ title, text }) => html`<section class="still"><h2>${title}</h2><p>${text}</p></section>`;

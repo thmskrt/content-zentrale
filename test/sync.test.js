@@ -12,6 +12,10 @@ test('both devices changed the same video', () => {
 test('texts written on both sides are both kept', () => {
   assert.equal(A.merge('a', 'a b', 'a b c', 'script'), 'a b c'); const t = A.merge('a', 'links', 'rechts', 'script'); assert.ok(t.includes('links') && t.includes('rechts')); assert.equal(A.merge('a', 'links', 'rechts', 'title'), 'links');
 });
+test('the potential of an idea stays in one piece, the newer judgement counts', () => {
+  const old = { v: 40, why: 'alt', at: 1, by: 'radar' }, now = { v: 82, why: 'neu', at: 2, by: 'engine', of: 'x' }; assert.deepEqual(A.merge(undefined, old, now, 'pot'), now); assert.deepEqual(A.merge(undefined, now, old, 'pot'), now);
+  const r = A.merge(item('a', { pot: old }), item('a', { pot: now }), item('a', { pot: old, title: 'anders' })); assert.deepEqual(r.pot, now); assert.equal(r.title, 'anders');
+});
 test('deleting counts, unless the other side went on working', () => {
   const a = item('a'), b = item('b'), b2 = item('b', { note: 'mehr' });
   assert.deepEqual(A.joinAll(state(a, b), state(b), state(a, b2)).all.items, [b2]); assert.deepEqual(A.joinAll(state(a, b), state(), state(a, b2)).all.items, [b2]); assert.deepEqual(A.joinAll(state(a), state(a), state()).patches, [['items', 'a', a, null]]);

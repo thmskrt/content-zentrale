@@ -63,7 +63,7 @@ class Engine {
   voiceChanged(ch) { for (const j of this.jobs.list.filter(j => j.kind === 'voice' && j.error && ['waiting', 'needs', 'error'].includes(j.state))) { const i = this.item(j.item); if (i && (!ch || this.channelOf(i)?.id === ch)) this.jobs.again(j.id); } }
 
   // Somebody else writes now: what waited for the other one goes on
-  moved() { if (this.writer.on) for (const j of this.jobs.list.filter(j => j.state === 'needs' && ['login', 'money', 'limit'].includes(j.error?.kind) && ['abo', 'claude', 'gemini'].includes(j.error.service) && j.error.service !== this.writer.by && j.kind !== 'voice')) this.jobs.again(j.id); this.tell(); }
+  moved() { if (this.writer.on) for (const j of this.jobs.list.filter(j => j.state === 'needs' && ['login', 'money', 'limit'].includes(j.error?.kind) && ['abo', 'claude', 'gemini'].includes(j.error.service) && j.error.service !== this.writer.by && j.kind !== 'voice')) this.jobs.again(j.id); for (const p of Object.values(this.parts)) p.moved?.(); this.tell(); }
 
   /* ---------- asking for a text ---------- */
 
