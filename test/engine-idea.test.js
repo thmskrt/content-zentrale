@@ -23,7 +23,7 @@ test('taking a title brings its texts, changing one\'s mind costs nothing, and t
   const o = await setup(t, { items: [fresh('a')] }), { w, ask, idle, tasks } = tools(o); ask('titles', 'a'); await idle(); const [a, b, c] = w().titles[0].list;
   const v = ask('take', 'a', b.id); assert.equal(o.i('a').title, b.title); assert.deepEqual(o.i('a').titles, [b.title], 'the topic is no variant'); assert.equal(o.i('a').topic, 'Law of Attraction'); assert.equal(o.i('a').premise, b.texts.premise); assert.equal(o.i('a').tasks.verpackung[0].done, true); assert.equal(o.i('a').tasks.idee[0].done, true); assert.equal(o.i('a').tasks.idee[1].done, false, 'only the person can check the sources');
   assert.equal(ask('take', 'a', b.id), null); await o.e.call('work', 'back', 'a', 'idee', v); const i = o.i('a'); assert.equal(i.title, 'Law of Attraction'); assert.deepEqual(i.titles, ['Law of Attraction']); assert.equal(i.premise, a.texts.premise); assert.equal(i.tasks.verpackung[0].done, false); assert.equal(w().idea.took, null);
-  await idle(); const n = o.f.asked.length; ask('take', 'a', a.id); ask('take', 'a', c.id); assert.equal(o.i('a').why, c.texts.why); assert.deepEqual(o.i('a').titles, [a.title, c.title]); await idle(); assert.equal(tasks('titles').length, 1); assert.ok(o.f.asked.length <= n + 1, 'only the search for sources asked again'); assert.throws(() => ask('take', 'a', 'gibtesnicht'), /nicht mehr/);
+  await idle(); const n = o.f.asked.length; ask('take', 'a', a.id); ask('take', 'a', c.id); assert.equal(o.i('a').why, c.texts.why); assert.deepEqual(o.i('a').titles, [a.title, c.title]); await idle(); assert.equal(tasks('titles').length, 1); assert.ok(o.f.asked.filter(q => q.task !== 'idea:potential').length <= n + 1, 'only the search for sources asked again'); assert.throws(() => ask('take', 'a', 'gibtesnicht'), /nicht mehr/);
   await o.save({ ...o.i('a'), title: a.title }); assert.equal(o.i('a').premise, a.texts.premise, 'chosen among the variants, its texts come along'); assert.equal(w().idea.took, a.id);
 });
 
@@ -52,7 +52,7 @@ test('the evidence: a few strong videos of others, the channel\'s own with numbe
 });
 
 test('texts for one field, and what an own title means', async t => {
-  const o = await setup(t, { items: [fresh('a', { title: 'My Own Title', titles: ['My Own Title'] })] }), { w, ask, idle, tasks, said } = tools(o); ask('words', 'a', 'why'); await idle(); assert.match(o.i('a').why, /^Weil/); assert.equal(o.i('a').premise, ''); assert.match(said(tasks('idea:words')[0]), /Title: My Own Title/); assert.equal(o.e.jobs.list.length, 0, 'done and gone');
+  const o = await setup(t, { items: [fresh('a', { title: 'My Own Title', titles: ['My Own Title'] })] }), { w, ask, idle, tasks, said } = tools(o); ask('words', 'a', 'why'); await idle(); assert.match(o.i('a').why, /^Weil/); assert.equal(o.i('a').premise, ''); assert.match(said(tasks('idea:words')[0]), /Title: My Own Title/); assert.equal(o.e.jobs.list.filter(j => j.kind !== 'pots').length, 0, 'done and gone');
   ask('words', 'a', 'premise'); await idle(); assert.match(o.i('a').premise, /genau zu diesem Titel/); await o.save({ ...o.i('a'), premise: 'Von mir.' }); ask('words', 'a', 'premise'); await idle(); assert.equal(o.i('a').premise, 'Von mir.'); assert.match(w().idea.offers.premise.text, /genau zu diesem Titel/); assert.throws(() => ask('words', 'a', 'title'), /Unbekannt/);
   ask('titles', 'a'); await idle(); assert.match(said(tasks('titles')[0]), /The title there is by the person/); assert.equal(o.i('a').title, 'My Own Title'); const x = w().titles[0].list[0]; ask('take', 'a', x.id); assert.deepEqual(o.i('a').titles, ['My Own Title', x.title], 'his own stays as a variant');
 });
@@ -69,7 +69,7 @@ test('sources: only what the search has really found, and what was thrown out st
 });
 
 test('a restart loses nothing and pays nothing twice, no connection waits', async t => {
-  const o = await setup(t, { items: [fresh('a')] }), { w, ask, idle } = tools(o); ask('titles', 'a'); await idle(); ask('take', 'a', w().titles[0].list[2].id); await idle(); const job = o.e.jobs.list.find(j => j.kind === 'titles'), before = structuredClone(w()); o.e.jobs.put(job.id, { state: 'waiting' }); await wait(60); o.e.end();
+  const o = await setup(t, { items: [fresh('a')] }), { w, ask, idle } = tools(o); ask('titles', 'a'); await idle(); ask('take', 'a', w().titles[0].list[2].id); await idle(); await still(o); await wait(60); const job = o.e.jobs.list.find(j => j.kind === 'titles'), before = structuredClone(w()); o.e.jobs.put(job.id, { state: 'waiting' }); await wait(60); o.e.end();
   const p = await setup(t, { dir: o.dir }), T = tools(p); p.e.start(); await T.idle(); await wait(30); assert.equal(p.f.asked.length, 0); assert.deepEqual(T.w().titles, before.titles); assert.equal(T.w().idea.took, before.idea.took); T.ask('take', 'a', T.w().titles[0].list[0].id); assert.equal(p.i('a').premise, before.titles[0].list[0].texts.premise, 'still known as the engine\'s own text');
   p.e.claude.disconnect(); T.ask('titles', 'a'); assert.ok(await until(() => p.e.jobs.list.some(j => j.kind === 'titles' && j.state === 'needs' && j.error.kind === 'login'))); await p.e.call('claude', 'connect', p.f.CLAUDE); assert.ok(await until(() => T.w().titles.length === 2), 'goes on by itself once connected');
 });
@@ -77,4 +77,29 @@ test('a restart loses nothing and pays nothing twice, no connection waits', asyn
 test('quitting while it thinks: the search goes on after the next start', async t => {
   const o = await setup(t, { items: [fresh('a')], mode: { claudeWait: 400 } }); o.e.call('idea', 'titles', 'a'); assert.ok(await until(() => o.f.asked.length)); o.e.end(); await wait(40);
   const p = await setup(t, { dir: o.dir }), T = tools(p); assert.equal(p.e.jobs.list.length, 1); p.e.start(); assert.ok(await until(() => T.w().titles?.length === 1)); assert.equal(p.i('a').premise, T.w().titles[0].list[0].texts.premise);
+});
+
+/* ---------- the potential ---------- */
+
+const judged = f => f.asked.filter(q => q.task === 'idea:potential'), text = q => { const c = q.messages.at(-1).content; return typeof c === 'string' ? c : c[0].text; }, still = o => until(() => !o.e.jobs.list.some(j => j.kind === 'pots'));
+test('potential: all ideas in one small request, only what is new or has changed is asked again', async t => {
+  const o = await setup(t, { items: [fresh('a', { title: 'One Door', titles: ['One Door'] }), fresh('b', { title: 'The Town Where Nobody Can Lie', from: 'r1' }), fresh('c', { title: 'In Work', state: 'work' })], on: false });
+  o.e.start(); await wait(80); assert.equal(o.e.jobs.list.length, 0, 'nobody writes, nothing waits'); assert.equal(o.i('a').pot, undefined);
+  await o.e.call('claude', 'connect', o.f.CLAUDE); assert.ok(await until(() => o.i('a').pot && o.i('b').pot)); assert.ok(await still(o)); assert.equal(judged(o.f).length, 1); const q = judged(o.f)[0]; assert.equal(q.output_config.effort, 'low'); assert.ok(!/In Work/.test(text(q).split('Judge')[0].replace(/<planned>[^]*/, '')));
+  assert.deepEqual([o.i('a').pot.v, o.i('b').pot.v], [48, 69], 'the answers came in another order, each finds its idea'); assert.ok(o.i('a').pot.why && o.i('a').pot.at && o.i('a').pot.by === 'engine'); assert.equal(o.i('c').pot, undefined);
+  await o.save({ ...o.i('a'), note: 'x', why: 'Weil.' }); await wait(120); assert.equal(judged(o.f).length, 1, 'a note changes nothing');
+  o.save({ ...o.i('a'), title: 'One Door Too M' }); await o.save({ ...o.i('a'), title: 'One Door Too Many' }); assert.ok(await until(() => o.i('a').pot.v === 57)); await still(o); assert.equal(judged(o.f).length, 2, 'typing is asked for once'); assert.ok(!/Nobody Can Lie"?\n/.test(text(judged(o.f)[1]).match(/<idea[^]*<\/idea>/)[0]), 'only the one that changed');
+  const n = judged(o.f).length; o.e.moved(); await wait(80); assert.equal(judged(o.f).length, n);
+});
+test('potential: nonsense is not shown and not asked for over and over, the value of the radar only stands in', async t => {
+  const pot = { v: 77, why: 'Wert aus dem Radar.', at: 1, by: 'radar' }, o = await setup(t, { items: [fresh('a', { title: 'Nonsense' }), fresh('b', { title: 'From the Radar', pot })] }); o.e.start();
+  assert.ok(await until(() => o.i('b').pot.by === 'engine')); await still(o); await wait(80); assert.equal(o.i('b').pot.v, 54); assert.equal(o.i('a').pot, undefined); assert.equal(judged(o.f).length, 1);
+});
+test('potential: what goes wrong is not reported and leaves the value of the radar', async t => {
+  const pot = { v: 77, why: 'Wert aus dem Radar.', at: 1, by: 'radar' }, o = await setup(t, { items: [fresh('b', { title: 'From the Radar', pot })] }); o.f.mode.claude = 'money'; o.e.start(); await wait(150); assert.ok(await still(o)); assert.deepEqual(o.i('b').pot, pot);
+  o.f.mode.claude = null; await o.save(fresh('n', { title: 'Another One' })); assert.ok(await until(() => o.i('b').pot.by === 'engine' && o.i('n').pot), 'the next change tries again');
+});
+test('a hidden channel is no example', async t => {
+  const day = n => new Date(Date.now() - n * 864e5).toISOString(), o = await setup(t, { items: [fresh('a')] }), { ask, idle, tasks, said } = tools(o); for (const [id, mute] of [['k', null], ['m', day(1)]]) o.data.save('channels', id, { id, p: 'yt', own: false, name: id, usual: 1000, ...(mute && { mute }) });
+  o.e.seen = () => ({ radar: [{ id: 'r1', ch: 'k', title: 'The Attraction Nobody Explains', at: day(9), views: 7200 }, { id: 'r2', ch: 'm', title: 'Attraction Is a Trap', at: day(9), views: 9200 }], numbers: {} }); ask('titles', 'a'); await idle(); const q = said(tasks('titles')[0]); assert.match(q, /Nobody Explains/); assert.ok(!q.includes('Is a Trap'));
 });

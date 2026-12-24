@@ -22,6 +22,7 @@ const keyOf = lists => ['id', 'ch', 't'].find(k => lists.every(l => l.every(x =>
 function merge(was, mine, theirs, name) {
   if (same(mine, theirs) || same(was, theirs)) return mine;
   if (same(was, mine)) return theirs;
+  if (name === 'pot' && isObj(mine) && isObj(theirs)) return theirs.at > mine.at ? theirs : mine; // number and reason belong together, the newer judgement counts
   if (isObj(mine) && isObj(theirs)) {
     const w = isObj(was) ? was : {}, out = {};
     for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) { const v = merge(w[k], mine[k], theirs[k], k); if (v !== undefined) out[k] = v; }

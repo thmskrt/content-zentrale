@@ -6,7 +6,7 @@
 //             words: [{ id, at, job, k, title, text }], texts written for one field alone
 //             asked, given: [url], doubt: { of, text } } the search for sources: begun by itself already, every address it ever handed over, what the sources speak against
 const { ADS, WATCH } = require('../rules.js'), Signal = require('../../../app/js/signal.js');
-const FIELDS = ['premise', 'why'], NAMES = { premise: 'Worum geht es?', why: 'Warum klickt jemand darauf?' }, ROUNDS = 40, LONG = 72, GIVEN = 6, SEARCHES = 4;
+const FIELDS = ['premise', 'why'], NAMES = { premise: 'Worum geht es?', why: 'Warum klickt jemand darauf?' }, ROUNDS = 40, LONG = 72, GIVEN = 6, SEARCHES = 4, BUNDLE = 20;
 
 /* ---------- what Claude has to know ---------- */
 
@@ -48,6 +48,11 @@ const SOURCES = `You check the ground a video stands on before its script is wri
 Take what can carry a claim: the study itself, an encyclopedia of philosophy or science, a university, a public body, a library, a serious newspaper. Leave out forums, shops, coaching pages, texts that only repeat each other, and videos.
 Give three to five claims, fewer if fewer hold. claim: one German sentence the script can rely on, saying no more than the source does. url: the address of the page that says so, exactly as the search returned it. Only claims you have really seen supported in a result.
 doubt: when title or description claim something the sources contradict or leave open, say so in one or two plain German sentences and name how it would be right. Otherwise null.`;
+
+const JUDGE = `You look at ideas for videos before anybody has worked on them, and say how much each of them could become on the channel described below. The person decides by it what to make next, so the numbers have to tell the ideas apart.
+v: one whole number from 1 to 100. Ask three things: how many people outside the subscribers would stop for this thought, whether it opens a question one wants answered, and how well it suits this channel. 50 is an ordinary idea of a decent channel, 70 is good, 85 is one of the best of a year, more than 90 hardly ever happens, below 35 stands what hardly anybody would look for. Judge the thought and not the polish of the words: a rough note can hold a strong idea, and a single word that says nothing yet is worth little. Use the whole range where the ideas differ, and do not put them all between 60 and 80. A flattering number does the person harm.
+why: one short German sentence, at most 110 characters, that names what lifts or holds back exactly this idea. Concrete, no praise, no advice, no numbers.
+Answer every idea once, with its n.`;
 
 /* ---------- judging ---------- */
 
@@ -100,7 +105,7 @@ module.exports = host => {
   // Videos that did far better than usual on their channel, the closest to this topic first. Few, because they shall show the way and not be copied
   function strong(i) {
     const { radar = [], found, numbers } = host.seen(), { items, channels, log } = host.data.all, now = host.clock(), watched = numbers?.watched || {}, no = new Set(Signal.judged(log).filter(l => l.radar !== 'yes').map(l => l.id.slice(2)));
-    const seen = channels.filter(c => !c.own).map(c => { const v = watched[c.id]?.videos || [], ids = new Set(v.map(x => x.vid)); return { id: c.id, usual: watched[c.id]?.usual || c.usual, videos: [...v, ...radar.filter(r => r.ch === c.id && !ids.has(r.vid))] }; }), src = [...seen, ...(found?.found || []).filter(f => !no.has(f.id))];
+    const seen = channels.filter(c => !c.own && !c.mute).map(c => { const v = watched[c.id]?.videos || [], ids = new Set(v.map(x => x.vid)); return { id: c.id, usual: watched[c.id]?.usual || c.usual, videos: [...v, ...radar.filter(r => r.ch === c.id && !ids.has(r.vid))] }; }), src = [...seen, ...(found?.found || []).filter(f => !no.has(f.id))];
     const his = Signal.topics({ items, log, channels: seen, radar: seen.flatMap(s => s.videos.map(v => ({ ...v, ch: s.id }))) }), here = new Map([...Signal.termsOf(`${topicOf(i)} ${named(i) ? i.title : ''}`)].map(([id, t]) => [id, { id, say: t.say, w: t.w }]));
     const all = src.flatMap(s => (s.videos || []).filter(v => v.title && Signal.outlier({ ...v, usual: s.usual }, now)).map(v => { const close = Signal.near(v.title, here).f, fit = Signal.near(v.title, his).f, lift = v.views / s.usual; return { title: plain(v.title), of: s.id, lift, close, fit, w: 1.6 * close + .7 * fit + .5 * Math.min(1, Math.log10(lift)) }; })).filter(x => x.close > .1 || x.fit > .3).sort((a, b) => b.w - a.w);
     const n = {}; return all.filter((x, k) => all.findIndex(y => y.title === x.title) === k && (n[x.of] = (n[x.of] || 0) + 1) <= 3).slice(0, 8).map(x => `- "${x.title}": ${x.lift < 10 ? x.lift.toFixed(1) : Math.round(x.lift)} times the usual views of its channel`);
@@ -185,12 +190,42 @@ module.exports = host => {
     host.work.change(i.id, w => { const s = state(w); s.given = [...(s.given || []), ...add.map(x => x.url)]; s.asked = true; s.none = !add.length; s.doubt = value.doubt ? { of: [i.title, i.premise].join('\n'), text: cut(value.doubt, 500) } : null; });
   }
 
+  /* ---------- the potential of an idea ---------- */
+
+  // i.pot: { v, why, at, by, of }. by: 'engine', or 'radar' for the value of the video it came from, which only stands in until this here is done.
+  // of: title and idea as they were judged. Only when one of them has changed it is asked again. The page compares the same way (potOf in shelves.js)
+  const basis = i => [i.title, i.premise].map(plain).join('\n'), left = new Map(); // left: what no answer came for, so that it is not asked for ever
+  const open = () => host.data.all.items.filter(i => i.state === 'idea' && plain(i.title) && !(i.pot?.by === 'engine' && i.pot.of === basis(i)) && left.get(i.id) !== basis(i));
+  const hunted = i => host.jobs.list.some(j => j.item === i.id && j.kind === 'titles' && j.state === 'running'); // its texts are about to change
+  let moved = 0; // when an idea has changed at last
+  const judge = () => { if (host.writer.on && open().length) host.jobs.add({ kind: 'pots', title: 'Bewertet deine Ideen', quiet: true }); };
+  const rest = (ms, signal) => new Promise(ok => { const t = setTimeout(ok, ms); signal.addEventListener('abort', () => { clearTimeout(t); ok(); }, { once: true }); });
+  // All open ones in one request, by a small model, and not before the person has stopped writing. Nobody waits for it, so what goes wrong is not reported either: the next change or start tries again
+  async function pots(job, ctx) {
+    const hold = host.calm * 4;
+    for (;;) {
+      for (let ms; (ms = moved + hold - host.clock()) > 0;) { await rest(ms, ctx.signal); ctx.check(); }
+      const all = open(), l = all.filter(i => !hunted(i)).slice(0, BUNDLE); if (!all.length || !host.writer.on) return; if (!l.length) { await rest(hold, ctx.signal); ctx.check(); continue; }
+      const seen = [...new Set(l.map(i => i.kind))].flatMap(kind => own({ id: null, kind, home: l[0].home }).best.slice(0, 6)), of = l.map(basis); let value;
+      try {
+        ({ value } = await host.think(l[0], { what: 'idea:potential', for: 'titel', system: JUDGE, effort: 'low', ctx, schema: obj({ list: list(obj({ n: int('Number of the idea'), v: int('Whole number from 1 to 100'), why: str('German, one short sentence') })) }),
+          messages: [block('own_videos', seen, 'What has been published, with its numbers. This is the best evidence for who watches here. While the numbers are small, chance plays a part.'), ...l.map((i, k) => block(`idea n="${k + 1}"`, [host.facts({ ...i, sources: null, target: null }), ...spark(i).map(t => 'Sparked by ' + t)]).replace(/<\/idea [^>]*>$/, '</idea>')), 'Judge these ideas.'].filter(Boolean).join('\n\n') }));
+      } catch (e) { if (['stopped', 'ending', 'later', 'offline'].includes(e.kind)) throw e; return; }
+      ctx.check(); const at = host.clock();
+      l.forEach((i, k) => {
+        const x = value.list.find(x => x.n === k + 1), v = Math.round(x?.v), why = cut(x?.why, 200); if (!(v >= 1 && v <= 100) || !why) { left.set(i.id, of[k]); return; }
+        host.change(i.id, i => { if (basis(i) === of[k]) i.pot = { v, why, at, by: 'engine', of: of[k] }; });
+      });
+    }
+  }
+
   /* ---------- what the person does ---------- */
 
   const entry = id => { const i = host.item(id); if (!i) throw host.fault('gone', 'Diesen Eintrag gibt es nicht mehr.'); return i; };
   const search = i => host.jobs.add({ kind: 'sources', title: 'Quellen', item: i.id, step: 'idee', quiet: true });
   return {
-    jobs: { titles: { lane: 'ki', run: titles }, words: { lane: 'ki', run: words }, sources: { lane: 'ki', run: sources } },
+    jobs: { titles: { lane: 'ki', run: titles }, words: { lane: 'ki', run: words }, sources: { lane: 'ki', run: sources }, pots: { lane: 'still', run: pots } }, // a lane of its own, so that it never keeps a title waiting
+    moved: judge,
     asks: {
       titles: id => { const i = entry(id), topic = topicOf(i); if (!topic) throw new Error('Schreib zuerst ein Thema hin.'); return host.jobs.add({ kind: 'titles', title: `Titel für „${cut(topic, 60)}“`, item: id, step: 'idee' }); },
       // Takes a proposal: title, variants, and the texts that go with it. Answers the version from before, for an undo
@@ -212,6 +247,7 @@ module.exports = host => {
     },
     // One of the proposals has become the title in another way, in the packaging or on the iPhone: its texts come along
     changed(was, now) {
+      if (now.state === 'idea' && open().some(i => i.id === now.id)) { moved = host.clock(); judge(); }
       if (mine || !was || was.title === now.title) return; const w = host.work.get(now.id), x = (w.titles || []).flatMap(r => r.list).find(x => x.title === now.title); if (!x || w.idea?.took === x.id) return;
       both(now.id, (i, w) => { write(i, w, x.id, x.texts); state(w).took = x.id; });
     },

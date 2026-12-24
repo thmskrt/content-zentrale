@@ -9,7 +9,7 @@ const sizeOf = b => { for (let k = 2; k < b.length;) { if (b[k] !== 0xff) return
   await t.run(l => { D().radar.push(...l); draw(); }, radar);
 
   /* the way of the pen */
-  f.mode.claudeWait = 300; await t.run(() => go({ v: 'start' }, 'yt')); await w(700); await T('#make-in').fill('Law of Attraction'); await T('.mk-form .pen').click(); await T('.idea-best').waitFor(); f.mode.claudeWait = 0;
+  f.mode.claudeWait = 300; await t.run(() => go({ v: 'start' }, 'yt')); await w(700); await T('#make-in').fill('Law of Attraction'); await T('.mk-send').click(); await T('.talk .spark-hit').click(); await T('.idea-best').waitFor(); f.mode.claudeWait = 0;
   ID = await t.run(() => here().id); ok('a picture comes by itself', await t.until(id => !!item(id).base, ID, 15000)); await w(300); ok('one, not one for the topic and one for the title', (await t.run(id => zentrale.engine('work', 'get', id).then(w => w.covers.length), ID)) === 1 && painted() === 1);
   await T('.idea-xs .pill').first().click(); ok('another title, another picture', await t.until(id => S.work[id]?.covers.length === 2 && item(id).cover === S.work[id].covers[1].cover, ID, 15000)); ok('the first one stays', (await cov())[0].title !== (await cov())[1].title);
   await t.run(id => { const i = item(id); beginItem(i); draw(); }, ID); await t.video(ID, 'skript'); ok('the other steps show it without the writing', await t.until(id => { const l = document.querySelectorAll('.stage-pic img'); return l.length === 1 && l[0].src.includes(item(id).base.slice(6)); }, ID)); await t.shot('1-skript');
