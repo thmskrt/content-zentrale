@@ -1,8 +1,8 @@
 {
-  "version": "1.17.0",
+  "version": "1.17.1",
   "gen": 1,
-  "sha256": "995b11ff5cd90b87c15532b6a897a16b70342bfcfbc11e117e95b09f0ff7d6d3",
+  "sha256": "7f79c0fd619e52e4c1aebae42b553eedaff9f5dda7d95160d9da3daa5a9b8f52",
   "notes": [
-    "Der Chat sieht jetzt aus wie Claude, auch im Dunkeln. Antworten kopieren oder neu schreiben lassen, die letzte Nachricht ändern."
+    "Das Feld „Worum geht es?“ nimmt jetzt die ganze Breite ein."
   ]
 }

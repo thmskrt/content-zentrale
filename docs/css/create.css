@@ -2,13 +2,13 @@
 
 /* ---------- the conversation ---------- */
 
-.mk-chat { max-width: 800px; margin: 26px auto 0; }
+.mk-chat { margin-top: 26px; }
 .talk { position: relative; display: grid; gap: 26px; padding: 4px 0 22px; }
 .talk-m { display: grid; gap: 14px; animation: talk-in .42s var(--ease) backwards; } @keyframes talk-in { from { opacity: 0; transform: translateY(12px); } }
 .talk-me { justify-self: end; max-width: min(78%, 46ch); padding: 11px 17px 12px; border-radius: var(--r); background: var(--tint-say, var(--ink)); color: var(--on-say, var(--paper)); font-size: 17px; line-height: 1.35; letter-spacing: -.004em; overflow-wrap: anywhere; user-select: text; }
 /* one's own bubble is in the colour of the platform, deep enough for white writing */
 .in-yt { --tint-say: #d9042f; --on-say: #fff; } .in-ig { --tint-say: linear-gradient(100deg, #7a3bd0, #c92a78); --on-say: #fff; } .in-tt { --tint-say: #d81e45; --on-say: #fff; }
-.talk-z { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px 24px; align-items: start; justify-self: start; width: 94%; padding: 14px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge); }
+.talk-z { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px 24px; align-items: start; justify-self: start; width: 94%; max-width: 760px; padding: 14px; border-radius: var(--r); background: var(--plate); box-shadow: var(--edge); }
 .talk-z:not(:has(.talk-t)) { width: 328px; max-width: 100%; grid-template-columns: minmax(0, 1fr); } .talk-z.v { grid-template-columns: 150px minmax(0, 1fr); } .talk-z.v:not(:has(.talk-t)) { width: 178px; }
 .talk-t { align-self: center; min-width: 0; } .talk-t > p { margin: 0 0 6px 12px; font-size: 14px; font-weight: 600; color: var(--soft); } .talk-t .job { margin: 0; } .talk-t ul + .job { margin-top: 10px; }
 .talk-t li button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 48px; padding: 9px 12px; border-radius: var(--r); font-size: 16px; line-height: 1.25; font-weight: 650; letter-spacing: -.004em; transition: background .2s; } .talk-t li span { min-width: 0; overflow-wrap: anywhere; } .talk-t li b { color: var(--soft); font-size: 14px; } .talk-t [aria-pressed="true"] { background: var(--fill-2); }
