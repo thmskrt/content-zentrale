@@ -18,8 +18,8 @@ const BILLS = 'https://console.cloud.google.com/billing/projects';
 const BARRED = [
   [/leaked/, 'login', 'Google hat diesen Schlüssel gesperrt, weil er irgendwo öffentlich stand.', 'Lösche ihn in AI Studio und erstelle einen neuen.', KEYS, true],
   [/verification|verify/, 'login', 'Google will erst wissen, dass du es bist.', 'Öffne AI Studio und bestätige dort dein Konto mit dem Handy. Danach geht derselbe Schlüssel.', KEYS],
-  [/free tier/, 'money', 'Google gibt dieses Projekt nicht kostenlos frei.', 'Erstelle in AI Studio einen Schlüssel in einem neuen Projekt, am besten mit einem anderen Google-Konto.', KEYS, true],
-  [/denied access|access_denied|permission denied on the service|suspended/, 'login', 'Google hat das Projekt gesperrt, zu dem dieser Schlüssel gehört.', 'Schau in AI Studio, ob beim Projekt ein Hinweis steht. Sonst hilft ein Schlüssel aus einem anderen Google-Konto, ein neuer im selben Projekt nicht.', KEYS, true],
+  [/free tier/, 'money', 'Google gibt dieses Projekt nicht kostenlos frei.', 'Prüfe in deinem Google-Konto, ob das Geburtsdatum stimmt und ob Google eine Altersprüfung verlangt. Hilft das nicht, kann hier ein anderer Dienst schreiben.', 'https://myaccount.google.com/personal-info'],
+  [/denied access|access_denied|permission denied on the service|suspended/, 'login', 'Google hat das Projekt gesperrt, zu dem dieser Schlüssel gehört.', 'Schau in AI Studio, ob beim Projekt ein Hinweis steht. Ein neuer Schlüssel im selben Projekt hilft nicht.', KEYS],
   [/service_disabled|has not been used|is disabled/, 'login', 'In deinem Google-Projekt ist die Gemini API ausgeschaltet.', 'Schalte sie in der Google Cloud mit „Aktivieren“ ein. Danach geht derselbe Schlüssel.', CLOUD],
   [/service_blocked|requests to this api|referer|ip address/, 'login', 'Dieser Schlüssel ist für die Gemini API nicht freigegeben.', 'Erstelle in AI Studio einen neuen, dort ist er gleich richtig eingestellt.', KEYS, true],
 ];
