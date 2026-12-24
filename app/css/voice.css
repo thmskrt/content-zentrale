@@ -9,7 +9,7 @@
 .reel { position: relative; flex: 1; min-width: 120px; height: 44px; --p: 0; } .reel > span { position: absolute; inset: 18px 0; display: flex; gap: 2px; pointer-events: none; } .reel i { min-width: 2px; border-radius: 3px; background: rgb(255 255 255 / .28); } .reel i.gap { margin-left: 6px; }
 .reel .done { clip-path: inset(0 calc(100% - var(--p) * 100%) 0 0); } .reel .done i { background: #fff; }
 .reel input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; opacity: 0; } .reel:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; border-radius: var(--r); }
-.reel::after { content: ""; position: absolute; top: 50%; left: calc(var(--p) * 100%); width: 16px; height: 16px; margin: -8px; border-radius: 50%; corner-shape: round;  background: var(--ball); box-shadow: 0 0 0 .5px rgb(0 0 0 / .5), 0 2px 8px rgb(0 0 0 / .6); scale: 0; transition: scale .3s var(--ease); pointer-events: none; } .reel:is(:hover, :focus-within)::after { scale: 1; }
+.reel::after { content: ""; position: absolute; top: 50%; left: calc(var(--p) * 100%); width: 16px; height: 16px; margin: -8px; border-radius: 50%; corner-shape: round; background: var(--ball); box-shadow: 0 0 0 .5px rgb(0 0 0 / .5), 0 2px 8px rgb(0 0 0 / .6); scale: 0; transition: scale .3s var(--ease); pointer-events: none; } .reel:is(:hover, :focus-within)::after { scale: 1; }
 .reel-name { min-width: 74px; text-align: right; }
 @media (hover: hover) { .reel:hover > span { inset-block: 16px; } .hearing .prompt p:not(.now):hover { opacity: .55; } .skip:not(:disabled):hover { opacity: 1; } }
 .hearing.clip .stage-pic img:not(.blur) { display: none; } .stage-wrap:has(.clip .prompt) .pick { right: 18px; }
