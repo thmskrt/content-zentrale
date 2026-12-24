@@ -1,15 +1,16 @@
-// What the engine has been taught about a channel: its style in the person's own words, what it has been fed with, and the rules both have agreed on.
+// What the engine has been taught: the style in the person's own words, what it has been fed with, and the rules both have agreed on.
+// There is one record for all own channels together, they are one brand. Whichever of them somebody asks about, the answer comes out of it, and what is taught on one holds on all.
 // brief() turns all of it into the text that goes along with every question to Claude. Everything stays on this Mac: the words in stil.json,
-// what was fed as files under Stilproben/<channel>. Nothing of it travels to the iPhone.
+// what was fed as files under Stilproben/<record>. Nothing of it travels to the iPhone.
 //
-// Per channel: { voice, lang, words: { vibe, who, tone, tell, thumb, speak, motion, never }, look: { … },
+// stil.json is { alle: record }, the older state with one record per channel is put together by brand.js. record: { voice, lang, words: { vibe, who, tone, tell, thumb, speak, motion, never }, look: { … },
 //   rules:  [{ id, at, text, for: [parts], from }],                 for: [] means everywhere. from: ich, datei, gespräch, bewertung
 //   offers: [{ id, at, text, for, from, why, title }],              rules that wait for a yes
 //   no:     [text],                                                 what the person did not want as a rule
-//   feed:   [{ id, at, kind: text|bild|pdf|link|video, like, note, title, url, file, text, words, pages, who, views, got, read, takes, for, own, gone }],
+//   feed:   [{ id, at, kind: text|bild|pdf|link|video, like, note, title, url, file, text, words, pages, who, views, got, read, takes, for, own, gone, dir }], dir: the folder of its files, when it is an older one
 //   probes: [{ id, at, topic, text, rules, stamp, v, note }], heard: [entries with ratings], looked: time up to which ratings are digested }
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
-const Feed = require('../feed.js'), { CRAFT } = require('../rules.js');
+const Feed = require('../feed.js'), { CRAFT } = require('../rules.js'), Brand = require('../brand.js'), { HOME } = Brand;
 
 const PARTS = ['titel', 'verpackung', 'skript', 'stimme', 'schnitt'];
 // The fields, what they are called for Claude and which parts of the work need them
@@ -54,13 +55,24 @@ const NEVER = /^(nicht(?! (mehr als|länger|kürzer|weniger|später|nur)\b)|kein
 
 module.exports = host => {
   const box = host.shelf('stil'), root = path.join(host.dir, 'Stilproben'), { obj, list, str, one } = host.shape;
-  const of = ch => { const x = box.get()[ch] || {}; return { ...x,  words: x.words || {}, look: x.look || {}, rules: x.rules || [], offers: x.offers || [], no: x.no || [], feed: x.feed || [], probes: x.probes || [], heard: x.heard || [], looked: x.looked || 0 }; };
+  /* ---------- one record for all ---------- */
+
+  // Every own channel leads to the one record, also one the Mac has not heard of yet or that is gone by now. Somebody else's channel has none
+  const own = () => host.data.all.channels.filter(c => c.own).sort((a, b) => (a.n ?? 0) - (b.n ?? 0)), home = ch => ch == null || (/^[\w-]{1,80}$/.test(ch) && (host.channel(ch) || { own: true }).own) ? HOME : ch;
+  // When a voice was last heard in a video of a channel, by its recordings
+  const heardAt = (ch, v) => Math.max(0, ...host.data.all.items.filter(i => host.channelOf(i)?.id === ch).flatMap(i => Object.values(host.work.get(i.id).takes || {}).flat()).filter(t => !t.own && t.how?.voice?.id === v.id).map(t => +t.at || 0));
+  // The older state is put together for whoever reads it. It is stored that way only when a copy of it lies in the backups, so nothing that is not kept is ever replaced
+  let joined = null; const all = () => { const x = box.get(); if (!Brand.split(x)) return x[HOME] || {}; if (joined?.of !== x) joined = { of: x, is: Brand.merge(x, { order: own().map(c => c.id), same: (a, b) => same(a, b, true), used: heardAt }) }; return joined.is; };
+  const settle = () => { if (!Brand.split(box.get())) return; const x = all(); Brand.keep(host.data.backups, box.get()); box.set({ [HOME]: x }); joined = null; };
+  const put = x => { try { settle(); } catch (e) { console.error(e); throw new Error('Nicht gespeichert. Ist auf deinem Mac noch Platz frei?'); } box.set({ ...box.get(), [HOME]: x }); };
+
+  const of = ch => { const x = ch === HOME ? all() : {}; return { ...x,  words: x.words || {}, look: x.look || {}, rules: x.rules || [], offers: x.offers || [], no: x.no || [], feed: x.feed || [], probes: x.probes || [], heard: x.heard || [], looked: x.looked || 0 }; };
   const langOf = x => LANGS[x.lang] ? x.lang : 'en';
   // fn gets a copy it may change, whatever it answers is handed on. news goes along with the message to the page
-  const change = (ch, fn, news) => { if (!/^[\w-]{1,80}$/.test(ch || '')) throw new Error('Diesen Kanal gibt es nicht.'); const x = structuredClone(of(ch)), r = fn(x); box.set({ ...box.get(), [ch]: x }); host.say('style', { ...part.state(ch), ...(news && { news }) }); return r; };
-  const file = (ch, name) => path.join(root, ch, path.basename(name)), piece = (ch, id) => of(ch).feed.find(p => p.id === id && !p.gone);
+  const change = (ch, fn, news) => { if (ch !== HOME) throw new Error('Diesen Kanal gibt es nicht.'); const x = structuredClone(of(ch)), r = fn(x); put(x); host.say('style', { ...state(ch), ...(news && { news }) }); return r; };
+  const file = (p, name) => path.join(root, path.basename(p?.dir || HOME), path.basename(name)), piece = (ch, id) => of(ch).feed.find(p => p.id === id && !p.gone);
   const edit = (ch, id, fn) => change(ch, x => { const p = x.feed.find(p => p.id === id); if (p) fn(p, x); });
-  async function write(ch, name, bytes) { if (!/^[\w-]{1,80}$/.test(ch || '')) throw new Error('Diesen Kanal gibt es nicht.'); await fs.promises.mkdir(path.join(root, ch), { recursive: true }); await fs.promises.writeFile(file(ch, name), bytes); return name; }
+  async function write(ch, p, name, bytes) { if (ch !== HOME) throw new Error('Diesen Kanal gibt es nicht.'); const f = file(p, name); await fs.promises.mkdir(path.dirname(f), { recursive: true }); await fs.promises.writeFile(f, bytes); return name; }
   const begun = (ch, id) => host.jobs.list.filter(j => j.key === `stil ${ch} ${id}`), halt = (ch, id) => { for (const j of begun(ch, id)) host.jobs.stop(j.id); };
   // Whatever has been begun with older words does not count any more, so it starts anew
   const again = (ch, id) => { halt(ch, id); read(ch, id); };
@@ -70,12 +82,12 @@ module.exports = host => {
 
   // Always in the same order and without anything that changes by itself, so that Claude finds it in its cache.
   // What is steady comes first, what binds most comes last. 'stil' is for reading and learning: what is agreed, without craft and notes
-  function brief(ch, what) {
-    const x = of(ch), c = host.channel(ch), all = !PARTS.includes(what), short = what === 'stil', fits = l => all || !l?.length || l.includes(what), [, lang] = LANGS[langOf(x)], out = [];
-    out.push(`The channel${c?.name ? ` is called "${c.name}"${PLACE[c.p] ? ` and lives on ${PLACE[c.p]}` : ''}` : ' has no name yet'}. The videos of this channel are in ${lang}: everything the audience reads or hears is written in ${lang} from the start, never translated in the head.`);
+  function brief(id, what) {
+    const ch = home(id), x = of(ch), c = host.channel(id), all = !PARTS.includes(what), short = what === 'stil', fits = l => all || !l?.length || l.includes(what), [, lang] = LANGS[langOf(x)], out = [];
+    out.push(`The channel${c?.name ? ` is called "${c.name}"${PLACE[c.p] ? ` and lives on ${PLACE[c.p]}` : ''}` : own().length ? ` belongs to a brand: ${own().map(c => `"${c.name}"${PLACE[c.p] ? ` on ${PLACE[c.p]}` : ''}`).join(', ')}` : ' has no name yet'}. The videos of this channel are in ${lang}: everything the audience reads or hears is written in ${lang} from the start, never translated in the head.`);
     if (!short) out.push(`<craft>\nGeneral knowledge about telling and showing, true for any channel. It is the ground to stand on and not the style of this one: wherever the person has decided otherwise below, the person is right.\n${PARTS.filter(p => all || p === what).map(p => CRAFT[p]).join('\n')}\n</craft>`);
     const words = Object.entries(WORDS).filter(([k, [name, l]]) => name && fits(l) && x.words[k]?.trim()).map(([k, [name]]) => `${name}: ${x.words[k].trim()}`);
-    if (['verpackung', 'schnitt'].includes(what) || all) { const l = part.look(ch); words.push(`Typefaces and colours: main typeface ${l.font}, second typeface ${l.second}, ground ${l.paper}, writing ${l.ink}, accent ${l.accent}, pictures ${l.bw ? 'in black and white' : 'in colour'}.`); }
+    if (['verpackung', 'schnitt'].includes(what) || all) { const l = look(ch); words.push(`Typefaces and colours: main typeface ${l.font}, second typeface ${l.second}, ground ${l.paper}, writing ${l.ink}, accent ${l.accent}, pictures ${l.bw ? 'in black and white' : 'in colour'}.`); }
     if (x.voice?.name && (what === 'stimme' || all)) words.push(`The voice: ${x.voice.name}.`);
     const taught = Object.values(x.words).some(t => t?.trim()) || x.rules.length || x.feed.some(p => !p.gone);
     if (!taught) out.push(`<style>\n${[...words, 'Apart from that the person has not taught you anything about this channel yet. Go by the topic and by what is known about the video, and do not claim that there is a house style.'].join('\n')}\n</style>`);
@@ -90,7 +102,8 @@ module.exports = host => {
     if (not.length) out.push(`<never>\nWhat must not happen on this channel, in no version, for no good reason, not as an exception and not as an example. This stands above everything else in this text. Each line is a ban, whether it is worded as one ("no …", "never …") or only names the thing.\n${not.map(t => `- ${t}`).join('\n')}\nGo through your answer with this list before you give it, and rewrite whatever breaks it.\n</never>`);
     return out.join('\n\n');
   }
-  const stamp = ch => hash(brief(ch, 'skript'));
+  // Only what was taught: another channel beside the others, or another name, makes no sample old
+  const stamp = ch => { const t = brief(ch, 'skript'); return hash(langOf(of(ch)) + t.slice(t.indexOf('\n\n'))); }, look = ch => ({ ...LOOK, ...of(ch).look });
 
   /* ---------- feeding ---------- */
 
@@ -107,31 +120,31 @@ module.exports = host => {
     if (vid) {
       let v = null; try { v = await host.youtube?.(vid); } catch { /* no access to Google: the open way says title and channel */ }
       if (!v) { let o; try { o = JSON.parse((await web(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + vid)}`, ctx)).bytes); } catch (e) { throw e.kind === 'gone' || !e.kind ? host.fault('gone', 'Dieses Video gibt es nicht, oder es ist nicht öffentlich.') : e; } v = { title: o.title, who: o.author_name }; }
-      let name = null; for (const u of [v.cover, `https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`]) if (u && !name) try { const { bytes } = await web(u, ctx, 8e6); if (/^image/.test(Feed.mimeOf(bytes) || '')) name = await write(ch, p.id + '.jpg', bytes); } catch (e) { if (e.kind === 'stopped') throw e; }
+      let name = null; for (const u of [v.cover, `https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`, `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`]) if (u && !name) try { const { bytes } = await web(u, ctx, 8e6); if (/^image/.test(Feed.mimeOf(bytes) || '')) name = await write(ch, p, p.id + '.jpg', bytes); } catch (e) { if (e.kind === 'stopped') throw e; }
       return edit(ch, p.id, p => { Object.assign(p, { got: true, title: cut(v.title, 200) || p.title, ...(name && { file: name }), ...(v.who && { who: cut(v.who, 100) }), ...(v.views != null && { views: v.views }) }); });
     }
     const { type, bytes, whole } = await web(p.url, ctx, BIG), mime = Feed.mimeOf(bytes);
     if (mime && !whole) throw host.fault('gone', 'Diese Datei ist zu groß.');
-    if (mime === 'application/pdf') { await write(ch, p.id + '.pdf', bytes); return edit(ch, p.id, p => { Object.assign(p, { kind: 'pdf', got: true, file: p.id + '.pdf', pages: Feed.pagesOf(bytes) }); }); }
-    if (mime) { await write(ch, p.id + '.jpg', bytes); return edit(ch, p.id, p => { Object.assign(p, { kind: 'bild', got: true, file: p.id + '.jpg' }); }); }
+    if (mime === 'application/pdf') { await write(ch, p, p.id + '.pdf', bytes); return edit(ch, p.id, p => { Object.assign(p, { kind: 'pdf', got: true, file: p.id + '.pdf', pages: Feed.pagesOf(bytes) }); }); }
+    if (mime) { await write(ch, p, p.id + '.jpg', bytes); return edit(ch, p.id, p => { Object.assign(p, { kind: 'bild', got: true, file: p.id + '.jpg' }); }); }
     if (!/^(text\/|application\/(xhtml|xml|json))/i.test(type)) throw host.fault('gone', 'Mit dieser Art von Datei kann ich nichts anfangen.');
     const t = Feed.decode(bytes, type), r = /html/i.test(type) || /^\s*<(!doctype|html)/i.test(t) ? Feed.readable(t) : { title: '', text: t.trim() }, text = r.text.slice(0, WEB);
     if (text.length < 200) throw host.fault('gone', 'Auf dieser Seite steht kaum Text, den ich lesen kann. Füge ihn selbst ein.');
-    await write(ch, p.id + '.txt', text); edit(ch, p.id, p => { Object.assign(p, { got: true, text: p.id + '.txt', words: host.Secs.words(text), ...(r.title && { title: r.title }), ...(r.text.length > WEB && { part: true }) }); });
+    await write(ch, p, p.id + '.txt', text); edit(ch, p.id, p => { Object.assign(p, { got: true, text: p.id + '.txt', words: host.Secs.words(text), ...(r.title && { title: r.title }), ...(r.text.length > WEB && { part: true }) }); });
   }
   const b64 = (type, bytes) => ({ type: type === 'application/pdf' ? 'document' : 'image', source: { type: 'base64', media_type: type, data: bytes.toString('base64') } });
   // Small enough to send. What the Mac cannot make smaller (WebP, GIF from the net) goes as it is, as long as Claude takes it
-  const picture = async (ch, p, side) => { const raw = await fs.promises.readFile(file(ch, p.file)), b = host.fit(raw, side); return b?.length ? Buffer.isBuffer(b) ? b : Buffer.from(b) : raw.length < 3.5e6 ? raw : null; };
+  const picture = async (ch, p, side) => { const raw = await fs.promises.readFile(file(p, p.file)), b = host.fit(raw, side); return b?.length ? Buffer.isBuffer(b) ? b : Buffer.from(b) : raw.length < 3.5e6 ? raw : null; };
   // One piece is read once. What was taken from it stays, so the piece itself never goes along again
   async function digest(job, ctx) {
     const { channel: ch, id } = job.input; let p = piece(ch, id); if (!p || p.read) return;
     if (p.url && !p.got) { ctx.say(p.kind === 'video' ? 'Sieht sich das Video an' : 'Holt die Seite'); await follow(ch, p, ctx); ctx.check(); p = piece(ch, id); if (!p) return; }
     if (p.own) return edit(ch, id, p => { p.read = host.clock(); }); // the person has said it in their own words already
     ctx.say('Liest'); const content = [], say = [`The person says: ${p.like ? '"Like this." The channel shall go in this direction.' : '"Not like this." The channel shall stay away from this.'}`, p.note && `Their note: ${p.note}`];
-    if (p.kind === 'pdf') { if (p.pages > PAGES) throw host.fault('refused', `Das PDF hat ${p.pages} Seiten, mehr als ${PAGES} lese ich nicht. Gib mir den Teil, auf den es ankommt.`); content.push(b64('application/pdf', await fs.promises.readFile(file(ch, p.file)))); }
+    if (p.kind === 'pdf') { if (p.pages > PAGES) throw host.fault('refused', `Das PDF hat ${p.pages} Seiten, mehr als ${PAGES} lese ich nicht. Gib mir den Teil, auf den es ankommt.`); content.push(b64('application/pdf', await fs.promises.readFile(file(p, p.file)))); }
     else if (p.file) { const b = await picture(ch, p, 1200); if (!b) throw host.fault('refused', 'Dieses Bild ist zu groß. Speichere es kleiner und gib es mir noch einmal.'); content.push(b64(Feed.mimeOf(b) || 'image/jpeg', b)); }
     if (p.kind === 'video') say.unshift(`Somebody else's video on YouTube. Title: ${p.title}${p.who ? `\nChannel: ${p.who}` : ''}${p.views != null ? `\nViews: ${p.views}` : ''}\n${p.file ? 'The picture is its thumbnail.' : 'Its thumbnail could not be loaded.'}${p.text ? '' : ' What is said in it is not known.'}`); else if (p.kind !== 'bild') say.unshift(`Title: ${p.title}`);
-    if (p.text) { const t = await fs.promises.readFile(file(ch, p.text), 'utf8'), long = t.length > LONG; content.push({ type: 'text', text: `<piece>\n${long ? `${t.slice(0, LONG * .8)}\n\n[… the middle is left out here …]\n\n${t.slice(-LONG * .2)}` : t}\n</piece>` }); if (long && !p.part) edit(ch, id, p => { p.part = true; }); }
+    if (p.text) { const t = await fs.promises.readFile(file(p, p.text), 'utf8'), long = t.length > LONG; content.push({ type: 'text', text: `<piece>\n${long ? `${t.slice(0, LONG * .8)}\n\n[… the middle is left out here …]\n\n${t.slice(-LONG * .2)}` : t}\n</piece>` }); if (long && !p.part) edit(ch, id, p => { p.part = true; }); }
     content.push({ type: 'text', text: say.filter(Boolean).join('\n') });
     const { value } = await host.think(null, { channel: ch, what: 'stil', for: 'stil', system: READ, messages: [{ role: 'user', content }], effort: 'medium', ctx, schema: obj({ name: str('A short German name for the piece, two to six words, by which the person recognises it'), takes: str('What the channel takes from it: two to five short German sentences, one per line'), parts: list(one(PARTS), 'The parts of the work it says something about: titel (title), verpackung (thumbnail), skript, stimme (voice), schnitt (scenes, movement). Only those where it really helps') }) }); ctx.check();
     const takes = value.takes.split('\n').map(l => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean).slice(0, 6).join('\n').slice(0, 1200);
@@ -165,7 +178,7 @@ module.exports = host => {
 
   /* ---------- what the page may do ---------- */
 
-  const clean = { words: w => Object.fromEntries(Object.entries(w || {}).filter(([k, v]) => k in WORDS && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 8000)])), look: l => Object.fromEntries(Object.entries(l || {}).filter(([k, v]) => k === 'bw' ? typeof v === 'boolean' : k === 'font' || k === 'second' ? FONTS.includes(v) : k in LOOK && Feed.isHex(v))) };
+  const clean = { words: w => Object.fromEntries(Object.entries(w || {}).filter(([k, v]) => k in WORDS && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 3e4)])), look: l => Object.fromEntries(Object.entries(l || {}).filter(([k, v]) => k === 'bw' ? typeof v === 'boolean' : k === 'font' || k === 'second' ? FONTS.includes(v) : k in LOOK && Feed.isHex(v))) };
   // What a written-down style would change: only fields that are still empty, only rules that are new
   function compare(ch, text) {
     const s = Feed.readStyle(text), x = of(ch); if (!s) return null; const lang = Object.keys(LANGS).find(k => LANGS[k].some(n => n.toLowerCase() === s.lang?.toLowerCase())), look = clean.look({ ...s.look, ...Object.fromEntries(['font', 'second'].filter(k => s.look[k]).map(k => [k, FONTS.find(f => f.toLowerCase() === s.look[k].toLowerCase())])) });
@@ -173,7 +186,7 @@ module.exports = host => {
     return { words: Object.fromEntries(Object.entries(s.words).filter(([k]) => !x.words[k]?.trim())), kept: Object.keys(s.words).filter(k => x.words[k]?.trim() && x.words[k].trim() !== s.words[k]), rules, lang: lang && !x.lang && lang !== langOf(x) ? lang : null, look: Object.fromEntries(Object.entries(look).filter(([k, v]) => !(k in x.look) && v !== LOOK[k])), other: s.other };
   }
   const asks = {
-    get: ch => part.state(ch), voice: (ch, voice) => { part.setVoice(ch, voice); host.voiceChanged(ch); },
+    get: ch => state(ch), voice: (ch, voice) => { change(ch, x => { x.voice = voice; }); host.voiceChanged(); },
     words: (ch, w) => change(ch, x => { Object.assign(x.words, clean.words(w)); }), look: (ch, l) => change(ch, x => { Object.assign(x.look, clean.look(l)); }), lang: (ch, l) => { if (LANGS[l]) change(ch, x => { x.lang = l; }); },
     // Changes a rule, or adds one. at: its place, when it comes back. Answers { id }, or { same } when it is there already
     rule: (ch, r, at) => {
@@ -195,16 +208,16 @@ module.exports = host => {
       if (url) { if (!link) throw new Error('Das ist keine Adresse, die ich öffnen kann.'); const vid = Feed.videoOf(link); Object.assign(p, { kind: vid ? 'video' : 'link', url: vid ? 'https://www.youtube.com/watch?v=' + vid : link, title: p.title || (vid ? 'Video auf YouTube' : new URL(link).hostname.replace(/^www\./, '')) }); mark = hash(p.url); if (twin()) return { same: twin().id }; }
       else if (bytes) {
         const b = Buffer.from(bytes), mime = Feed.mimeOf(b); if (!mime) throw new Error('Mit dieser Datei kann ich nichts anfangen.'); if (b.length > BIG) throw new Error('Diese Datei ist zu groß, 20 MB sind das Höchste.');
-        mark = hash(b); if (twin()) return { same: twin().id }; const pdf = mime === 'application/pdf'; Object.assign(p, { kind: pdf ? 'pdf' : 'bild', title: p.title || (pdf ? 'PDF' : 'Bild'), ...(!pdf && { auto: true }), file: await write(ch, id + (pdf ? '.pdf' : '.jpg'), b), ...(pdf && { pages: Feed.pagesOf(b) }) });
+        mark = hash(b); if (twin()) return { same: twin().id }; const pdf = mime === 'application/pdf'; Object.assign(p, { kind: pdf ? 'pdf' : 'bild', title: p.title || (pdf ? 'PDF' : 'Bild'), ...(!pdf && { auto: true }), file: await write(ch, p, id + (pdf ? '.pdf' : '.jpg'), b), ...(pdf && { pages: Feed.pagesOf(b) }) });
       } else {
         const raw = Feed.spokenText(String(text || '')), t = (/^\s*<(!doctype|html)/i.test(raw) ? Feed.readable(raw).text : raw).trim().slice(0, 1e6); if (!t) throw new Error('Da steht noch nichts.'); mark = hash(t); if (twin()) return { same: twin().id };
-        Object.assign(p, { kind: 'text', words: host.Secs.words(t), text: await write(ch, id + '.txt', t), ...(!p.title && { auto: true, title: t.split('\n')[0].replace(/^#+\s*/, '').slice(0, 80) }) });
+        Object.assign(p, { kind: 'text', words: host.Secs.words(t), text: await write(ch, p, id + '.txt', t), ...(!p.title && { auto: true, title: t.split('\n')[0].replace(/^#+\s*/, '').slice(0, 80) }) });
       }
       change(ch, x => { x.feed.push({ ...p, mark }); }); read(ch, id); return { id };
     },
     // like, note, takes (then they are the person's own words), text (what is said in a video, or on a page that could not be read)
     piece: async (ch, id, { like, note, takes, text } = {}) => {
-      const p = piece(ch, id); if (!p) return; const t = typeof text === 'string' && Feed.spokenText(text).trim().slice(0, 1e6), turned = typeof like === 'boolean' && like !== p.like && !p.own; if (t) await write(ch, id + '.txt', t);
+      const p = piece(ch, id); if (!p) return; const t = typeof text === 'string' && Feed.spokenText(text).trim().slice(0, 1e6), turned = typeof like === 'boolean' && like !== p.like && !p.own; if (t) await write(ch, p, id + '.txt', t);
       edit(ch, id, p => { if (typeof like === 'boolean') p.like = like; if (typeof note === 'string') p.note = cut(note, 1000); if (typeof takes === 'string') { p.takes = takes.slice(0, 2000); p.own = true; } if (t) Object.assign(p, { text: id + '.txt', words: host.Secs.words(t), got: p.got || p.kind === 'link', part: false }); if ((t && !p.own) || turned) p.read = null; });
       if ((t && !p.own) || turned) again(ch, id);
     },
@@ -213,9 +226,9 @@ module.exports = host => {
     unread: (ch, id, was) => { halt(ch, id); edit(ch, id, p => { Object.assign(p, { takes: cut(was?.takes, 2000), for: parts(was?.for), own: !!was?.own, read: was?.read || host.clock() }); }); },
     unfeed: (ch, id) => { halt(ch, id); edit(ch, id, p => { p.gone = host.clock(); }); },
     refeed: (ch, id) => { edit(ch, id, p => { delete p.gone; }); if (!piece(ch, id)?.read) read(ch, id); },
-    text: async (ch, id) => { const p = piece(ch, id); return p?.text ? fs.promises.readFile(file(ch, p.text), 'utf8') : ''; },
+    text: async (ch, id) => { const p = piece(ch, id); return p?.text ? fs.promises.readFile(file(p, p.text), 'utf8') : ''; },
     picture: async (ch, id) => { const p = piece(ch, id); return p?.file && p.kind !== 'pdf' ? picture(ch, p, 640) : null; },
-    show: (ch, id) => { const p = piece(ch, id), f = p?.file || p?.text; if (f) host.show(file(ch, f), true); },
+    show: (ch, id) => { const p = piece(ch, id), f = p?.file || p?.text; if (f) host.show(file(p, f), true); },
 
     // A file with a written-down style: first what it would fill, then doing it. Answers how it was before, for back
     file: (ch, text) => compare(ch, text),
@@ -229,37 +242,42 @@ module.exports = host => {
     rate: (ch, id, v, note) => { change(ch, x => { const p = x.probes.find(p => p.id === id); if (p) Object.assign(p, { v: v > 0 ? 1 : v < 0 ? -1 : 0, note: cut(note, 500), rated: host.clock() }); }); listen(ch); },
   };
 
+  // What the page gets
+  const state = ch => {
+    const x = of(ch), last = x.probes.at(-1); return { id: ch, look: look(ch), voice: x.voice || null, lang: langOf(x), langs: Object.entries(LANGS).map(([k, [name]]) => [k, name]), fonts: FONTS, words: x.words, rules: x.rules, offers: x.offers,
+      feed: x.feed.filter(p => !p.gone).map(({ mark, auto, got, dir, ...p }) => ({ ...p, text: !!p.text, file: !!p.file })), probes: x.probes, stale: !!last && last.stamp !== stamp(ch) };
+  };
+
   const part = {
     // The style as text for Claude. what: 'titel', 'verpackung', 'skript', 'stimme', 'schnitt' or nothing for all of it
     brief,
     // How writing and pictures look: { font, second, paper, ink, accent, bw }. font is one of app/css/fonts.css
-    look: ch => ({ ...LOOK, ...of(ch).look }),
+    look: ch => look(home(ch)),
     // The voice of the channel: { id, name, settings } or null
-    voice: ch => of(ch).voice || null,
-    setVoice: (ch, voice) => { change(ch, x => { x.voice = voice; }); },
+    voice: ch => of(home(ch)).voice || null,
+    setVoice: (ch, voice) => { change(home(ch), x => { x.voice = voice; }); },
     // Pictures that show the style, as bytes: at most four, the newest first, small. like: true for "so ja", false for "so nicht"
-    pictures: async (ch, like = true) => (await Promise.all(of(ch).feed.filter(p => p.kind === 'bild' && p.file && p.like === !!like && !p.gone).slice(-4).reverse().map(p => picture(ch, p, 1000).catch(() => null)))).filter(b => /jpeg|png/.test(b && Feed.mimeOf(b))),
+    pictures: async (ch, like = true) => (await Promise.all(of(home(ch)).feed.filter(p => p.kind === 'bild' && p.file && p.like === !!like && !p.gone).slice(-4).reverse().map(p => picture(ch, p, 1000).catch(() => null)))).filter(b => /jpeg|png/.test(b && Feed.mimeOf(b))),
     // A rule the engine believes to have learned. Counts only after the person's yes
-    propose: (i, rule, from) => { const ch = i && host.channelOf(i)?.id; return ch ? offer(ch, { text: rule, for: about(String(rule || '')), from: from || 'gespräch', title: i.title }) : null; },
+    propose: (i, rule, from) => { const ch = i && home(host.channelOf(i)?.id); return ch === HOME ? offer(ch, { text: rule, for: about(String(rule || '')), from: from || 'gespräch', title: i.title }) : null; },
     // Something was rated: { step, what, v: 1 or -1, note }. It lies in the record of the video already
-    rated: i => { const ch = host.channelOf(i)?.id; if (!ch) return; if (of(ch).heard.at(-1) !== i.id) { const x = box.get(); box.set({ ...x, [ch]: { ...x[ch], heard: [...of(ch).heard.filter(id => id !== i.id), i.id].slice(-40) } }); } listen(ch); },
-    // What the page gets
-    state: ch => {
-      const x = of(ch), last = x.probes.at(-1); return { id: ch, look: part.look(ch), voice: part.voice(ch), lang: langOf(x), langs: Object.entries(LANGS).map(([k, [name]]) => [k, name]), fonts: FONTS, words: x.words, rules: x.rules, offers: x.offers,
-        feed: x.feed.filter(p => !p.gone).map(({ mark, auto, got, ...p }) => ({ ...p, text: !!p.text, file: !!p.file })), probes: x.probes, stale: !!last && last.stamp !== stamp(ch) };
-    },
-    asks,
+    rated: i => { const ch = home(host.channelOf(i)?.id); if (ch !== HOME) return; const x = of(ch); if (x.heard.at(-1) !== i.id) put({ ...all(), heard: [...x.heard.filter(id => id !== i.id), i.id].slice(-40) }); listen(ch); },
+    state: ch => state(home(ch)),
+    // Whichever channel the page or a part names
+    asks: Object.fromEntries(Object.entries(asks).map(([k, f]) => [k, (ch, ...a) => f(home(ch), ...a)])),
     // Reading and learning have a lane of their own, one at a time: thirty pictures must not hold up an answer in a conversation
     jobs: { stil: { lane: 'lesen', run: digest }, lernen: { lane: 'lesen', run: learn }, probe: { lane: 'ki', run: probe } },
     // What was thrown away a month ago really goes, and what has never been read is read now
     start() {
-      const all = box.get(); for (const ch of Object.keys(all)) {
-        const old = p => p.gone && host.clock() - p.gone > MONTH, x = of(ch), away = x.feed.filter(old);
-        for (const p of away) for (const f of [p.file, p.text]) if (f) fs.promises.unlink(file(ch, f)).catch(() => {});
-        if (away.length) change(ch, x => { x.feed = x.feed.filter(p => !old(p)); });
-        for (const p of x.feed) if (!p.gone && !p.read && !begun(ch, p.id).length) read(ch, p.id);
-      }
+      const ch = HOME, old = p => p.gone && host.clock() - p.gone > MONTH, x = of(ch), away = x.feed.filter(old);
+      for (const p of away) for (const f of [p.file, p.text]) if (f) fs.promises.unlink(file(p, f)).catch(() => {});
+      if (away.length) try { change(ch, x => { x.feed = x.feed.filter(p => !old(p)); }); } catch (e) { console.error(e); }
+      for (const p of x.feed) if (!p.gone && !p.read && !begun(ch, p.id).length) read(ch, p.id);
     },
   };
+  // Once, with the first start after there was a record per channel. When it does not work out, everything is read as it would be and the next change tries again
+  try { settle(); } catch (e) { console.error(e); }
+  // What was begun for one channel goes on for all, with the piece it was begun for
+  host.jobs.list = [...new Map(host.jobs.list.map(j => { const was = part.jobs[j.kind] && j.input?.channel; if (was && was !== HOME) { const id = j.input.id; j = { ...j, input: { ...j.input, channel: HOME }, about: id ? `${HOME}/${id}` : HOME, key: [j.kind, HOME, id].filter(Boolean).join(' ') }; } return [j.key, j]; })).values()];
   return part;
 };

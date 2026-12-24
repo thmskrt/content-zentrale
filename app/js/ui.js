@@ -220,7 +220,7 @@ const gateStep = text => /Skript/.test(text) ? 'skript' : /Rohschnitt/.test(text
 function openErrand({ i, step, jobs, svc, bad }) {
   if (svc) { openSheet({ type: 'connect', p: svc }); return; }
   if (jobs.some(j => j.state === 'ready')) please('jobs', 'seen', i ? i.id : null, step); if (bad?.error.kind === 'ok') step = gateStep(bad.error.text);
-  if (!i) { const c = chan(String(jobs[0].about || '').split('/')[0]) || chan(S.tab), own = c?.own ? c : ownOpen()[0]; if (own) go({ v: 'engine' }, 'alle'); return; }
+  if (!i) { go({ v: 'engine', part: enginePart(bad || jobs[0]) }, 'alle'); return; }
   const home = chan(homeOf(i)), tab = S.tab !== 'neu' && scoped().includes(i) ? S.tab : home?.open ? home.id : 'alle'; if (tab === S.tab) { openVideo(i.id, step); return; }
   const h = S.at[tab] ||= { v: 'start' }; if (h.v !== 'video') { h.back = h.v; h.backScroll = h.scroll; } go({ v: 'video', id: i.id, step: step || null }, tab);
 }
