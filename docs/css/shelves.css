@@ -1,21 +1,38 @@
 /* Ideas, Shorts and videos in their own shelves, and placeholder pictures. Loaded after app.css. The iPhone page carries the class "phone" on <html>. */
 
-/* Ideas are lines, not cards: they are lighter than what is in the making. From four on they stand in two rows */
-.sparks .rail-in { grid-auto-columns: clamp(336px, 31.9%, 460px); gap: 18px 24px; }
-.sparks.two .rail-in { grid-template-rows: repeat(2, auto); }
-.spark { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 18px; min-width: 0; }
-.spark .thumb { grid-row: 1 / 3; height: 112px; border-radius: 14px; } .spark.v .thumb { aspect-ratio: 9 / 16; border-radius: 12px; }
-.spark .card-title { margin: 0; line-height: 1.2; -webkit-line-clamp: 3; }
-/* The title is the button, and it reaches over the whole line */
-.spark-hit { align-self: end; text-align: left; } .spark-hit::before { content: ""; position: absolute; inset: 0; border-radius: 14px; }
-.spark-hit:focus-visible { outline: 0; } .spark-hit:focus-visible::before { outline: 3px solid var(--ink); outline-offset: 3px; }
-.spark-low { display: flex; align-items: center; gap: 12px; align-self: start; margin-top: 9px; } .spark-low .pill { z-index: 1; }
+/* An idea is built like a video on YouTube: picture, title, one line. The title is the button, and it reaches over the whole card */
+.spark { position: relative; min-width: 0; } .spark.v .thumb { aspect-ratio: 9 / 16; }
+.spark-hit { display: block; width: 100%; text-align: left; } .spark-hit::before { content: ""; position: absolute; inset: 0; border-radius: var(--r); }
+.spark-hit:focus-visible { outline: 0; } .spark-hit:focus-visible::before { outline: 3px solid var(--ink); outline-offset: 3px; } .spark.v .card-title { font-size: 15px; margin-top: 10px; }
+.spark-low { display: flex; align-items: center; flex-wrap: wrap; margin-top: 4px; font-size: 14px; color: var(--soft); } .spark-low > .ic { margin-right: 7px; } .spark-low .pot { position: relative; z-index: 1; cursor: pointer; } .pot b { color: var(--ink); font-weight: 700; } .spark-at { margin-left: 6px; }
+/* what can be done with it lies on the picture, for whoever points at it */
+.spark-go { position: absolute; z-index: 2; right: 10px; top: 10px; opacity: 0; transition: opacity .2s; } .spark:hover .spark-go, .spark-go:focus-visible { opacity: 1; } @media (hover: none) { .spark-go { display: none; } }
+
+/* ---------- the tabs of the profile ---------- */
+
+.prof-tabs { display: flex; gap: 30px; margin-top: 22px; border-bottom: 1px solid var(--line); }
+.prof-tabs button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-size: 16px; font-weight: 650; letter-spacing: -.004em; color: var(--soft); white-space: nowrap; transition: color .2s; } .prof-tabs i { font-style: normal; font-size: 13px; font-weight: 600; color: var(--faint); }
+.prof-tabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; border-radius: 3px; background: var(--ink); transform: scaleX(0); transition: transform .28s var(--ease); } .prof-tabs [aria-selected="true"] { color: var(--ink); } .prof-tabs [aria-selected="true"]::after { transform: none; }
+@media (hover: hover) { .prof-tabs button:hover { color: var(--ink); } }
+/* Instagram and TikTok set them in the middle, side by side in equal parts */
+:is(.in-ig, .in-tt) .prof-tabs { justify-content: center; gap: 0; } :is(.in-ig, .in-tt) .prof-tabs button { flex: 0 1 210px; }
+
+.shelves .shelf { margin-top: 34px; } .shelves .shelf + .shelf { margin-top: 48px; } .shelves .shelf > header { margin-bottom: 14px; }
+/* Instagram: a close grid of pictures, the writing lies on them */
+.in-ig .grid.tall { gap: 4px; grid-template-columns: repeat(auto-fill, minmax(min(32%, 210px), 1fr)); } .in-ig .grid.tall :is(.spark, .card) .thumb { aspect-ratio: 4 / 5; }
+.in-ig .grid.tall .spark { display: grid; } .in-ig .grid.tall .spark > * { grid-column: 1; } .in-ig .grid.tall .spark > .thumb { grid-row: 1 / 3; } .in-ig .grid.tall .spark-hit { grid-row: 1; align-self: end; z-index: 1; padding: 0 12px; } .in-ig .grid.tall .spark-low { grid-row: 2; z-index: 1; padding: 3px 12px 11px; color: rgb(255 255 255 / .82); pointer-events: none; } .in-ig .grid.tall .pot { pointer-events: auto; } .in-ig .grid.tall .pot b { color: #fff; }
+.in-ig .grid.tall .spark { grid-template-rows: minmax(0, 1fr) auto; } .in-ig .grid.tall .spark .card-title { margin: 0; color: #fff; } .in-ig .grid.tall .spark > .thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .86), rgb(0 0 0 / .5) 34%, transparent 66%); }
+.in-tt .grid.tall { gap: 26px 14px; }
+
+/* empty frames, the further back the fainter */
+.frames { margin-top: 40px; } .frames p { text-align: center; color: var(--soft); font-size: 17px; font-weight: 550; } .frames > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 26px; mask-image: linear-gradient(to bottom, #000, transparent 92%); -webkit-mask-image: linear-gradient(to bottom, #000, transparent 92%); }
+.frames i { aspect-ratio: 16 / 9; border-radius: var(--r); background: var(--fill); } .frames.tall > div { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; } .frames.tall i { aspect-ratio: 9 / 16; } .in-ig .frames.tall > div { gap: 4px; } .in-ig .frames.tall i { aspect-ratio: 4 / 5; }
 
 /* ---------- pictures that are not there yet ---------- */
 
 .nopic { position: relative; display: block; width: 100%; height: 100%; overflow: clip; container-type: inline-size; background: #0b0b0c; color: #fff; }
 .nopic svg { display: block; width: 100%; height: 100%; transition: transform .6s var(--ease); }
-.nopic em { position: absolute; left: 10px; bottom: 10px; z-index: 1; padding: 3px 9px; border-radius: 99px; background: rgb(0 0 0 / .78); font-style: normal; font-size: 12.5px; line-height: 18px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
+.nopic em { position: absolute; left: 10px; bottom: 10px; z-index: 1; padding: 3px 9px; border-radius: var(--r); background: rgb(0 0 0 / .78); font-style: normal; font-size: 12.5px; line-height: 18px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
 @container (max-width: 100px) { .nopic em { display: none; } }
 /* While the Mac paints, the light on the little stage goes down and up again */
 .painting::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; animation: dim 1.9s ease-in-out infinite alternate; }
@@ -34,8 +51,6 @@
 .offer .quiet { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .offer-x { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: -10px; }
 
-@media (max-width: 1320px) { .spark { column-gap: 14px; } .spark .thumb { height: 100px; } .spark-low { gap: 10px; } }
-@media (max-width: 640px) {
-  .sparks .rail-in { grid-auto-columns: 90%; gap: 16px 18px; } .spark .thumb { height: 88px; } .spark .card-title { font-size: 16px; }
-}
+.phone .prof-tabs { gap: 0; margin-top: 16px; } .phone .prof-tabs button { flex: 1 1 0; font-size: 15px; gap: 6px; } .phone :is(.in-ig, .in-tt) .prof-tabs span { font-size: 14px; } .phone :is(.in-ig, .in-tt) .prof-tabs i { display: none; }
+.phone .shelves .shelf { margin-top: 24px; } .phone .in-ig .grid.tall .spark .card-title { font-size: 14px; } .phone .frames > div { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .phone .frames.tall > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .phone .frames p { font-size: 16px; }
 .phone .pick { flex-wrap: wrap; justify-content: flex-end; gap: 6px 8px; } .phone .pick-say { order: 3; flex: 1 0 100%; text-align: right; }

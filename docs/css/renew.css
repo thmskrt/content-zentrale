@@ -1,5 +1,5 @@
 /* the button in the guide that looks for a newer version. The dot hangs on the symbol, wherever the guide puts it */
 .g-renew { position: relative; } .g-renew .ic { anchor-name: --renew; }
-.g-renew::after { content: ""; position: absolute; position-anchor: --renew; left: anchor(right); top: anchor(top); width: 10px; height: 10px; margin: -4px 0 0 -6px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2.5px var(--side); scale: 0; opacity: 0; transition: scale .5s var(--bounce), opacity .2s; pointer-events: none; }
+.g-renew::after { content: ""; position: absolute; position-anchor: --renew; left: anchor(right); top: anchor(top); width: 10px; height: 10px; margin: -4px 0 0 -6px; border-radius: 50%; corner-shape: round; background: var(--good); box-shadow: 0 0 0 2.5px var(--side); scale: 0; opacity: 0; transition: scale .5s var(--bounce), opacity .2s; pointer-events: none; }
 .g-renew[data-is="new"]::after { scale: 1; opacity: 1; } .g-renew[data-is="new"] { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .g-renew::after { transition: none; } }

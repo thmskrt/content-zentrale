@@ -1,37 +1,75 @@
-// Everything of one channel, sorted by what it is: ideas, Shorts, videos. Stands on the Create page below what is being made.
+// Everything of one channel, as on its profile: ideas, what is in the making, what is published. And the card of an idea, for every page.
 // And the pictures for what has none yet: a plate drawn here from the title at once, then one painted by the Mac (main/images.js).
 
 S.images = {}; // { on, now: the entry being painted, until, trouble, later } from the Mac, stays empty on the iPhone
 
-const kindName = (i, c) => i.kind === 'long' ? 'Video' : { yt: 'Short', ig: 'Reel' }[c?.p] || 'Clip';
-// Just made: stands in front of its group, whatever its date, so that one sees where it went
+// Just made: stands in front, whatever its date, so that one sees where it went
 const isYoung = i => !!i.made && Date.now() - new Date(i.made) < 6e5, youngFirst = l => [...l.filter(isYoung), ...l.filter(i => !isYoung(i))];
 
-function Shelves({ c, not }) {
-  const h = here(), above = new Set([not].flat()), all = scoped().filter(i => !above.has(i)), wide = !!PLATFORMS[c.p].wide, room = useRef();
-  const ideas = sorted(all.filter(i => i.state === 'idea'), i => i.made || '', true), work = youngFirst(byDate(all.filter(i => i.state === 'work'))), online = all.filter(i => i.state === 'online');
-  const group = kind => { const w = work.filter(i => i.kind === kind), o = online.filter(i => i.kind === kind), choice = o.length > 3 && (kind === 'long') === wide && o.some(i => viewsOf(i)); return { list: [...w, ...(choice && h.sort === 'top' ? sorted(o, i => viewsOf(i), true) : byNew(o))], choice }; };
-  const clips = group('clip'), long = group('long'), [ideaS, ideaE] = useSome('ideas', ideas, 12), [clipS, clipE] = useSome('clips', clips.list, 16), [longS, longE] = useSome('online', long.list);
-  const order = g => g.choice && html`<${Seg} label="Reihenfolge" value=${h.sort || 'new'} options=${[['new', 'Neueste'], ['top', 'Beliebteste']]} onPick=${v => act(() => h.sort = v, 'move')} />`;
-  useGlide(room, [...ideas, ...clips.list, ...long.list]);
-  return html`<div class="shelves" ref=${room}>
-    ${ideas.length > 0 && html`<${Shelf} title="Ideen"><${Rail} cls=${'sparks' + (ideas.length > 3 ? ' two' : '')}>${ideaS.map(i => html`<${Idea} key=${i.id} i=${i} c=${c} />`)}${ideaE}</${Rail}></${Shelf}>`}
-    ${clips.list.length > 0 && html`<${Shelf} title=${c.p === 'tt' ? 'TikToks' : PLATFORMS[c.p].clip} side=${order(clips)}>${wide ? html`<${Rail} cls="clips">${clipS.map(i => html`<${Card} key=${i.id} i=${i} tall />`)}${clipE}</${Rail}>` : html`<div class="grid tall">${clipS.map(i => html`<${Card} key=${i.id} i=${i} tall />`)}${clipE}</div>`}</${Shelf}>`}
-    ${long.list.length > 0 && html`<${Shelf} title="Videos" side=${order(long)}><div class="grid">${longS.map(i => html`<${Card} key=${i.id} i=${i} />`)}${longE}</div></${Shelf}>`}
-    <${Offer} list=${scoped().filter(i => i.state !== 'online')} />
+Object.assign(ICONS, {
+  'film-slate': 'M216,104H102.09L210,75.51a8,8,0,0,0,5.68-9.84l-8.16-30a15.93,15.93,0,0,0-19.42-11.13L35.81,64.74a15.75,15.75,0,0,0-9.7,7.4,15.51,15.51,0,0,0-1.55,12L32,111.56c0,.14,0,.29,0,.44v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V112A8,8,0,0,0,216,104ZM192.16,40l6,22.07-22.62,6L147.42,51.83Zm-66.69,17.6,28.12,16.24-36.94,9.75L88.53,67.37Zm-79.4,44.62-6-22.08,26.5-7L94.69,89.4ZM208,200H48V120H208v80Z',
+  'grid-nine': 'M216,48H40A16,16,0,0,0,24,64V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V64A16,16,0,0,0,216,48ZM104,144V112h48v32Zm48,16v32H104V160ZM40,112H88v32H40Zm64-16V64h48V96Zm64,16h48v32H168Zm48-16H168V64h48ZM88,64V96H40V64ZM40,160H88v32H40Zm176,32H168V160h48v32Z',
+});
+
+/* ---------- the potential of an idea ---------- */
+
+// 1 to 100 with its reason, judged by the engine on the Mac (main/engine/parts/idea.js): i.pot = { v, why, at, by, of }. of: title and idea as they were judged, once changed the number says nothing any more.
+// Until then an idea from the radar has the value of the video it came from. null: nobody knows, and nothing is made up
+const oneLine = t => (t || '').replace(/\s+/g, ' ').trim();
+function radarPot(i) {
+  const x = i.from && onRadar(i.from); if (!x || !(x.p.score >= 1)) return null; const f = x.p.factor;
+  return { v: x.p.score, why: f >= 1.5 ? `Wert aus dem Radar: Das Vorbild lief ${nfs.format(f)}\u2011mal so gut wie dort üblich.` : 'Wert des Vorbilds aus dem Radar.', at: Date.now(), by: 'radar' };
+}
+const potOf = i => i.pot && (i.pot.of == null || i.pot.of === [i.title, i.premise].map(oneLine).join('\n')) ? i.pot : radarPot(i);
+// Whether the engine is at it right now. Waiting for tomorrow is not
+const judging = () => canEngine() && S.jobs.some(j => j.kind === 'pots' && isWorking(j) && !j.error);
+
+/* ---------- one idea ---------- */
+
+// Built like a video on YouTube: picture, title, and in place of views and age what it could become and when it comes out. Upright for a clip.
+// start: it can be begun from here. p: the platform, where ideas of several stand together
+function IdeaCard({ i, cls = '', start, p }) {
+  const pot = potOf(i), at = nextPost(i)?.at, open = e => openVideo(i.id, 'idee', e.currentTarget.closest('.spark').querySelector('.spark-hit'));
+  return html`<article class=${`spark${i.kind === 'clip' ? ' v' : ''} ${cls}`} data-card=${i.id}>
+    <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span>${start && html`<button class="pill small glass spark-go" onClick=${() => begin(i)}>Beginnen</button>`}
+    <button class="spark-hit" onClick=${open}><span class="card-title">${i.title}</span></button>
+    <p class="spark-low">${p && html`<${Mark} p=${p} s=${14} />`}<span class="pot" title=${pot?.why} onClick=${open}>${pot ? html`Potential <b>${pot.v}</b>` : judging() ? 'wird bewertet' : 'Potential –'}</span><span class="spark-at">· ${at ? fShort(at) : 'TBD'}</span></p>
+  </article>`;
+}
+// The best first, or what comes out next. What has no value or no date stands behind, the newest in front
+const ideaOrder = (list, by) => { const l = sorted(list, i => i.made || '', true); return by === 'date' ? sorted(l, i => nextPost(i)?.at || '9') : sorted(l, i => potOf(i)?.v || 0, true); };
+
+/* ---------- the shelves ---------- */
+
+const SHELF_TABS = [['ideas', 'Ideen', 'lightbulb', 'idea'], ['work', 'In Arbeit', 'film-slate', 'work'], ['online', 'Veröffentlicht', 'grid-nine', 'online']];
+// The tabs of the profile, as the platform has them: words on YouTube, signs beside them where there are pictures only
+function ShelfTabs({ c, all, now, onPick }) {
+  const signs = ['ig', 'tt'].includes(c.p), step = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); const k = (SHELF_TABS.findIndex(t => t[0] === now) + d + 3) % 3; onPick(SHELF_TABS[k][0]); requestAnimationFrame(() => e.target.parentElement?.children[k]?.focus()); };
+  return html`<div class="prof-tabs" role="tablist" aria-label="Inhalt" onKeyDown=${step}>${SHELF_TABS.map(([id, t, ic, state]) => { const n = all.filter(i => i.state === state).length; return html`<button key=${id} role="tab" data-shelf=${id} aria-selected=${now === id} tabindex=${now === id ? 0 : -1} onClick=${() => onPick(id)}>${signs && html`<${Icon} n=${ic} s=${20} />`}<span>${t}</span>${n > 0 && html`<i>${num(n)}</i>`}</button>`; })}</div>`;
+}
+// Nothing there yet: the frames in which it will stand, and one line that says so
+const Frames = ({ tall, text }) => html`<section class=${'frames' + (tall ? ' tall' : '')}><p>${text}</p><div aria-hidden="true">${Array.from({ length: tall ? 6 : 4 }, (_, k) => html`<i key=${k} />`)}</div></section>`;
+
+function Shelves({ c, now, not = [] }) {
+  const h = here(), hide = new Set(not), all = scoped().filter(i => !hide.has(i)), wide = !!PLATFORMS[c.p].wide, room = useRef(), kinds = wide ? ['long', 'clip'] : ['clip', 'long'];
+  const list = now === 'ideas' ? ideaOrder(all.filter(i => i.state === 'idea'), h.by) : now === 'work' ? youngFirst(byDate(all.filter(i => i.state === 'work'))) : all.filter(i => i.state === 'online');
+  const some = Object.fromEntries(['long', 'clip'].map(k => { const l = now === 'work' ? [] : list.filter(i => i.kind === k), top = now === 'online' && l.length > 3 && l.some(i => viewsOf(i)); return [k, { all: l, top, view: useSome(now + k, now === 'ideas' ? l : top && h.sort === 'top' ? sorted(l, i => viewsOf(i), true) : byNew(l), 24) }]; }));
+  useGlide(room, list); const both = kinds.every(k => some[k].all.length), name = k => k === 'long' ? 'Videos' : c.p === 'tt' ? 'TikToks' : PLATFORMS[c.p].clip, any = some.long.top || some.clip.top;
+  const order = now === 'ideas' ? list.length > 1 && html`<${Seg} label="Reihenfolge" value=${h.by || 'pot'} options=${[['pot', 'Potential'], ['date', 'Datum']]} onPick=${v => act(() => { h.by = v; }, 'move')} />` : now === 'online' && any && html`<${Seg} label="Reihenfolge" value=${h.sort || 'new'} options=${[['new', 'Neueste'], ['top', 'Beliebteste']]} onPick=${v => act(() => { h.sort = v; }, 'move')} />`;
+  const group = (k, first) => { const { all: l, view: [some0, end] } = some[k]; if (!l.length) return null; return html`<section key=${k} class="shelf" data-kind=${k} aria-label=${name(k)}>${(both || (first && order)) && html`<header>${both ? html`<h2>${name(k)}</h2>` : html`<span />`}${first && order}</header>`}
+    <div class=${'grid' + (k === 'clip' ? ' tall' : '')}>${some0.map(i => now === 'ideas' ? html`<${IdeaCard} key=${i.id} i=${i} start />` : html`<${Card} key=${i.id} i=${i} tall=${k === 'clip'} />`)}${end}</div></section>`; };
+  const first = kinds.find(k => some[k].all.length);
+  return html`<div class=${'shelves of-' + now} ref=${room} role="tabpanel" aria-label=${SHELF_TABS.find(t => t[0] === now)?.[1]}>
+    ${now === 'work' ? list.length ? html`<${GoOn} list=${list} />` : html`<p class="mk-none">Gerade ist nichts in Arbeit.</p>`
+      : first ? kinds.map(k => group(k, k === first)) : !hide.size && html`<${Frames} tall=${!wide} text=${now === 'ideas' ? 'Noch keine Ideen. Schreib oben die erste.' : 'Noch nichts veröffentlicht.'} />`}
+    ${now !== 'online' && html`<${Offer} list=${scoped().filter(i => i.state !== 'online')} />`}
   </div>`;
 }
 
 function begin(i) {
-  const before = beginItem(i), p = i.posts[0]; openVideo(i.id, 'idee');
-  toast(p?.at ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); closeVideo(); });
+  const h = here(), before = beginItem(i), p = i.posts[0]; if (h.v === 'start' && h.make) { h.shelf = 'work'; h.make.talk &&= h.make.talk.filter(m => m.id !== i.id); } openVideo(i.id, 'idee');
+  toast(p?.at ? `Geplant für ${fFull(p.at)}` : 'In Arbeit', () => { Object.assign(i, before); save(i); h.shelf = 'ideas'; closeVideo(); });
 }
-// The shape of the picture tells a Short from a video. Where a channel only has one kind, no word is needed either
-const Idea = ({ i, c }) => html`<article class=${'spark' + (i.kind === 'clip' ? ' v' : '')} data-card=${i.id}>
-  <span class="thumb"><${Pic} i=${i} pos=${i.pos} /></span>
-  <button class="spark-hit" onClick=${e => openVideo(i.id, 'idee', e.currentTarget)}><span class="card-title">${i.title}</span></button>
-  <p class="spark-low"><button class="pill small ghost" onClick=${() => begin(i)}>Beginnen</button>${PLATFORMS[c.p].wide && html`<span class="meta">${kindName(i, c)}</span>`}</p>
-</article>`;
 
 // Something new comes in at its place, the others make room for it. Measured only when something new is there
 function useGlide(ref, list) {

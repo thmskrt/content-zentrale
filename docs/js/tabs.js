@@ -3,7 +3,7 @@
 
 const tabIds = () => ['alle', ...openTabs().map(c => c.id), ...(S.tab === 'neu' ? ['neu'] : [])];
 // Another tab always begins on its first page, Create or Start, wherever one was in it before
-const visit = id => go({ v: 'start' }, id);
+const visit = id => go({ v: 'start', shelf: null }, id);
 const stepTab = d => { const l = tabIds(), id = l[(l.indexOf(S.tab) + d + l.length) % l.length]; if (id !== S.tab) visit(id); };
 
 // A channel that opens gets its tab at the end of the row, one that already has a tab stays where it is
@@ -85,7 +85,7 @@ function turnPage() {
 
 function Tab({ id, c }) {
   const ref = useRef(), on = S.tab === id, name = c ? c.own ? tabName(c) : c.name : id === 'alle' ? 'Start' : 'Neuer Tab', close = () => c ? closeTab(c) : closeNew();
-  const show = () => { if (S.tab !== id) visit(id); };
+  const show = () => { if (S.tab !== id || (id === 'alle' && here().v !== 'start')) visit(id); }; // the house is the way home, whatever stood there last
   useLayoutEffect(() => { const el = ref.current; TabRow.enter(el); return () => TabRow.leave(el); }, []);
   // As in a browser, a tab changes when the button goes down. The click is there for the keyboard and for VoiceOver
   return html`<div class=${`tab ${c ? 'chan' : id}${on ? ' on' : ''}`} data-id=${id} data-kind=${c ? c.own ? 'own' : 'seen' : id} ref=${ref}
@@ -110,6 +110,6 @@ function Strip() {
       ${tabIds().map(id => html`<${Tab} key=${id} id=${id} c=${chan(id)} />`)}
     </div>
     <button class="strip-btn" aria-label="Neuer Tab" title="Neuer Tab" onClick=${() => MENU.tab()}><${Icon} n="plus" s=${15} /></button>
-    <button class="strip-btn find" aria-label="Suchen" title="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${17} /></button>
+    <button class="strip-btn find" aria-label="Suchen" title="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${17} /></button><${Agent.Button} />
   </div>`;
 }

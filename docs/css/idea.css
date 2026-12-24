@@ -28,6 +28,9 @@
 /* a new text that waits below a field the person has written in */
 .idea-o { padding: 16px 18px 14px; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--line); } .idea-o p { font-size: 18px; line-height: 1.36; font-weight: 600; letter-spacing: -.004em; user-select: text; overflow-wrap: anywhere; } .idea-o footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
+/* what the idea could become: the number of the cards, here with its reason */
+.idea-p { display: flex; align-items: center; gap: 16px; } .idea-p > b { min-width: 1.2em; font-size: 50px; line-height: .92; font-weight: 800; letter-spacing: -.027em; } .idea-p h3 { font-size: 16px; font-weight: 700; letter-spacing: -.003em; } .idea-p p { color: var(--soft); text-wrap: pretty; user-select: text; } .fields:not(.idea) .idea-p { margin-bottom: 22px; }
+
 .idea-sl { display: grid; gap: 14px; } .idea-s li { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 10px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); } .idea-s li:first-child { border-top: 0; padding-top: 6px; }
 .idea-s li p { font-size: 17px; line-height: 1.36; font-weight: 600; letter-spacing: -.003em; user-select: text; text-wrap: pretty; } .idea-s li div button { max-width: 100%; margin-top: 4px; font-size: 14px; color: var(--soft); overflow-wrap: anywhere; } .idea-s li div button span { margin-left: 8px; color: var(--faint); }
 .idea-none { padding: 4px 2px; color: var(--soft); } .idea-d { display: flex; gap: 10px; font-size: 15px; line-height: 1.42; } .idea-d span { user-select: text; } .idea-s .job { margin: 0; } .idea-s > .pen { margin-top: 0; }

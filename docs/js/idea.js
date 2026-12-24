@@ -1,7 +1,7 @@
 // Step "Idee": the topic, a title for it, what the video is about and why somebody clicks, and what its claims stand on.
 // On the iPhone, with the examples and without a connection it is a page with three fields.
 
-const { IdeaStep, BackToIdeas, pitch } = (() => {
+const { IdeaStep, BackToIdeas, pitch, takeTitle } = (() => {
 const same = t => (t || '').replace(/\s+/g, ' ').trim();
 // Older entries have no topic, there the title says it. undecided: nobody has chosen a title yet, the topic only stands in for it
 const topicOf = i => i.topic ?? i.title, undecided = i => i.topic != null && i.title === i.topic && !i.ok?.idee && !(i.titles?.length > 1 && i.titles.includes(i.title)) && !tasksOf(i, 'verpackung').some(t => t.t === 'Titel gewählt' && t.done);
@@ -107,6 +107,14 @@ function Sources({ i }) {
     ${!lost && html`<${Pen} label=${l.length ? 'Weitere Quellen suchen' : 'Quellen suchen'} busy=${j && isWorking(j)} onClick=${() => askFor(i, 'sources')} />`}</section>`;
 }
 
+/* ---------- how good it is ---------- */
+
+// The number from the cards, here with its reason. A video in the making only shows what was judged before
+function Potential({ i }) {
+  const p = potOf(i); if (!p && i.state !== 'idea') return null;
+  return html`<section class="idea-p" aria-label="Potential"><b>${p ? p.v : '–'}</b><div><h3>Potential</h3><p>${p ? p.why : judging() ? 'wird bewertet' : canEngine() && !writes() ? 'Eine Zahl von 1 bis 100, sobald Google oder Claude verbunden ist.' : 'Noch nicht bewertet'}</p></div></section>`;
+}
+
 /* ---------- the step ---------- */
 
 function IdeaStep({ i }) {
@@ -118,6 +126,7 @@ function IdeaStep({ i }) {
       ${on && html`<${Titles} key=${i.id} i=${i} />`}
       ${r && html`<div class="ref"><span class="thumb"><${Pic} i=${r} /></span><p><b>Ausgelöst von</b>${r.title}<span>${chan(r.ch)?.name || r.who}</span></p></div>`}
     </div><div>
+      <${Potential} i=${i} />
       <${Words} i=${i} k="premise" label="Worum geht es?" placeholder="Ein Satz, den auch ein Zehnjähriger versteht" />
       <${Words} i=${i} k="why" label="Warum klickt jemand darauf?" placeholder="Weil …" />
       ${on && html`<${Sources} i=${i} /><${Quotas} uses=${USES.idee} />`}
@@ -128,7 +137,7 @@ function BackToIdeas({ i }) {
   if (i.state !== 'work') return null;
   return html`<span class="pick"><button class="pill small glass" title="Zurück zu den Ideen" onClick=${() => { const b = { state: i.state, posts: i.posts }; i.state = 'idea'; i.posts = []; save(i); closeVideo(); toast('Zurück bei den Ideen', () => { Object.assign(i, b); save(i); }); }}><${Icon} n="lightbulb" s=${18} /><span>Zurück zu den Ideen</span></button></span>`;
 }
-return { IdeaStep, BackToIdeas, pitch };
+return { IdeaStep, BackToIdeas, pitch, takeTitle };
 })();
 
 DESKS.idee = { Panel: IdeaStep, Pick: BackToIdeas, wide: true };

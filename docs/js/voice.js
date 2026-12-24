@@ -228,7 +228,7 @@ function SoundPick({ i, sec, children, cls }) { const ref = useRef(); return htm
 
 /* ---------- choosing a voice ---------- */
 
-// The voice of a channel: which one, how fast, how lively. Stands on the Engine page (teach.js) and in the step, as long as there is none
+// The voice, one for all channels: which one, how fast, how lively. Stands on the Engine page (teach.js) and in the step, as long as there is none
 const VOICE_MOODS = { steady: 'Gleichmäßig', natural: 'Natürlich', lively: 'Lebendig' }, voicePace = n => Math.abs(n - 1) < .01 ? 'normal' : `${Math.round(Math.abs(n - 1) * 100)} % ${n < 1 ? 'langsamer' : 'schneller'}`;
 const EarButton = ({ k, label, get, cls = 'ear', s = 16 }) => { const me = Reel.solo?.key === k; return html`<button type="button" class=${cls + (me && !Reel.solo.on ? ' loads' : '')} aria-label=${me ? 'Anhalten' : label} title=${me ? 'Anhalten' : label} onClick=${e => { e.preventDefault(); e.stopPropagation(); Reel.one(k, get); }}><${Icon} n=${me ? 'stop-fill' : 'play-fill'} s=${s} /></button>`; };
 const VOICE_SEX = { f: 'Höher', m: 'Tiefer' }, VOICE_PITCH = { low: 'Tief', medium: 'Mittel', high: 'Hoch' }, VOICE_MODEL = { 'gemini-3.8-flash-tts': 'Beste Qualität', 'gemini-3.8-flash-lite-tts': 'Einfacher' }, VOICE_PACE = [[.75, 'Sehr langsam'], [.9, 'Langsam'], [1, 'Normal'], [1.1, 'Zügig']];
@@ -277,7 +277,7 @@ function VoiceStep({ i }) {
 }
 // Who speaks: one line, once it is settled
 function VoiceWho({ i }) {
-  const c = voiceHome(i), v = styleOf(c).voice, [open, setOpen] = useState(false); if (!S.style[c?.id]) return null; if (!voiceOn(v)) return html`<div class="vox-who vox-off"><p>Verbinde Google, dann spricht eine Stimme dein Skript ein. Was du selbst aufnimmst, kannst du auch so in die Abschnitte ziehen.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'gemini' })}>Verbinden</button></div>`;
+  const c = voiceHome(i), v = styleOf(c).voice, [open, setOpen] = useState(false); if (!c || !styleOf(c).words) return null; if (!voiceOn(v)) return html`<div class="vox-who vox-off"><p>Verbinde Google, dann spricht eine Stimme dein Skript ein. Was du selbst aufnimmst, kannst du auch so in die Abschnitte ziehen.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'gemini' })}>Verbinden</button></div>`;
   if (!v) return html`<div class="vox-who"><h3 class="sub">Wer soll sprechen?</h3><${VoicePick} c=${c} /></div>`;
   return html`<div class="vox-who">${open ? html`<${VoicePick} c=${c} />` : null}<button class="quiet" aria-expanded=${open} onClick=${() => setOpen(!open)}>${open ? 'Fertig' : html`<${Icon} n="user-sound" s=${20} />Es spricht ${v.name}<${Icon} n="caret-down" s=${14} />`}</button></div>`;
 }

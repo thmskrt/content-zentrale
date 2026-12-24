@@ -82,7 +82,7 @@ function act(change, kind, after) {
   const run = () => { change(); draw(); after?.(); };
   // From tab to tab nothing is frozen: the next click counts even while things still move
   if (kind === 'tab' || kind === 'section') {
-    const l = kind === 'tab' ? ['alle', ...openTabs().map(c => c.id), 'neu'] : [...SECTIONS.map(s => s[0]), 'engine'], at = () => { const h = here(); return l.indexOf(kind === 'tab' ? S.tab : h.v === 'video' ? h.back || 'start' : h.v); };
+    const l = kind === 'tab' ? ['alle', ...openTabs().map(c => c.id), 'neu'] : SECTIONS.map(s => s[0]), at = () => { const h = here(); return l.indexOf(kind === 'tab' ? S.tab : h.v === 'video' ? h.back || 'start' : h.v); };
     const from = at(), turn = turnPage(); run(); turn?.(Math.sign(at() - from) || 1, kind === 'section'); return null;
   }
   if (kind === 'move' && document.startViewTransition && !calm.matches && document.visibilityState === 'visible') {
@@ -100,8 +100,13 @@ function restoreScroll(top) { const m = document.getElementById('main'); if (m) 
 
 const setHash = () => { if (S.phone) { history.replaceState(null, '', hashOf()); return; } quiet = true; location.hash = hashOf(); setTimeout(() => quiet = false, 60); };
 
+// Plan, Analyse, Radar and Engine are about the whole brand, so there is one of each, in the house. A channel's tab is the channel itself.
+// Whoever asks for the numbers of one channel gets them there, with that channel chosen
+const SHARED = ['plan', 'analyse', 'radar', 'engine'];
+function placeOf(patch, tab) { if (!SHARED.includes(patch.v)) return [patch, tab]; return [patch.v === 'analyse' && chan(tab)?.own ? { ...patch, ch: tab } : patch, 'alle']; }
+
 function go(patch, tab = S.tab, after) {
-  keepScroll();
+  [patch, tab] = placeOf(patch, tab); keepScroll();
   act(() => {
     S.tab = tab; S.sheet = null;
     const h = here(), was = h.v + (h.id || ''); Object.assign(h, patch);
@@ -133,10 +138,10 @@ function closeVideo() {
 function readHash() {
   const m = /^#([A-Za-z0-9]+)-(start|plan|analyse|radar|engine|video-([A-Za-z0-9]+))$/.exec(location.hash);
   if (!m) return false;
-  const [, tab, v, id] = m;
+  const [, t0, v, id] = m, tab = SHARED.includes(v) ? 'alle' : t0;
   if (tab !== 'alle' && tab !== 'neu' && !chan(tab)?.open) return false;
   if (id && !item(id)) return false;
-  if (v === 'engine' && !(canEngine() && chan(tab)?.own)) return false;
+  if (v === 'engine' && !canEngine()) return false;
   S.tab = tab; const h = here(); h.v = id ? 'video' : v; if (id) h.id = id; else delete h.id;
   return true;
 }

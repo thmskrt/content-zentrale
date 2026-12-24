@@ -65,12 +65,13 @@ function learnt(log) {
 }
 
 // His topics with their weight from 0 to 1. like: the title of his own video a topic comes from.
+// A watched channel he has hidden on the radar (mute) teaches nothing about him.
 // items, channels, radar, log: the entries as the app keeps them, radar with the latest videos of watched channels
 function topics({ items = [], channels = [], radar = [], log = [] }) {
   const map = new Map(), add = (id, t, w, like) => { const o = map.get(id) || { id, say: t.say, q: t.q, w: 0, n: 0, own: 0 }; o.w = Math.min(t.most || 1, 1 - (1 - o.w) * (1 - Math.min(.92, w))); o.n++; if (like) { o.own++; o.like ||= like; } map.set(id, o); };
   const mine = items.filter(i => i.kind === 'long' && i.title && english(i.title)).sort((a, b) => (a.made || '') < (b.made || '') ? 1 : -1).slice(0, 120), fade = Math.max(.45, 1 - mine.length / 60);
   for (const i of mine) { for (const [id, t] of termsOf(i.title)) add(id, t, t.w * .62, i.title); if (i.premise && english(i.premise)) for (const [id, t] of termsOf(i.premise)) if (!id.startsWith('f:')) add(id, t, t.w * .22); }
-  const usual = new Map(channels.filter(c => !c.own).map(c => [c.id, c.usual]));
+  const usual = new Map(channels.filter(c => !c.own && !c.mute).map(c => [c.id, c.usual]));
   for (const r of radar) { const u = usual.get(r.ch); if (u && r.views >= 1.5 * u) for (const [id, t] of termsOf(r.title)) add(id, t, t.w * .28); }
   for (const [say, w, q] of SEED) add(tokens(say).map(stem).join(' '), { say, q }, w * fade); for (const f of FORMS) if (f.id !== 'f:that') add(f.id, f, f.w * .7 * fade);
   const l = learnt(log); for (const [id, f] of l) { const o = map.get(id); if (o) o.w = clamp(o.w * f); }

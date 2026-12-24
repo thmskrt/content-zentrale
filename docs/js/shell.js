@@ -1,8 +1,9 @@
 // The surface on the iPhone. Four sections lie side by side and follow the finger, sheets and videos are things
 // one can grab and throw, and the logo flies from the page into the header. Everything moves on springs from motion.js.
 
-const SECT = SECTIONS.map(s => s[0]), VIEW = { start: Start, plan: Plan, analyse: Analyse, radar: Radar };
-const sectionsOf = tab => { const c = chan(tab); return c && !c.own ? ['start'] : SECT; };
+const SECT = ['start', 'plan', 'analyse', 'radar'], VIEW = { start: Start, plan: Plan, analyse: Analyse, radar: Radar };
+// The four sections are about all channels and lie in the house. A channel is a page of its own
+const sectionsOf = tab => chan(tab) ? ['start'] : SECT;
 const section = (h = here()) => { const v = h.v === 'video' ? h.back || 'start' : h.v; return sectionsOf(S.tab).includes(v) ? v : 'start'; };
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), soft = t => t * t * (3 - 2 * t);
 const $ = s => document.querySelector(s);
@@ -120,7 +121,7 @@ function Pane({ v }) {
   useLayoutEffect(() => { if (k.view && !k.placed) { k.placed = true; ref.current.scrollTop = h.tops?.[v] || 0; Logo3.show(); } });
   useEffect(() => () => { Late.delete(k); }, []);
   const on = () => { if (!ref.current) return; (h.tops ||= {})[v] = ref.current.scrollTop; if (v === 'start') Logo3.show(); };
-  return html`<section class="pane" data-v=${v} aria-label=${sectionsFor(S.tab).find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in">${k.view}</div></section>`;
+  return html`<section class="pane" data-v=${v} aria-label=${chan(S.tab)?.name || SECTIONS.find(s => s[0] === v)[1]} tabindex="-1" ref=${ref} onScroll=${on}><div class="pane-in">${k.view}</div></section>`;
 }
 function Pages({ list }) {
   const ref = useRef(); useLayoutEffect(() => Pager.attach(ref.current, list), []);
@@ -201,15 +202,15 @@ const up = () => { const p = Pager.pane(); if (!p?.scrollTop) return; const s = 
 const Bar = (() => {
   let el, a = null; const press = Motion.spring(0, { response: .26, damping: .7, rest: .002, on: () => show(Pager.pos.x, Pager.pos.v) });
   function show(p, v = 0) {
-    if (!el?.isConnected) return; const n = Pager.list.length, l = el.firstElementChild, cell = (el.clientWidth - 8) / n, k = Math.min(.2, Math.abs(v) / 26), q = clamp(p, -.12, n - .88);
+    if (!el?.isConnected || Pager.list.length === 1) return; const n = Pager.list.length, l = el.firstElementChild, cell = (el.clientWidth - 8) / n, k = Math.min(.2, Math.abs(v) / 26), q = clamp(p, -.12, n - .88);
     l.style.width = cell + 'px'; l.style.transform = `translate3d(${(4 + q * cell).toFixed(2)}px,0,0) scale(${(1 + k + press.x * .1).toFixed(4)},${(1 - k * .55 + press.x * .1).toFixed(4)})`;
     [...el.querySelectorAll('.dk')].forEach((b, i) => { const on = clamp(1 - Math.abs(p - i)); b.style.setProperty('--on', on.toFixed(3)); });
   }
-  const mark = () => el?.querySelectorAll('.dk').forEach(b => b.dataset.v === section() ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const mark = () => el?.querySelectorAll('.dk').forEach(b => Pager.list.length > 1 && b.dataset.v === section() ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   // The light itself can be dragged along the bar, the pages follow
   function touch(node) {
     el = node; const at = x => { const r = el.getBoundingClientRect(); return clamp((x - r.x - 4) / ((r.width - 8) / Pager.list.length) - .5, -.1, Pager.list.length - .9); };
-    el.addEventListener('touchstart', e => { a = { x: e.touches[0].clientX, tr: Motion.track() }; a.tr.add(a.x, e.timeStamp); press.to(1); }, { passive: true });
+    el.addEventListener('touchstart', e => { if (Pager.list.length === 1) return; a = { x: e.touches[0].clientX, tr: Motion.track() }; a.tr.add(a.x, e.timeStamp); press.to(1); }, { passive: true });
     el.addEventListener('touchmove', e => { if (!a) return; const x = e.touches[0].clientX; a.tr.add(x, e.timeStamp); if (!a.on && Math.abs(x - a.x) < 8) return; if (!a.on) Late.now(); a.on = true; if (e.cancelable) e.preventDefault(); Pager.pos.to(at(x), { response: .2, damping: 1 }); }, { passive: false });
     const end = e => { press.to(0, { response: .4, damping: .6 }); if (a?.on) { if (e.cancelable) e.preventDefault(); const c = (el.clientWidth - 8) / Pager.list.length; Pager.settle(clamp(Math.round(at(e.changedTouches[0].clientX) + Motion.project(a.tr.v, .99) / c), 0, Pager.list.length - 1), Pager.pos.v); } a = null; };
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end); show(Pager.pos.x); mark();
@@ -218,9 +219,9 @@ const Bar = (() => {
 })();
 function Dock({ list }) {
   const ref = useRef(); useLayoutEffect(() => { Bar.touch(ref.current); }, []); useLayoutEffect(() => { Bar.show(Pager.pos.x); Bar.mark(); });
-  const items = list.length > 1 ? sectionsFor(S.tab) : [['start', 'Videos', 'film-strip']];
-  return html`<div class="dock-row"><nav class="dock glass" aria-label="Bereiche" ref=${ref} data-still style=${`--n:${items.length}`}><i class="dock-lens" />
-      ${items.map(([id, t, ic]) => html`<button key=${id} class="dk" data-v=${id} onClick=${() => { if (section() === id) { up(); return; } go({ v: id }); }}><span class="dk-ic"><${Icon} n=${ic} s=${25} /><${Icon} n=${ic + '-fill'} s=${25} /></span><span>${t}</span></button>`)}</nav>
+  const items = SECT.map(v => SECTIONS.find(s => s[0] === v)), away = list.length === 1; // in a channel the bar leads back to the sections
+  return html`<div class="dock-row"><nav class=${'dock glass' + (away ? ' away' : '')} aria-label="Bereiche" ref=${ref} data-still style=${`--n:${items.length}`}><i class="dock-lens" />
+      ${items.map(([id, t, ic]) => html`<button key=${id} class="dk" data-v=${id} onClick=${() => { if (!away && section() === id) { up(); return; } go({ v: id }, 'alle'); }}><span class="dk-ic"><${Icon} n=${ic} s=${25} /><${Icon} n=${ic + '-fill'} s=${25} /></span><span>${t}</span></button>`)}</nav>
     ${S.tab !== 'alle' && html`<button class="plus metal" aria-label="Erstellen" onClick=${() => openSheet({ type: 'create' })}><${Icon} n="plus" s=${24} /></button>`}</div>`;
 }
 
@@ -307,7 +308,7 @@ const ChannelSheet = () => html`<${Sheet} label="Kanäle" cls="chan-sheet"><${Ne
 /* ---------- moving around ---------- */
 
 go = function (patch, tab = S.tab, after) {
-  if (tab === 'neu') { openSheet({ type: 'neu' }); after?.(); return; }
+  if (tab === 'neu') { openSheet({ type: 'neu' }); after?.(); return; } [patch, tab] = placeOf(patch, tab);
   const was = S.tab, sec = section(); S.sheet = null;
   if (tab !== was) { const d = Math.sign(order(tab) - order(was)) || 1; S.tab = tab; if (!patch.v) patch = { ...patch, v: sectionsOf(tab).includes(sec) ? sec : 'start' }; Pager.turn(d); }
   const h = here(); Object.assign(h, patch); if (h.v !== 'video') delete h.id;

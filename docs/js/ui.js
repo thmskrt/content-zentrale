@@ -215,30 +215,42 @@ function Month({ now, ch, kind, like, late, onPick, onTime, onEnter }) {
 
 /* ---------- what the engine is doing, for all videos ---------- */
 
-// One line per video and step, however many jobs that is, and one per service that holds something up, however many videos wait for it.
+// One line per platform whose numbers do not come in, one per video and step, however many jobs that is, and one per service that holds something up, however many videos wait for it.
 // you: it waits for the person, because it is stuck (bad) or because it is done
 const HOLDS = ['login', 'money', 'limit', 'quota'];
+// What keeps the numbers of a platform from coming in. Without the internet that is one thing, not one per platform. again: a new sign-in helps, otherwise asking once more
+const troubleOf = p => { const t = stateOf(p).trouble; return t && { p, kind: t.kind, again: t.kind === 'login' || t.kind === 'nochannel', text: t.kind === 'login' ? `${WANTS[p]} möchte, dass du dich neu ${S.phone ? 'am Mac ' : ''}anmeldest.` : t.text }; };
+function netErrands() {
+  const l = Object.keys(WANTS).map(troubleOf).filter(Boolean), off = l.filter(t => t.kind === 'offline'), one = (key, ps, bad) => ({ key: 'net ' + key, net: ps, bad, you: true, jobs: [], ready: [] });
+  return [...l.filter(t => t.kind !== 'offline').map(t => one(t.p, [t.p], t)), ...(off.length ? [one('offline', off.map(t => t.p), off.length > 1 ? { ...off[0], text: `Keine Verbindung zu ${off.map(t => PLATFORMS[t.p].name).join(', ').replace(/, ([^,]*)$/, ' und $1')}.` } : off[0])] : [])];
+}
 function errands() {
   const by = new Map(), at = (key, o) => { if (!by.has(key)) by.set(key, { key, jobs: [], ...o }); return by.get(key); }; if (!canEngine()) return [];
   for (const j of S.jobs) {
-    const i = j.item && item(j.item), x = isStuck(j) && j.error, svc = x && HOLDS.includes(x.kind) && SIGNS[x.service] && x.service; if (j.item && !i) continue;
+    const i = j.item && item(j.item), x = isStuck(j) && j.error, svc = x && HOLDS.includes(x.kind) && SIGNS[x.service] && x.service; if (j.item && !i || j.kind === 'pots') continue; // the judging of ideas runs in silence
     (svc ? at(`${svc} ${x.kind}`, { svc, all: [] }) : at(`${j.item} ${j.step}`, { i, step: j.step })).jobs.push(j); if (svc && i) by.get(`${svc} ${x.kind}`).all.push(i);
   }
-  return [...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, ...(g.all && { all: [...new Set(g.all)] }), bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; });
+  return [...netErrands(), ...[...by.values()].map(g => { const l = g.jobs, bad = l.find(isStuck), busy = l.filter(isWorking), ready = l.filter(j => j.state === 'ready'); return { ...g, ...(g.all && { all: [...new Set(g.all)] }), bad, ready, now: busy.find(j => j.state === 'running') || busy[0], you: !!bad || !busy.length, done: (ready.length + busy.reduce((a, j) => a + (j.done || 0), 0)) / l.length }; })];
 }
 // Where an approval is given that a later step waits for
 const gateStep = text => /Skript/.test(text) ? 'skript' : /Rohschnitt/.test(text) ? 'schnitt' : 'verpackung';
 function openErrand({ i, step, jobs, svc, bad }) {
   if (svc) { openSheet({ type: 'connect', p: svc }); return; }
   if (jobs.some(j => j.state === 'ready')) please('jobs', 'seen', i ? i.id : null, step); if (bad?.error.kind === 'ok') step = gateStep(bad.error.text);
-  if (!i) { const c = chan(String(jobs[0].about || '').split('/')[0]) || chan(S.tab), own = c?.own ? c : ownOpen()[0]; if (own) go({ v: 'engine' }, own.id); return; }
+  if (!i) { go({ v: 'engine', part: enginePart(bad || jobs[0]) }, 'alle'); return; }
   const home = chan(homeOf(i)), tab = S.tab !== 'neu' && scoped().includes(i) ? S.tab : home?.open ? home.id : 'alle'; if (tab === S.tab) { openVideo(i.id, step); return; }
   const h = S.at[tab] ||= { v: 'start' }; if (h.v !== 'video') { h.back = h.v; h.backScroll = h.scroll; } go({ v: 'video', id: i.id, step: step || null }, tab);
 }
 // What a service wants, said as what there is to do
 const wish = ({ svc, bad }) => ({ login: S.engine[svc]?.on || (svc === 'bilder' && S.images.on) ? `Zugang bei ${SERVICE[svc]} klären` : `${SERVICE[svc]} verbinden`, money: `Zahlung bei ${SERVICE[svc]} klären`, limit: `Monatslimit für ${SERVICE[svc]} anheben`, quota: `${SERVICE[svc]} ist aufgebraucht` })[bad.error.kind];
 const Small = ({ i }) => html`<span class=${'thumb' + (i.kind === 'clip' ? ' v' : '')}><${Pic} i=${i} pos=${i.pos} /></span>`;
+// The numbers of a platform do not come in. Asking once more happens here in the list, so one sees whether it helped
+function NetErrand({ g, onGo }) {
+  const { net, bad } = g, name = PLATFORMS[bad.p].name, busy = net.some(p => stateOf(p).busy) || (bad.again && !!S.asking), hit = () => { if (bad.again) { onGo(); renew(bad.p); } else net.forEach(p => zentrale.sync(p)); };
+  return html`<li><button class="er er-net" disabled=${busy} onClick=${hit}><span class="who-i bad" style="--s:46px">${bad.kind === 'offline' && net.length > 1 ? html`<${Icon} n="warning-circle" s=${24} />` : html`<${Mark} p=${bad.p} s=${24} />`}</span><span class="er-t"><b>${bad.kind === 'offline' ? 'Zahlen gerade nicht erreichbar' : bad.again ? `Bei ${name} neu anmelden` : `Keine neuen Zahlen von ${name}`}</b><span>${bad.text}</span></span>${busy ? html`<i class="job-spin" />` : html`<span class="pill small">${bad.again ? 'Anmelden' : 'Noch einmal abrufen'}</span>`}</button></li>`;
+}
 function Errand({ g, onGo }) {
+  if (g.net) return html`<${NetErrand} g=${g} onGo=${onGo} />`;
   const { i, now, bad, ready, jobs, svc } = g, j = bad || now || ready.at(-1), step = i && stepsOf(i).find(s => s.id === g.step)?.name, hit = () => { onGo(); openErrand(g); };
   if (svc) return html`<li><button class="er" onClick=${hit}><${Asker} p=${svc} s=${46} bad /><span class="er-t"><b>${wish(g)}</b><span>${bad.error.text}</span>
     ${g.all.length > 0 && html`<span class="er-all">${g.all.slice(0, 4).map(i => html`<${Small} key=${i.id} i=${i} />`)}<em>${g.all.length === 1 ? 'Ein Video wartet darauf' : `${g.all.length} Videos warten darauf`}</em></span>`}</span><span class="pill small">${bad.error.kind === 'login' && !S.engine[svc]?.on ? 'Verbinden' : 'Beheben'}</span></button></li>`;
@@ -250,21 +262,25 @@ function Errand({ g, onGo }) {
 }
 // Stands above "Verbinden" only while there is something. It shows who wants something first, and how many do. The ring turns as long as something is worked on
 function Errands({ hold }) {
-  const l = errands(), asks = sorted(l.filter(g => g.bad), g => g.svc ? 0 : 1), done = l.filter(g => g.you && !g.bad), you = [...asks, ...done], busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
+  const l = errands(), asks = sorted(l.filter(g => g.bad), g => g.svc || g.net ? 0 : 1), done = l.filter(g => g.you && !g.bad), you = [...asks, ...done], busy = l.filter(g => !g.you), { open, by, close, flip, room } = usePop();
   const loose = here().v === 'engine' && l.some(g => !g.i && !g.svc && g.ready.length); useEffect(() => { if (loose) please('jobs', 'seen', null); }, [loose]);
   useEffect(() => { hold('list', open); return () => hold('list', false); }, [open]); useEffect(() => { if (!l.length && open) close(); }, [!l.length]); if (!l.length) return null;
   const says = [you.length && `${you.length} ${you.length > 1 ? 'warten' : 'wartet'} auf dich`, busy.length && `${busy.length} in Arbeit`].filter(Boolean).join(', '), top = you[0] || busy[0];
-  return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${`Die Engine: ${says}`} title=${says} onClick=${flip}><span class=${'er-n' + (asks.length ? ' ask' : done.length ? ' ok' : '') + (busy.length ? ' busy' : '')}><${Asker} p=${top.svc} step=${top.step} s=${34} /><i>${you.length || busy.length}</i></span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
-    ${open && html`<${Pop} by=${by} side="right" label="Was die Engine macht" cls="er-pop" onClose=${() => close()}>${[['Braucht dich', asks, 'ask'], ['Fertig für dich', done, 'ok'], ['In Arbeit', busy, '']].map(([t, l, c]) => l.length > 0 && html`<section key=${t}><h3 class=${c}>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
+  return html`<div class="errands" ...${room}><button class="g g-jobs" ref=${by} aria-haspopup="dialog" aria-expanded=${open} aria-label=${says} title=${says} onClick=${flip}><span class=${'er-n' + (asks.length ? ' ask' : done.length ? ' ok' : '') + (busy.length ? ' busy' : '')}>${top.net ? html`<span class="who-i" style="--s:34px"><${Mark} p=${top.bad.p} s=${18} /></span>` : html`<${Asker} p=${top.svc} step=${top.step} s=${34} />`}<i>${you.length || busy.length}</i></span><span>${you.length ? 'Für dich' : 'In Arbeit'}</span></button><span class="sr" role="status">${says}</span>
+    ${open && html`<${Pop} by=${by} side="right" label="In Arbeit" cls="er-pop" onClose=${() => close()}>${[['Braucht dich', asks, 'ask'], ['Fertig für dich', done, 'ok'], ['In Arbeit', busy, '']].map(([t, l, c]) => l.length > 0 && html`<section key=${t}><h3 class=${c}>${t}</h3><ul>${l.map(g => html`<${Errand} key=${g.key} g=${g} onGo=${() => close()} />`)}</ul></section>`)}</${Pop}>`}</div>`;
 }
 
 /* ---------- guide ---------- */
 
 // id, name, sign in the bar of the iPhone (has a filled one beside it), sign in the guide and in the search
-const SECTIONS = [['start', 'Start', 'house', 'nav-start'], ['plan', 'Plan', 'calendar-blank', 'nav-plan'], ['analyse', 'Analyse', 'chart-line-up', 'nav-analyse'], ['radar', 'Radar', 'binoculars', 'nav-radar']];
-// The first section has two names: the house tab starts with an overview, a channel with its Create page
-// What the engine is taught belongs to one channel, so its page only stands there (teach.js), and only on the Mac
-const sectionsFor = tab => tab === 'alle' || tab === 'neu' ? SECTIONS : [['start', 'Create', 'pencil-simple', 'nav-create'], ...SECTIONS.slice(1), ...(canEngine() ? [['engine', 'Engine', 'graduation-cap', 'nav-engine']] : [])];
+// Always the same list, whatever tab is open: the house, the place where things are made, and what is about all channels together
+const SECTIONS = [['start', 'Start', 'house', 'nav-start'], ['make', 'Create', 'pencil-simple', 'nav-create'], ['plan', 'Plan', 'calendar-blank', 'nav-plan'], ['analyse', 'Analyse', 'chart-line-up', 'nav-analyse'], ['radar', 'Radar', 'binoculars', 'nav-radar'], ['engine', 'Engine', 'graduation-cap', 'nav-engine']];
+// What the engine is taught stays on the Mac (teach.js)
+const sectionsNow = () => SECTIONS.filter(s => s[0] !== 'engine' || canEngine());
+// Which of them one is in. Create is the tab of an own channel, nobody else's channel is a section
+let lastOwn = null; // the own channel one was at last, Create leads back there
+const sectionNow = () => { const c = chan(S.tab), h = here(), v = h.v === 'video' ? h.back || 'start' : h.v; if (c?.own) lastOwn = c.id; return S.tab === 'neu' || (c && !c.own) ? null : c ? 'make' : v; };
+const goSection = id => id === 'make' ? go({ v: 'start', shelf: null }, (ownOpen().find(c => c.id === (chan(S.tab)?.own ? S.tab : lastOwn)) || ownOpen()[0])?.id || 'neu') : go({ v: id }, 'alle');
 // The guide is a narrow bar of signs. It unfolds over the page while the mouse is on it, while one walks through it with the Tab key, and as long as the list of errands hangs on it.
 // Passing across does not open it, and leaving for a moment does not close it. All movement is in app.css and can turn round at any point, here is only decided whether
 function useGuide() {
@@ -282,14 +298,12 @@ function useGuide() {
   return [ref, me.hold];
 }
 function Guide() {
-  const c = chan(S.tab), foreign = c && !c.own;
-  const list = foreign ? [['start', 'Videos', 'film-strip', 'film-strip']] : sectionsFor(S.tab), [ref, hold] = useGuide();
-  const v = here().v === 'video' ? here().back || 'start' : here().v;
-  const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
+  const v = sectionNow(), [ref, hold] = useGuide();
+  const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id ? 'page' : null} onClick=${() => { if (v === id && here().v !== 'video' && !here().shelf) restoreScroll(0); else goSection(id); }}>
     <${Icon} n=${ic} s=${24} /><span>${t}</span></button>`;
   return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-lights" aria-hidden="true">${lights()}</div><div class="g-in">
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
-    ${list.map(btn)}
+    ${sectionsNow().map(btn)}
     <div class="g-end">${S.mode === 'demo' && html`<${Mode} />`}<${Errands} hold=${hold} /><${Renew} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="nav-link" s=${24} /><span>Verbinden</span></button></div>
   </div></nav>`;
 }
@@ -328,7 +342,7 @@ function SearchSheet() {
   const list = [
     ...D().items.filter(i => t ? hit(i.title) || i.titles?.some(hit) || hit(Secs.scriptOf(i)) : i.state === 'work').sort((a, b) => hit(b.title) - hit(a.title)).map(i => ({ key: i.id, i, run: () => openVideo(i.id) })),
     ...D().channels.filter(c => t ? hit(c.name) || hit(PLATFORMS[c.p].name) || hit(c.handle || '') : c.open).map(c => ({ key: 'c' + c.id, c, run: () => { c.open = true; saveChannels(); go({ v: 'start' }, c.id); } })),
-    ...(t ? sectionsFor(S.tab).filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => go({ v: s[0] }, chan(S.tab) && !chan(S.tab).own || S.tab === 'neu' ? 'alle' : S.tab) })) : []),
+    ...(t ? sectionsNow().filter(s => hit(s[1])).map(s => ({ key: s[0], s, run: () => goSection(s[0]) })) : []),
   ].slice(0, 8);
   const keys = e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setK(x => (x + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % (list.length || 1)); }

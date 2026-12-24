@@ -104,9 +104,9 @@ function demoData() {
     }),
 
     ...[
-      ['teleporter', 'The Teleporter Kills You Every Time'], ['shadow', 'Your Life as a Shadow'], ['midnight', 'What If Everyone Forgot You at Midnight?'],
-      ['liars', 'The Town Where Nobody Can Lie'], ['mars', 'Your Life as the Second Person on Mars'],
-    ].map(([id, t], i) => long(id, t, { state: 'idea', cover: null, posts: [], tasks: tasksFor('long'), made: iso(addDays(TODAY, -i - 1)), ...(id === 'mars' && { from: 'r2' }) })),
+      ['teleporter', 'The Teleporter Kills You Every Time', 84, 'Jeder hat sofort eine Meinung, ob er noch derselbe wäre.'], ['shadow', 'Your Life as a Shadow', 58, 'Schönes Bild, aber die Frage dahinter ist noch offen.'], ['midnight', 'What If Everyone Forgot You at Midnight?', 77, 'Der Schrecken ist in einer Sekunde verstanden.'],
+      ['liars', 'The Town Where Nobody Can Lie', 71, 'Man denkt sofort an die eigene kleine Lüge von heute.'], ['mars', 'Your Life as the Second Person on Mars', 66, 'Der Zweite ist spannender als der Erste, das Thema ist aber oft erzählt.'],
+    ].map(([id, t, v, why], i) => long(id, t, { state: 'idea', cover: null, posts: [], tasks: tasksFor('long'), made: iso(addDays(TODAY, -i - 1)), pot: { v, why, at: +TODAY, by: 'engine' }, ...(id === 'mars' && { from: 'r2' }) })),
 
     // published: weeks ago, length, views, click rate, average share watched, subscribers per view
     ...[
