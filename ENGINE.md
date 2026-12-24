@@ -26,7 +26,7 @@ A dark frame (`--side`: tabs and sections) with a lighter page in it (`--paper`)
 Colour always means something:
 
 - The platform. `.on-yt`, `.on-tt` … (see `tintOf`) set `--tint` for the current section, lines and areas, and `--g1` to `--g3` for the light behind the page (`Glow`, only moved, at rest while the window is not in front). `Mark` and `Badge` draw the platforms, `Sign` the services, each in its own colours.
-- The guide on the left and the tab strip take a tone of the platform, the current section is a filled tile. Closed, the guide is 64 px of signs, it unfolds over the page (`useGuide` in `ui.js`), the page never moves.
+- The guide on the left and the tab strip take a tone of the platform, the current section is a filled tile. Closed, the guide is 64 px of signs, it unfolds over the page (`useGuide` in `ui.js`), the page never moves. The tone is only a breath of colour (7 %), close to the plain ground. The Z stands in the tab strip, as far up as anything can.
 - The step of a video, like the tracks of a song. `.st-idee`, `.st-skript` … set `--c`. `Asker` shows a step or a service in a circle.
 - How something stands: `--good` works, `--wait` waits for the person. Never colour alone, a word or a sign stands beside it.
 

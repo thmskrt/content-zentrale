@@ -277,7 +277,6 @@ function Guide() {
   const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id && S.tab !== 'neu' ? 'page' : null} onClick=${() => { const tab = S.tab === 'neu' ? 'alle' : S.tab; if (here().v === id) restoreScroll(0); else go({ v: id }, tab); }}>
     <${Icon} n=${ic} s=${24} /><span>${t}</span></button>`;
   return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-in">
-    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${50} follow /></button>
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
     ${list.map(btn)}
     <div class="g-end">${S.mode === 'demo' && html`<${Mode} />`}<${Errands} hold=${hold} /><${Renew} /><button class="g g-link" onClick=${() => MENU.connect()}><${Icon} n="nav-link" s=${24} /><span>Verbinden</span></button></div>

@@ -124,13 +124,13 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 #app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 0; --rail: 64px; }
 /* The guide: a bar of signs that unfolds over the page (useGuide in ui.js says when, data-open). Everything in it always lies where it lies when it is open, and is only uncovered:
    no sign ever moves, nothing is laid out anew. The ground slides, the rest is cut by clip-path, all with the same curve */
-.guide { --wide: 200px; --shut: calc(var(--wide) - var(--rail)); --go: .3s var(--ease); --rest: color-mix(in srgb, var(--ink) 76%, transparent); --tone: light-dark(color-mix(in srgb, var(--hue, var(--side)) 20%, var(--side)), color-mix(in srgb, var(--hue, var(--side)) 27%, var(--side))); position: relative; z-index: 10; min-height: 0; }
+.guide { --wide: 200px; --shut: calc(var(--wide) - var(--rail)); --go: .3s var(--ease); --rest: color-mix(in srgb, var(--ink) 76%, transparent); --tone: color-mix(in srgb, var(--hue, var(--side)) 7%, var(--side)); position: relative; z-index: 10; min-height: 0; }
 .guide[data-open] { --shut: 0px; --go: .36s var(--ease); }
 .g-tone { position: absolute; inset: 0 auto 0 0; width: var(--wide); translate: calc(var(--shut) * -1); color: var(--tone); background: currentcolor; transition: translate var(--go), color .25s; pointer-events: none; }
 .g-tone::before { content: ""; position: absolute; inset: 0; box-shadow: .5px 0 0 light-dark(rgb(0 0 0 / .14), rgb(255 255 255 / .16)), 10px 0 50px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .62)), 2px 0 10px light-dark(rgb(0 0 0 / .07), rgb(0 0 0 / .3)); opacity: 0; transition: opacity var(--go); } .guide[data-open] > .g-tone::before { opacity: 1; }
 /* where the frame of tabs and sections turns, the page has a round corner */
 .g-tone::after { content: ""; position: absolute; left: 100%; top: 0; width: 14px; height: 14px; border-top-left-radius: 14px; box-shadow: 0 0 0 14px currentcolor; clip-path: inset(0); }
-.g-in { position: absolute; inset: 0 auto 0 0; isolation: isolate; width: var(--wide); display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 10px; overflow: hidden auto; scrollbar-width: none; clip-path: inset(0 var(--shut) 0 0); transition: clip-path var(--go); }
+.g-in { position: absolute; inset: 0 auto 0 0; isolation: isolate; width: var(--wide); display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; overflow: hidden auto; scrollbar-width: none; clip-path: inset(0 var(--shut) 0 0); transition: clip-path var(--go); }
 .g { position: relative; isolation: isolate; display: flex; align-items: center; height: 48px; flex: none; border-radius: 14px; font-size: 15px; font-weight: 600; text-align: left; white-space: nowrap; color: var(--rest); transform-origin: 24px 50%; transition: color .2s; }
 .g > .ic { width: 24px; height: 24px; margin: 0 12px; } .g > span:not(.er-n) { margin-left: 4px; opacity: 0; translate: -8px; transition: opacity .12s, translate var(--go); } .guide[data-open] .g > span:not(.er-n) { opacity: 1; translate: none; transition: opacity .24s .05s, translate var(--go); }
 /* Where one is: a tile in the colour of the platform, on the house tab in that of the writing. The rim holds a light tile against light ground */
@@ -139,8 +139,6 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 .g::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: var(--ink); clip-path: inset(0 var(--shut) 0 0 round 14px); opacity: 0; transition: opacity .15s, clip-path var(--go); }
 .g:focus-visible { outline: none; } .g:focus-visible:focus-visible::before { right: var(--shut); clip-path: none; background: none; opacity: 1; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--tone); }
 /* The logo stands on the page itself, one piece of metal, in the light it throws a shadow */
-.g-logo { display: grid; place-content: center; width: 48px; height: 50px; margin-bottom: 6px; flex: none; border-radius: 14px; }
-@media (prefers-color-scheme: light) { .g-logo canvas { filter: drop-shadow(0 0 1px rgb(0 0 0 / .4)) drop-shadow(0 5px 7px rgb(0 0 0 / .22)); } }
 .g-end { position: sticky; bottom: -10px; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin: auto 0 -10px; padding-bottom: 10px; background: var(--tone); transition: background-color .25s; }
 .mode { display: flex; }
 .guide .mode { gap: 2px; margin-bottom: 4px; opacity: 0; pointer-events: none; transition: opacity .12s; } .guide[data-open] .mode { opacity: 1; pointer-events: auto; transition: opacity .24s .05s; }
@@ -550,7 +548,7 @@ body { user-select: none; cursor: default; } input, textarea, .script, .cut, .tb
 @media (hover: hover) { .er:hover { background: var(--fill); --on: var(--fill); } }
 @media (prefers-reduced-motion: reduce) { .er-n.busy::after { animation: turn 3s linear infinite !important; } }
 /* A low window keeps every section in reach */
-@media (max-height: 720px) { .g-in, .g-end { gap: 2px; } .g { height: 46px; } .g-logo { margin-bottom: 2px; } }
+@media (max-height: 720px) { .g-in, .g-end { gap: 2px; } .g { height: 46px; } }
 
 .phone .month-pop { width: 340px; } .phone .mo-days button { width: 43px; height: 42px; } .phone .month-pop input { height: 44px; } .phone .pop .pill.small { min-height: 44px; } .phone .month-pop header button { width: 44px; height: 44px; } .phone .tb .termin-b { min-height: 38px; } .phone .tbds .rail-in { grid-auto-columns: 90%; } .phone .tb:not(.v) { grid-template-columns: 124px minmax(0, 1fr); } .phone .tb-low .meta { font-size: 13px; }
 

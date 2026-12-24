@@ -103,6 +103,7 @@ function Strip() {
   useLayoutEffect(() => { row.current.ready = true; });
   useLayoutEffect(() => TabRow.inView(row.current), [S.tab]);
   return html`<div class="strip">
+    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${42} follow /></button>
     <div class="tabs" role="tablist" aria-label="Tabs" key=${S.mode + S.own.state} ref=${row} onKeyDown=${keys}>
       ${tabIds().map(id => html`<${Tab} key=${id} id=${id} c=${chan(id)} />`)}
     </div>

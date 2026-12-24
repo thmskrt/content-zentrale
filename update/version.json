@@ -1,11 +1,9 @@
 {
-  "version": "1.15.0",
+  "version": "1.15.1",
   "gen": 1,
-  "sha256": "4372f5ebb8439f7d7437957ff3d0e60a4803bfa479147db0ebed27585d0aec51",
+  "sha256": "444cd94eee04abbd1094d0c505ec0936a32afbae92de3d4efe2a6bb1e712d18d",
   "notes": [
-    "Die Seitenleiste zeigt nur noch Symbole und klappt auf, sobald du mit der Maus darauf gehst",
-    "Du siehst sofort, wo du bist: Die Leiste nimmt die Farbe der Plattform an",
-    "Neuer Knopf „Update“ über „Verbinden“",
-    "Profilbilder und Zahlen kommen viel öfter neu"
+    "Die Seitenleiste ist ruhiger: nur noch ein Hauch Farbe",
+    "Das Z steht jetzt ganz oben"
   ]
 }

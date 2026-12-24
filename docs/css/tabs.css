@@ -6,10 +6,12 @@
 #app, .tab.on { color: var(--ink); color-scheme: var(--page-scheme); }
 
 #strip { min-width: 0; }
-/* the tabs begin right behind the three lights of the window (x 18 to 70) */
-.strip { position: relative; isolation: isolate; display: flex; align-items: flex-end; height: 46px; padding: 0 8px 0 74px; color: light-dark(#55555a, #a5a5ab); -webkit-app-region: drag; }
+/* The Z lies as far up as anything can: right behind the three lights of the window (x 18 to 70). In full screen there are none, so it stands in the corner, on the axis of the signs below it */
+.strip { position: relative; isolation: isolate; display: flex; align-items: flex-end; height: 46px; padding: 0 8px 0 80px; color: light-dark(#55555a, #a5a5ab); -webkit-app-region: drag; }
 /* one frame with the guide: its colour runs out along the tabs. As far as the guide unfolds it is the same */
-.strip::before { content: ""; position: absolute; z-index: -1; inset: 0; background: light-dark(color-mix(in srgb, var(--hue, var(--side)) 20%, var(--side)), color-mix(in srgb, var(--hue, var(--side)) 27%, var(--side))); mask-image: linear-gradient(90deg, #000 220px, transparent min(100%, 900px)); transition: background-color .25s; pointer-events: none; }
+.strip::before { content: ""; position: absolute; z-index: -1; inset: 0; background: color-mix(in srgb, var(--hue, var(--side)) 7%, var(--side)); mask-image: linear-gradient(90deg, #000 220px, transparent min(100%, 900px)); transition: background-color .25s; pointer-events: none; }
+.g-logo { flex: none; align-self: center; display: grid; place-content: center; width: 46px; height: 46px; border-radius: 12px; } .full .strip { padding-left: 9px; } .full .g-logo { margin-right: 4px; }
+@media (prefers-color-scheme: light) { .g-logo canvas { filter: drop-shadow(0 0 1px rgb(0 0 0 / .4)) drop-shadow(0 3px 5px rgb(0 0 0 / .2)); } }
 .strip button, .tab { -webkit-app-region: no-drag; } .strip :focus-visible { outline-offset: -2px; }
 
 .tabs { display: flex; min-width: 0; height: 100%; padding: 8px 10px 0; overflow: auto hidden; scrollbar-width: none; }
