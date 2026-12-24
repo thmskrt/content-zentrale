@@ -1,9 +1,8 @@
 {
-  "version": "1.15.5",
+  "version": "1.15.6",
   "gen": 1,
-  "sha256": "13c53eebcbfe789d84510fe568d6cc8fda801dd7ff529e4f4ae8564a4836c777",
+  "sha256": "0ae7dde9c76f9944f8e9f8a33994f086b003b9ba8b8314904a1840cdb8ce5d3f",
   "notes": [
-    "Größere Symbole, größerer Text und größeres Z in der Seitenleiste",
-    "Das eingeprägte Logo liegt in der Mitte und ist kaum noch zu sehen"
+    "Das Z oben links ist deutlich größer"
   ]
 }
