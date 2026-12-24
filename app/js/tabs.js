@@ -3,7 +3,7 @@
 
 const tabIds = () => ['alle', ...openTabs().map(c => c.id), ...(S.tab === 'neu' ? ['neu'] : [])];
 // Another tab always begins on its first page, Create or Start, wherever one was in it before
-const visit = id => go({ v: 'start' }, id);
+const visit = id => go({ v: 'start', shelf: null }, id);
 const stepTab = d => { const l = tabIds(), id = l[(l.indexOf(S.tab) + d + l.length) % l.length]; if (id !== S.tab) visit(id); };
 
 // A channel that opens gets its tab at the end of the row, one that already has a tab stays where it is

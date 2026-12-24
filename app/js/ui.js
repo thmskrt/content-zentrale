@@ -280,7 +280,7 @@ const sectionsNow = () => SECTIONS.filter(s => s[0] !== 'engine' || canEngine())
 // Which of them one is in. Create is the tab of an own channel, nobody else's channel is a section
 let lastOwn = null; // the own channel one was at last, Create leads back there
 const sectionNow = () => { const c = chan(S.tab), h = here(), v = h.v === 'video' ? h.back || 'start' : h.v; if (c?.own) lastOwn = c.id; return S.tab === 'neu' || (c && !c.own) ? null : c ? 'make' : v; };
-const goSection = id => id === 'make' ? go({ v: 'start' }, (ownOpen().find(c => c.id === (chan(S.tab)?.own ? S.tab : lastOwn)) || ownOpen()[0])?.id || 'neu') : go({ v: id }, 'alle');
+const goSection = id => id === 'make' ? go({ v: 'start', shelf: null }, (ownOpen().find(c => c.id === (chan(S.tab)?.own ? S.tab : lastOwn)) || ownOpen()[0])?.id || 'neu') : go({ v: id }, 'alle');
 // The guide is a narrow bar of signs. It unfolds over the page while the mouse is on it, while one walks through it with the Tab key, and as long as the list of errands hangs on it.
 // Passing across does not open it, and leaving for a moment does not close it. All movement is in app.css and can turn round at any point, here is only decided whether
 function useGuide() {
@@ -299,7 +299,7 @@ function useGuide() {
 }
 function Guide() {
   const v = sectionNow(), [ref, hold] = useGuide();
-  const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id ? 'page' : null} onClick=${() => { if (v === id && here().v !== 'video') restoreScroll(0); else goSection(id); }}>
+  const btn = ([id, t, , ic]) => html`<button key=${id} class="g" aria-current=${v === id ? 'page' : null} onClick=${() => { if (v === id && here().v !== 'video' && !here().shelf) restoreScroll(0); else goSection(id); }}>
     <${Icon} n=${ic} s=${24} /><span>${t}</span></button>`;
   return html`<nav class=${'guide' + tintOf()} aria-label="Bereiche" ref=${ref}><i class="g-tone" aria-hidden="true" /><div class="g-lights" aria-hidden="true">${lights()}</div><div class="g-in">
     <${Lens} pick='[aria-current="page"]' at=${S.tab + v} />
