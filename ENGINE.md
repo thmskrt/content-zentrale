@@ -21,7 +21,7 @@ All scripts of the page share one global scope. Give names that nobody else has,
 
 ## How it looks
 
-A dark frame (`--side`: tabs and sections) with a lighter page in it (`--paper`). The typeface is the device's own, San Francisco, through `--font`; nothing is loaded for it, and voices are told apart by size and weight. One material, the metal of the logo, for the next step. The ball (`--ball`) marks where something stands: today, the step one is at, the end of a curve.
+A dark frame (`--side`: tabs and sections) with a lighter page in it (`--paper`). The typeface is the device's own, San Francisco, through `--font`; nothing is loaded for it, and voices are told apart by size and weight. One material, the metal of the logo, for the next step. The ball (`--ball`) marks where something stands: the step one is at, the end of a curve.
 
 Colour always means something:
 
@@ -36,6 +36,7 @@ Colour always means something:
 - Surfaces: `--plate` with `--edge` (a card), `--well` (a field on a card), `--float` with `--float-edge` (small windows), `.lit` (ground with a light that follows the pointer, only for the one large card). Never give a `select` its own `background`, its arrow is in there.
 - One corner for everything: `border-radius: var(--r)`, with the continuous corner of Apple (`corner-shape`, set once for everything in `app.css`). No other radius, also no capsules. Really round are only faces, dots, the ball and spinners (`border-radius: 50%; corner-shape: round`), and bars thinner than 6 px keep 3 px.
 - The sections on the left are always the same. Plan, Analyse, Radar and Engine exist once, for all channels, and live in the house (`S.tab === 'alle'`, `placeOf` in `store.js`). The tab of an own channel is its Create page, the tab of a watched one its videos.
+- Plan is one month for all own channels (`Plan` in `views.js`, `plan.css`): the places of a video on the same day are one entry. Analyse is one page, the channel it shows is `here().ch` (null: all). `go({ v: 'analyse' }, id)` leads there from anywhere, `go({ v: 'analyse', ch: null }, 'alle')` to all of them.
 - Movement only by `translate`, `scale`, `opacity` or `element.animate`, no `filter` on anything large or moving. A variable that changes while something moves is registered with `inherits: false`.
 
 ## The entry (`data.js`, travels to the iPhone)

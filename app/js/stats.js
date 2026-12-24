@@ -157,7 +157,7 @@ function DeepClip({ c, v, many }) {
 /* ---------- his own channel ---------- */
 
 function Viewers({ c }) {
-  const n = here().range ?? 28, on = S.mode === 'own' && c?.p === 'yt' && isLive(c) && live.days.length > 0, { d, no } = useDetail(null, n, on); if (!on || (!d && !no)) return null;
+  const n = here().range ?? 30, on = S.mode === 'own' && c?.p === 'yt' && isLive(c) && live.days.length > 0, { d, no } = useDetail(null, n, on); if (!on || (!d && !no)) return null;
   return html`<section class="block deep"><header class="block-head"><h2>Wer zuschaut</h2><p>${n ? `Die letzten ${n} Tage` : 'Seit Beginn'}, alle Videos zusammen.</p></header>${d ? html`<${Origins} d=${d} />` : html`<p class="hint">${no}</p>`}</section>`;
 }
 
