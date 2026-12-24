@@ -67,7 +67,15 @@ class Agent {
     if (c.messages.at(-1)?.error) c.messages.pop(); c.messages.push({ id: newId(), who: 'ich', at: now, text: t }); this.go(c, model, here, effort); return c.id;
   }
   // The same question once more, after something went wrong or was stopped before a word came
-  again(id, { model, effort, here } = {}) { const c = this.chat(id); if (this.runs.has(id) || !known(model)) return; while (c.messages.at(-1)?.who === 'claude') { const m = c.messages.at(-1); if (!m.error && !m.stopped) return; c.messages.pop(); } if (c.messages.length) this.go(c, model, here, effort); }
+  // whole: also when the answer was fine and the person wants another one
+  again(id, { model, effort, here, whole } = {}) { const c = this.chat(id); if (this.runs.has(id) || !known(model)) return; if (whole) this.back(c); while (c.messages.at(-1)?.who === 'claude') { const m = c.messages.at(-1); if (!m.error && !m.stopped) return; c.messages.pop(); } if (c.messages.length) this.go(c, model, here, effort); }
+  // Takes the last answer away, unless something of it already counts
+  back(c) { const m = c.messages.at(-1); if (m?.who !== 'claude') return; if (m.actions?.some(a => a.state === 'taken')) throw new Error('Aus dieser Antwort hast du schon etwas übernommen.'); c.messages.pop(); }
+  // The person puts their last message differently, and what came after it is gone
+  edit(id, x = {}) {
+    const c = this.chat(id), was = [...c.messages]; if (this.runs.has(id)) throw new Error('Claude antwortet noch.'); if (!String(x.text || '').trim()) throw new Error('Schreib zuerst etwas hin.');
+    this.back(c); if (c.messages.at(-1)?.who === 'ich') c.messages.pop(); try { return this.send(id, x); } catch (e) { c.messages = was; throw e; }
+  }
   stop(id) { this.runs.get(id)?.stop.abort(); }
   go(c, model, here, effort) { Object.assign(c, { model, at: this.host.clock() }); this.runs.set(c.id, { stop: new AbortController(), text: '' }); this.put(c); this.run(c, model, here, EFFORTS.includes(effort) ? effort : 'medium').catch(e => console.error(e)); }
 
@@ -199,7 +207,7 @@ class Agent {
   // Whether an address stands in one of the answers, only then does it open in the browser (main.js)
   said(url) { try { const u = new URL(url); if (u.protocol !== 'https:' || u.username || u.password) return false; } catch { return false; } return [...this.chats.values()].some(c => c.messages.some(m => m.who === 'claude' && m.text.includes(url))); }
   asks = {
-    all: () => this.all(), get: id => this.shown(this.chat(id)), send: (id, x) => this.send(id, x), again: (id, x) => this.again(id, x), stop: id => this.stop(id),
+    all: () => this.all(), get: id => this.shown(this.chat(id)), send: (id, x) => this.send(id, x), again: (id, x) => this.again(id, x), edit: (id, x) => this.edit(id, x), stop: id => this.stop(id),
     take: (id, mid, aid, tasks) => this.take(id, mid, aid, tasks), drop: (id, mid, aid) => this.drop(id, mid, aid), undo: (id, mid, aid) => this.undo(id, mid, aid),
     name: (id, title) => { const c = this.chat(id), t = short(title, 80); if (t) Object.assign(c, { title: t, named: true }); this.put(c); },
     move: (id, project) => { const c = this.chat(id); c.project = this.project(project)?.id || null; this.put(c); },

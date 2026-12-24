@@ -1,8 +1,8 @@
 {
-  "version": "1.16.3",
+  "version": "1.17.0",
   "gen": 1,
-  "sha256": "9246d45f16423ce81552317aaace6456e20079502f8f7fccae40aad36aeb9d3a",
+  "sha256": "995b11ff5cd90b87c15532b6a897a16b70342bfcfbc11e117e95b09f0ff7d6d3",
   "notes": [
-    "Im Chat steht jetzt die Version der Modelle, und ältere Modelle sind wählbar."
+    "Der Chat sieht jetzt aus wie Claude, auch im Dunkeln. Antworten kopieren oder neu schreiben lassen, die letzte Nachricht ändern."
   ]
 }

@@ -113,7 +113,7 @@ class Engine {
       // Shows the folder of a video, or one file in it, in Finder
       show: (id, file) => { const i = this.item(id); if (!i) return; this.show(file && this.folder.has(i, file) ? this.folder.path(i, file) : this.folder.make(i), !!file); },
     },
-    agent: Object.fromEntries(['all', 'get', 'send', 'again', 'stop', 'take', 'drop', 'undo', 'name', 'move', 'remove', 'project', 'dropProject', 'find'].map(k => [k, (...a) => this.agent.asks[k](...a)])),
+    agent: Object.fromEntries(['all', 'get', 'send', 'again', 'edit', 'stop', 'take', 'drop', 'undo', 'name', 'move', 'remove', 'project', 'dropProject', 'find'].map(k => [k, (...a) => this.agent.asks[k](...a)])),
     chat: { send: (...a) => this.chats.send(...a), take: (...a) => this.chats.take(...a), drop: (...a) => this.chats.drop(...a) },
     studio: Object.fromEntries(['ready', 'say', 'write', 'done', 'fail'].map(t => [t, (...a) => this.studio.answer(t, ...a)])),
   };

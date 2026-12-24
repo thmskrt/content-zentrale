@@ -5,6 +5,8 @@ Object.assign(ICONS, {
   'side-panel': 'M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM40,56H80V200H40ZM216,200H96V56H216V200Z',
   'side-panel-fill': 'M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H88V56H216V200Z',
   'note-pencil': 'M229.66,58.34l-32-32a8,8,0,0,0-11.32,0l-96,96A8,8,0,0,0,88,128v32a8,8,0,0,0,8,8h32a8,8,0,0,0,5.66-2.34l96-96A8,8,0,0,0,229.66,58.34ZM124.69,152H104V131.31l64-64L188.69,88ZM200,76.69,179.31,56,192,43.31,212.69,64ZM224,128v80a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32h80a8,8,0,0,1,0,16H48V208H208V128a8,8,0,0,1,16,0Z',
+  'copy': 'M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z',
+  'arrow-clockwise': 'M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z',
   'dots-three': 'M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z',
   'folder-simple': 'M216,72H130.67L102.93,51.2a16.12,16.12,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V200a16,16,0,0,0,16,16H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72Zm0,128H40V64H93.33L123.2,86.4A8,8,0,0,0,128,88h88Z',
   'folder-simple-plus': 'M216,72H130.67L102.93,51.2a16.12,16.12,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V200a16,16,0,0,0,16,16H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72Zm0,128H40V64H93.33L123.2,86.4A8,8,0,0,0,128,88h88Zm-56-56a8,8,0,0,1-8,8H136v16a8,8,0,0,1-16,0V152H104a8,8,0,0,1,0-16h16V120a8,8,0,0,1,16,0v16h16A8,8,0,0,1,160,144Z',
@@ -14,10 +16,10 @@ const Agent = (() => {
   const { useMemo } = htmPreact, WIDE = 380, MIN = 320, MAX = 560, PAGE = 720, NARROW = 1100; // PAGE: what the page keeps at least, NARROW: below that the column lies over it
   const kept = (() => { try { return JSON.parse(localStorage.agent) || {}; } catch { return {}; } })();
   // open: beside the page, remembered. over: above it in a narrow window, only for now. view: 'chat', 'list' or { project }
-  const A = { open: kept.open !== false, over: false, width: kept.width || WIDE, model: kept.model || null, effort: kept.effort || null, chat: kept.chat || null, view: 'chat', chats: [], projects: [], data: {}, live: {}, text: {}, into: null, asked: false, hits: null, q: '' };
+  const A = { open: kept.open !== false, over: false, width: kept.width || WIDE, model: kept.model || null, effort: kept.effort || null, chat: kept.chat || null, view: 'chat', chats: [], projects: [], data: {}, live: {}, text: {}, into: null, asked: false, hits: null, q: '', edit: null, blind: null }; // edit: the message that is being put differently. blind: the video that shall not go along
   const keep = () => { try { localStorage.agent = JSON.stringify({ open: A.open, width: A.width, model: A.model, effort: A.effort, chat: A.chat }); } catch { /* then not */ } };
   const narrow = () => innerWidth < NARROW, shows = () => !S.phone && !S.gate && (narrow() ? A.over : A.open);
-  const ask = (what, ...a) => engine('agent', what, ...a), does = (what, ...a) => ask(what, ...a).catch(e => toast(saidBy(e))), view = () => { const h = here(); return { tab: S.tab, v: h.v, id: h.id, step: h.step }; };
+  const ask = (what, ...a) => engine('agent', what, ...a), does = (what, ...a) => ask(what, ...a).catch(e => toast(saidBy(e))), view = () => { const h = here(); return { tab: S.tab, v: h.v === 'video' && A.blind === h.id ? null : h.v, id: h.id, step: h.step }; };
 
   /* ---------- the place beside the page ---------- */
 
@@ -119,7 +121,7 @@ const Agent = (() => {
   /* ---------- moving about ---------- */
 
   const read = id => ask('get', id).then(c => { A.data[id] = c; if (c.live != null) A.live[id] = c.live; paint(); }, () => { delete A.data[id]; if (A.chat === id) { A.chat = null; keep(); } paint(); });
-  function open(id, into = null) { Object.assign(A, { chat: id, view: 'chat', into: id ? null : into }); keep(); if (id && !A.data[id]) read(id); paint(); document.getElementById('agent-in')?.focus({ preventScroll: true }); }
+  function open(id, into = null) { Object.assign(A, { edit: null, chat: id, view: 'chat', into: id ? null : into }); keep(); if (id && !A.data[id]) read(id); paint(); document.getElementById('agent-in')?.focus({ preventScroll: true }); }
   const key = () => A.chat || 'neu';
   async function send(text = A.text[key()] || '') {
     const t = text.trim(), k = key(), m = model(); if (!t || !m || A.data[A.chat]?.live != null || A.sending) return;
@@ -136,34 +138,61 @@ const Agent = (() => {
     const e = m.error, fix = ['login', 'money', 'limit', 'quota'].includes(e.kind) && e.service, on = S.engine[e.service]?.on;
     return html`<div class="ag-bad" role="alert"><p>${e.text}</p>${m === c.messages.at(-1) && html`<footer>${fix && html`<button class="pill small" onClick=${() => openSheet({ type: 'connect', p: e.service })}>${e.kind === 'login' && !on ? 'Verbinden' : 'Beheben'}</button>`}<${Again} c=${c} /></footer>`}</div>`;
   }
-  const Again = ({ c }) => model() && html`<button class="pill small ghost" onClick=${() => does('again', c.id, { model: model(), effort: effort()[0], here: view() })}>Noch einmal</button>`;
+  const how = () => ({ model: model(), effort: effort()[0], here: view() }), again = (c, whole) => does('again', c.id, { ...how(), whole });
+  const Again = ({ c }) => model() && html`<button class="pill small ghost" onClick=${() => again(c)}>Noch einmal</button>`;
+  // Claude's sign, or Google's when it answers
+  const Spark = ({ s, busy }) => html`<span class=${'ag-spark' + (busy ? ' busy' : '')}><${Sign} p=${model() === 'gemini' ? 'gemini' : 'claude'} s=${s} /></span>`;
+  const Bit = ({ n, label, onClick }) => html`<button type="button" class="ag-bit" aria-label=${label} title=${label} onClick=${onClick}><${Icon} n=${n} s=${16} /></button>`;
+  function Copied({ text }) {
+    const [did, set] = useState(false), t = useRef(); useEffect(() => () => clearTimeout(t.current), []);
+    return html`<${Bit} n=${did ? 'check' : 'copy'} label=${did ? 'Kopiert' : 'Kopieren'} onClick=${() => zentrale.copy(text).then(() => { set(true); clearTimeout(t.current); t.current = setTimeout(() => set(false), 1600); }, say)} />`;
+  }
+  // The person's last message, open to be put differently
+  function Rewrite({ c, m }) {
+    const [t, set] = useState(m.text), ref = useRef(), end = () => { A.edit = null; paint(); document.getElementById('agent-in')?.focus({ preventScroll: true }); };
+    const go = e => { e?.preventDefault(); if (t.trim()) ask('edit', c.id, { text: t, ...how() }).then(end, x => toast(saidBy(x))); };
+    useLayoutEffect(() => { const e = ref.current; e.focus(); e.setSelectionRange(e.value.length, e.value.length); }, []);
+    return html`<form class="ag-in ag-re" onSubmit=${go}><label class="sr" for="agent-re">Nachricht ändern</label><textarea id="agent-re" ref=${ref} rows="1" maxlength="8000" value=${t} onInput=${e => set(e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) go(e); }} />
+      <footer><button type="button" class="pill small ghost" onClick=${end}>Abbrechen</button><button class="pill small" disabled=${!t.trim()}>Senden</button></footer></form>`;
+  }
+  // How long it has been thinking, once that is worth saying
+  function Thinks({ c }) {
+    const [, tick] = useState(0), s = Math.round((Date.now() - c.at) / 1000); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, []);
+    return html`<p class="thinks" role="status"><${Spark} s=${22} busy /><span>Denkt nach</span>${s > 3 && html`<span aria-hidden="true">${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`}</span>`}</p>`;
+  }
+  // Whether the last exchange can still be done differently: not while it answers, and not when something of it already counts
+  const loose = c => c.live == null && model() && !c.messages.at(-1)?.actions?.some(a => a.state === 'taken');
   function Said({ c, m, before }) {
-    if (m.who === 'ich') return html`<article class="ag-me"><p>${m.text}</p></article>`;
+    const last = m === c.messages.at(-1);
+    if (m.who === 'ich') return A.edit === m.id ? html`<${Rewrite} c=${c} m=${m} />` : html`<article class="ag-me"><p>${m.text}</p><footer class="ag-foot"><time>${fTime(m.at)}</time>${m === c.messages.findLast(x => x.who === 'ich') && loose(c) && html`<${Bit} n="pencil-simple" label="Ändern" onClick=${() => { A.edit = m.id; paint(); }} />`}<${Copied} text=${m.text} /></footer></article>`;
     if (m.error) return html`<${Fault} c=${c} m=${m} />`;
     return html`<article class="ag-it">${m.text && html`<div class="ag-md"><${Written} text=${m.text} /></div>`}
       ${m.actions?.map(a => html`<${Proposal} key=${a.id} c=${c} m=${m} a=${a} />`)}${m.lost > 0 && html`<p class="ag-low">${m.lost > 1 ? `${m.lost} Vorschläge passten nicht und sind weggefallen.` : 'Ein Vorschlag passte nicht und ist weggefallen.'}</p>`}
-      ${m.stopped ? html`<footer class="ag-end"><span>Angehalten</span>${m === c.messages.at(-1) && html`<${Again} c=${c} />`}</footer>` : m.by && before && before !== m.by && html`<p class="ag-low">${m.by}</p>`}</article>`;
+      ${m.stopped ? html`<footer class="ag-end"><span>Angehalten</span>${last && html`<${Again} c=${c} />`}</footer>` : html`<footer class=${'ag-foot' + (last || before && before !== m.by ? ' stay' : '')}><${Copied} text=${m.text} />${last && loose(c) && html`<${Bit} n="arrow-clockwise" label="Neu antworten" onClick=${() => again(c, true)} />`}<span>${(m.by || '').replace(/^Claude /, '')}</span></footer>`}</article>`;
   }
-  // What one could ask, from where one is
+  // What one could ask, from where one is, each with a sign
   function hints() {
-    const i = here().v === 'video' && item(here().id); if (i) return i.state === 'online' ? ['Was lerne ich aus diesem Video?', 'Welche Idee passt als Nächstes?'] : ['Finde einen stärkeren Titel', 'Was fehlt diesem Video noch?'];
-    const own = D().items.filter(i => i.state !== 'online'); if (sectionNow() === 'plan') return ['Verteile meine Ideen auf die nächsten Wochen', 'Ist mein Plan zu schaffen?']; if (sectionNow() === 'analyse') return ['Wie laufen meine Kanäle?', 'Was sollte ich ändern?'];
-    return own.length ? ['Woran soll ich heute arbeiten?', 'Schlag mir drei neue Ideen vor'] : ['Schlag mir drei Ideen vor', 'Womit fange ich an?'];
+    const i = here().v === 'video' && item(here().id); if (i) return i.state === 'online' ? [['chart-line-up', 'Was lerne ich aus diesem Video?'], ['lightbulb', 'Welche Idee passt als Nächstes?']] : [['pencil-simple', 'Finde einen stärkeren Titel'], ['list-checks', 'Was fehlt diesem Video noch?']];
+    const own = D().items.filter(i => i.state !== 'online'); if (sectionNow() === 'plan') return [['calendar-blank', 'Verteile meine Ideen auf die nächsten Wochen'], ['list-checks', 'Ist mein Plan zu schaffen?']]; if (sectionNow() === 'analyse') return [['chart-line-up', 'Wie laufen meine Kanäle?'], ['magic-wand', 'Was sollte ich ändern?']];
+    return own.length ? [['list-checks', 'Woran soll ich heute arbeiten?'], ['lightbulb', 'Schlag mir drei neue Ideen vor'], ['calendar-blank', 'Ist mein Plan zu schaffen?']] : [['lightbulb', 'Schlag mir drei Ideen vor'], ['list-checks', 'Womit fange ich an?']];
   }
   function Talk({ c }) {
-    const box = useRef(), low = useRef(true), n = c.messages.length, live = c.live != null ? A.live[c.id] || '' : null, waits = live == null && c.messages.at(-1)?.who === 'ich'; let by = null;
+    const box = useRef(), low = useRef(true), [far, setFar] = useState(false), n = c.messages.length, live = c.live != null ? A.live[c.id] || '' : null, waits = live == null && c.messages.at(-1)?.who === 'ich'; let by = null;
+    useEffect(() => { const e = box.current, o = new ResizeObserver(() => { if (low.current) e.scrollTop = e.scrollHeight; }); o.observe(e); return () => o.disconnect(); }, []); // the field below it grows and shrinks
     useLayoutEffect(() => { low.current = true; }, [c.id, n]);
     useLayoutEffect(() => { const e = box.current; if (low.current) e.scrollTop = e.scrollHeight; }, [c.id, n, live]);
-    return html`<div class="ag-talk" ref=${box} tabindex="-1" onScroll=${e => { const x = e.currentTarget; low.current = x.scrollHeight - x.scrollTop - x.clientHeight < 40; }}>
+    return html`<div class="ag-stage"><div class="ag-talk" ref=${box} tabindex="-1" onScroll=${e => { const x = e.currentTarget; const d = x.scrollHeight - x.scrollTop - x.clientHeight; low.current = d < 40; setFar(d > 160); }}>
       ${c.messages.map(m => { const was = by; if (m.by) by = m.by; return html`<${Said} key=${m.id} c=${c} m=${m} before=${was} />`; })}
-      ${live != null && (live ? html`<article class="ag-it" aria-busy="true"><div class="ag-md"><${Written} text=${live} /></div></article>` : html`<p class="thinks" role="status"><i /><span>Denkt nach</span></p>`)}
-      ${waits && html`<div class="ag-end"><span>Keine Antwort bekommen</span><${Again} c=${c} /></div>`}</div>`;
+      ${live != null && (live ? html`<article class="ag-it" aria-busy="true"><div class="ag-md"><${Written} text=${live} /></div><${Spark} s=${20} busy /></article>` : html`<${Thinks} c=${c} />`)}
+      ${waits && html`<div class="ag-end"><span>Keine Antwort bekommen</span><${Again} c=${c} /></div>`}</div>
+      ${far && html`<button type="button" class="ag-down" aria-label="Zum Ende" title="Zum Ende" onClick=${() => box.current.scrollTo({ top: box.current.scrollHeight, behavior: calm.matches ? 'auto' : 'smooth' })}><${Icon} n="arrow-down" s=${17} /></button>`}</div>`;
   }
   function Box() {
-    const k = key(), text = A.text[k] || '', busy = A.data[A.chat]?.live != null;
+    const k = key(), text = A.text[k] || '', busy = A.data[A.chat]?.live != null, i = here().v === 'video' && item(here().id), off = i && A.blind === i.id;
     return html`<form class="ag-in" onSubmit=${e => { e.preventDefault(); busy ? does('stop', A.chat) : send(); }}><label class="sr" for="agent-in">Nachricht an ${who()}</label>
-      <textarea id="agent-in" rows="1" maxlength="8000" placeholder=${A.chat ? 'Antworten' : 'Frag, was du willst'} value=${text} onInput=${e => { A.text[k] = e.currentTarget.value; paint(); }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } }} />
-      <footer><${Models} />${busy ? html`<button class="round light" aria-label="Anhalten" title="Anhalten"><${Icon} n="stop-fill" s=${14} /></button>` : html`<button class="round light" aria-label="Senden" title="Senden" disabled=${!text.trim()}><${Icon} n="arrow-up" s=${18} /></button>`}</footer></form>`;
+      ${i && html`<button type="button" class="ag-sees" aria-pressed=${!off} title=${off ? 'Wieder mitgeben' : `${who()} liest dieses Video mit. Klicken, um es wegzulassen`} onClick=${() => { A.blind = off ? null : i.id; paint(); }}><${Icon} n=${off ? 'plus' : 'eye'} s=${14} /><span>${i.title || 'Ohne Titel'}</span></button>`}
+      <textarea id="agent-in" rows="1" maxlength="8000" placeholder=${A.chat ? 'Antworten' : 'Wie kann ich dir helfen?'} value=${text} onInput=${e => { A.text[k] = e.currentTarget.value; paint(); }} onKeyDown=${e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) send(); } const c = A.data[A.chat], m = c?.messages.findLast(x => x.who === 'ich'); if (e.key === 'ArrowUp' && !text && m && loose(c)) { e.preventDefault(); A.edit = m.id; paint(); } }} />
+      <footer><${Models} />${busy ? html`<button class="round ag-go" aria-label="Anhalten" title="Anhalten"><${Icon} n="stop-fill" s=${14} /></button>` : html`<button class="round ag-go" aria-label="Senden" title="Senden" disabled=${!text.trim()}><${Icon} n="arrow-up" s=${18} /></button>`}</footer></form>`;
   }
   const Missing = () => html`<div class="ag-off"><p>Verbinde dein Claude-Abo, dann kannst du hier mit Claude über alles reden, was in der Zentrale steht.</p><button class="pill small" onClick=${() => openSheet({ type: 'connect', p: 'abo' })}>Verbinden</button></div>`;
 
@@ -181,18 +210,21 @@ const Agent = (() => {
       ${open && html`<${Pop} by=${by} label="Gespräch" cls="ag-pop" onClose=${() => close()}><div role="menu"><button type="button" role="menuitem" data-first onClick=${() => { close(); onName(); }}><${Icon} n="pencil-simple" s=${17} />Umbenennen</button><button type="button" role="menuitem" onClick=${() => { close(); remove(c); }}><${Icon} n="trash" s=${17} />Löschen</button></div>
         <div role="menu"><p>Projekt</p>${A.projects.map(p => html`<button type="button" role="menuitemradio" key=${p.id} aria-checked=${p.id === here} onClick=${() => to(p.id === here ? null : p.id)}><${Icon} n="folder-simple" s=${17} /><span>${p.name}</span>${p.id === here && html`<${Icon} n="check" s=${16} />`}</button>`)}<button type="button" role="menuitem" onClick=${() => { close(); ask('project', null, {}).then(p => does('move', c.id, p).then(() => project(p, true))); }}><${Icon} n="folder-simple-plus" s=${17} />Neues Projekt</button></div></${Pop}>`}</span>`;
   }
+  const greets = () => { const h = new Date().getHours(); return h < 5 ? 'Noch wach?' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend'; }, lately = c => dayDiff(c.at) === 0 ? fTime(c.at) : dayDiff(c.at) === -1 ? 'Gestern' : fShort(c.at);
   function ChatView() {
-    const c = A.chat && A.data[A.chat], [edit, setEdit] = useState(false), p = A.projects.find(p => p.id === (c ? A.chats.find(x => x.id === c.id)?.project : A.into)), any = choice().length > 0; useEffect(() => setEdit(false), [A.chat]);
+    const c = A.chat && A.data[A.chat], [edit, setEdit] = useState(false), p = A.projects.find(p => p.id === (c ? A.chats.find(x => x.id === c.id)?.project : A.into)), any = choice().length > 0, late = c || A.chat ? [] : A.chats.filter(x => !p || x.project === p.id).slice(0, 3); useEffect(() => setEdit(false), [A.chat]);
     return html`<header class="ag-head"><${Sq} n="clock-counter-clockwise" label="Alle Gespräche" onClick=${() => { A.view = 'list'; paint(); }} />
         <div class="ag-title">${c ? html`<${Name} value=${c.title} label="Name des Gesprächs" edit=${edit} onDone=${() => setEdit(false)} onSet=${t => does('name', c.id, t)} />${!edit && html`<h2 title=${c.title} onDblClick=${() => setEdit(true)}>${c.title}</h2>`}` : html`<h2>${who()}</h2>`}${p && html`<button type="button" onClick=${() => project(p.id)}>${p.name}</button>`}</div>
         ${c && html`<${Sq} n="note-pencil" label="Neues Gespräch" onClick=${() => open(null, p?.id)} /><${More} c=${c} onName=${() => setEdit(true)} />`}<${Shut} /></header>
-      ${c ? html`<${Talk} c=${c} />` : html`<div class="ag-new">${any && !A.chat && html`<h3>${p ? 'Worum geht es?' : 'Was hast du vor?'}</h3><p>${who()} kennt deine Kanäle, Ideen und Termine und sieht, welche Seite offen ist.</p><ul>${hints().map(t => html`<li key=${t}><button type="button" onClick=${() => send(t)}>${t}</button></li>`)}</ul>`}</div>`}
+      ${c ? html`<${Talk} c=${c} />` : html`<div class="ag-new">${any && !A.chat && html`<div class="ag-hello"><${Spark} s=${38} /><h3>${p ? `Worum geht es bei ${p.name}?` : greets()}</h3><p>${who()} kennt deine Kanäle, Ideen und Termine.</p></div>
+        ${late.length > 0 && html`<section class="ag-late"><h4>Zuletzt</h4><ul>${late.map(c => html`<li key=${c.id}><button type="button" onClick=${() => open(c.id)}><${Icon} n="chat-circle" s=${17} /><span>${c.title}</span><time>${lately(c)}</time></button></li>`)}</ul></section>`}
+        <ul class="ag-hints">${hints().map(([n, t]) => html`<li key=${t}><button type="button" onClick=${() => send(t)}><${Icon} n=${n} s=${17} /><span>${t}</span></button></li>`)}</ul>`}</div>`}
       ${any ? html`<${Box} />` : html`<${Missing} />`}`;
   }
 
   /* ---------- all chats, and projects ---------- */
 
-  const Row = ({ c, name }) => html`<li><button type="button" class="ag-row" onClick=${() => open(c.id)}><b>${c.title}</b><span>${c.busy ? 'Antwortet' : [dayDiff(c.at) === 0 ? fTime(c.at) : dayDiff(c.at) === -1 ? 'Gestern' : fShort(c.at), name].filter(Boolean).join(', ')}</span></button><button type="button" class="ag-b" aria-label=${`„${c.title}“ löschen`} title="Löschen" onClick=${() => remove(c)}><${Icon} n="trash" s=${17} /></button></li>`;
+  const Row = ({ c, name }) => html`<li><button type="button" class="ag-row" onClick=${() => open(c.id)}><b>${c.title}</b><span>${c.busy ? 'Antwortet' : [lately(c), name].filter(Boolean).join(', ')}</span></button><button type="button" class="ag-b" aria-label=${`„${c.title}“ löschen`} title="Löschen" onClick=${() => remove(c)}><${Icon} n="trash" s=${17} /></button></li>`;
   const project = (id, fresh) => { A.view = { project: id, fresh }; paint(); };
   function List() {
     const q = A.q.trim(), at = Object.fromEntries(A.projects.map(p => [p.id, p.name])), l = q ? A.chats.filter(c => A.hits?.includes(c.id)) : A.chats, ps = q ? A.projects.filter(p => p.name.toLowerCase().includes(q.toLowerCase())) : A.projects;

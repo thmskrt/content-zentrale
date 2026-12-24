@@ -44,6 +44,11 @@ test('agent: older models, with what each of them takes', async t => {
   for (const m of x.e.state().models) assert.ok(m.family === 'fable' || PRICE[m.id], m.id); await x.e.call('abo', 'connect'); x.e.call('writer', 'choose', 'abo'); q = await of('claude-opus-5'); assert.equal(q.by, 'abo'); assert.equal(q.model, 'claude-opus-5');
   x.f.mode.gone = 'claude-opus-4-7'; assert.match(x.last(await x.say(null, 'a', { model: 'claude-opus-4-7' })).error.text, /gibt es in deinem Claude-Abo nicht/); assert.equal(x.e.abo.state().until, null);
 });
+test('agent: another answer, and the last message put differently, but never what already counts', async t => {
+  const x = await begin(t), id = await x.say(null, 'Eins'), all = () => x.call('get', id).messages.map(m => m.who + (m.who === 'ich' ? ':' + m.text : '')); const first = x.last(id).id; x.call('again', id, { model: 'opus', whole: true }); await x.done(id); assert.deepEqual(all(), ['ich:Eins', 'claude']); assert.notEqual(x.last(id).id, first);
+  x.call('edit', id, { text: 'Zwei', model: 'opus' }); await x.done(id); assert.deepEqual(all(), ['ich:Zwei', 'claude']); assert.throws(() => x.call('edit', id, { text: ' ', model: 'opus' })); assert.throws(() => x.call('edit', id, { text: 'Drei', model: 'nichts' }), /Modell/); assert.deepEqual(all(), ['ich:Zwei', 'claude'], 'nothing is lost when it does not work');
+  const c = await x.wants(null, { do: 'titel', video: 'a', title: 'Neu' }), m = x.last(c); x.call('take', c, m.id, m.actions[0].id); assert.throws(() => x.call('again', c, { model: 'opus', whole: true }), /schon etwas übernommen/); assert.throws(() => x.call('edit', c, { text: 'x', model: 'opus' }), /schon etwas übernommen/); assert.equal(x.last(c).id, m.id);
+});
 test('agent: what the models cost', () => {
   let m = {}; const c = new Claude({ vault: { get: () => ({}) }, mem: { get: () => m, set: x => { m = x; } } }), M = 1e6; assert.equal(c.note({ input_tokens: 5e4, output_tokens: M }, 'claude-haiku-5-5').toFixed(4), '0.5050'); assert.equal(c.note({ input_tokens: 2e5, output_tokens: M }, 'claude-haiku-5-5').toFixed(4), '2.6000');
   assert.equal(c.note({ input_tokens: M, output_tokens: M, cache_read_input_tokens: M }, 'claude-sonnet-5-6').toFixed(2), '12.10'); assert.deepEqual(PRICE['claude-opus-5-6'], [4, 20, .2, 5]);

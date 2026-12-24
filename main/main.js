@@ -248,7 +248,7 @@ function begin() {
   answer('radar', () => { if (google.signedIn) scout.run(); });
   answer('connect', async (p, input) => { const n = nets[p]; if (!n) throw new Error('Unbekannter Dienst'); await n.api.connect(input); n.trouble = null; win?.show(); app.focus({ steal: true }); n.sync(); });
   answer('disconnect', p => { const n = nets[p]; if (!n) return; n.api.disconnect(); n.trouble = null; say('yt', state()); });
-  answer('copy', text => clipboard.writeText(String(text).slice(0, 500)));
+  answer('copy', text => clipboard.writeText(String(text).slice(0, 60000)));
   answer('client', text => { google.setClient(String(text)); say('yt', state()); });
   answer('signIn', async () => { await google.signIn(); trouble = null; win?.show(); app.focus({ steal: true }); sync(); });
   answer('signOut', () => { google.signOut(); cache.set({}); scout.clear(); trouble = null; say('yt', state()); });

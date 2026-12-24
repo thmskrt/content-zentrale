@@ -14,4 +14,6 @@ fs.writeFileSync(at('app/css/fonts.css'), `/* Made by build/vendor.mjs. Typeface
   fs.copyFileSync(mod('@fontsource', id, 'files', `${id}-latin-${w}-normal.woff2`), at('app/fonts', id + '.woff2'));
   return `@font-face { font-family: "${name}"; src: url("../fonts/${id}.woff2") format("woff2"); font-weight: ${w}; font-display: block; }`;
 }).join('\n') + '\n');
-console.log('app/fonts', FONTS.length);
+// What Claude says in the conversation is set in it, css/agent.css knows it. It is not one for pictures
+for (const style of ['normal', 'italic']) fs.copyFileSync(mod('@fontsource-variable/source-serif-4/files', `source-serif-4-latin-wght-${style}.woff2`), at('app/fonts', `source-serif${style === 'italic' ? '-italic' : ''}.woff2`));
+console.log('app/fonts', FONTS.length + 2);
