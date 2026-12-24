@@ -121,10 +121,10 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 
 /* ---------- layout ---------- */
 
-#app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 0; --rail: 64px; }
+#app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 0; --rail: 72px; }
 /* The guide: a bar of signs that unfolds over the page (useGuide in ui.js says when, data-open). Everything in it always lies where it lies when it is open, and is only uncovered:
    no sign ever moves, nothing is laid out anew. The ground slides, the rest is cut by clip-path, all with the same curve */
-.guide { --wide: 200px; --shut: calc(var(--wide) - var(--rail)); --go: .3s var(--ease); --rest: color-mix(in srgb, var(--ink) 86%, transparent); --tone: color-mix(in srgb, var(--hue, var(--side)) 7%, var(--side)); position: relative; z-index: 10; min-height: 0; }
+.guide { --wide: 224px; --shut: calc(var(--wide) - var(--rail)); --go: .3s var(--ease); --rest: color-mix(in srgb, var(--ink) 86%, transparent); --tone: color-mix(in srgb, var(--hue, var(--side)) 7%, var(--side)); position: relative; z-index: 10; min-height: 0; }
 .guide[data-open] { --shut: 0px; --go: .36s var(--ease); }
 .g-tone { position: absolute; inset: 0 auto 0 0; width: var(--wide); translate: calc(var(--shut) * -1); color: var(--tone); background: currentcolor; transition: translate var(--go), color .25s; pointer-events: none; }
 .g-tone::before { content: ""; position: absolute; inset: 0; box-shadow: .5px 0 0 light-dark(rgb(0 0 0 / .14), rgb(255 255 255 / .16)), 10px 0 50px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .62)), 2px 0 10px light-dark(rgb(0 0 0 / .07), rgb(0 0 0 / .3)); opacity: 0; transition: opacity var(--go); } .guide[data-open] > .g-tone::before { opacity: 1; }
@@ -132,20 +132,20 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 .g-tone::after { content: ""; position: absolute; left: 100%; top: 0; width: 14px; height: 14px; border-top-left-radius: 14px; box-shadow: 0 0 0 14px currentcolor; clip-path: inset(0); }
 /* The lights of the platform behind the signs, they breathe. The page itself only keeps a breath of them (--k at .glow) */
 .g-lights { position: absolute; inset: 0 auto 0 0; width: var(--wide); overflow: hidden; clip-path: inset(0 var(--shut) 0 0); transition: clip-path var(--go); pointer-events: none; }
-.g-lights i { position: absolute; left: 32px; width: 380px; height: 380px; margin: -190px; border-radius: 50%; background: radial-gradient(closest-side, var(--g), color-mix(in srgb, var(--g) 91%, transparent) 12.5%, color-mix(in srgb, var(--g) 70%, transparent) 25%, color-mix(in srgb, var(--g) 45%, transparent) 37.5%, color-mix(in srgb, var(--g) 24%, transparent) 50%, color-mix(in srgb, var(--g) 11%, transparent) 62.5%, color-mix(in srgb, var(--g) 4%, transparent) 75%, color-mix(in srgb, var(--g) 1%, transparent) 87.5%, transparent); will-change: transform, opacity; animation: pulse 5.2s ease-in-out infinite alternate; }
+.g-lights i { position: absolute; left: 36px; width: 380px; height: 380px; margin: -190px; border-radius: 50%; background: radial-gradient(closest-side, var(--g), color-mix(in srgb, var(--g) 91%, transparent) 12.5%, color-mix(in srgb, var(--g) 70%, transparent) 25%, color-mix(in srgb, var(--g) 45%, transparent) 37.5%, color-mix(in srgb, var(--g) 24%, transparent) 50%, color-mix(in srgb, var(--g) 11%, transparent) 62.5%, color-mix(in srgb, var(--g) 4%, transparent) 75%, color-mix(in srgb, var(--g) 1%, transparent) 87.5%, transparent); will-change: transform, opacity; animation: pulse 5.2s ease-in-out infinite alternate; }
 .g-lights i:nth-child(1) { top: 46%; } .g-lights i:nth-child(2) { top: 72%; left: 8px; animation-duration: 6.7s; animation-delay: -3.1s; } .g-lights i:nth-child(3) { top: 98%; left: 52px; animation-duration: 4.6s; animation-delay: -1.4s; }
 @keyframes pulse { from { opacity: .14; transform: scale(.78); } to { opacity: .4; transform: scale(1.12); } }
 .away .g-lights i { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .g-lights i { animation: none !important; opacity: .3; } }
 .g-in { position: absolute; inset: 0 auto 0 0; isolation: isolate; width: var(--wide); display: flex; flex-direction: column; gap: 4px; padding: 16px 8px 10px; overflow: hidden auto; scrollbar-width: none; clip-path: inset(0 var(--shut) 0 0); transition: clip-path var(--go); }
-.g { position: relative; isolation: isolate; display: flex; align-items: center; height: 48px; flex: none; border-radius: 14px; font-size: 15px; font-weight: 600; text-align: left; white-space: nowrap; color: var(--rest); transform-origin: 24px 50%; transition: color .2s; }
-.g > .ic { width: 24px; height: 24px; margin: 0 12px; } .g > span:not(.er-n) { margin-left: 4px; opacity: 0; translate: -8px; transition: opacity .12s, translate var(--go); } .guide[data-open] .g > span:not(.er-n) { opacity: 1; translate: none; transition: opacity .24s .05s, translate var(--go); }
+.g { position: relative; isolation: isolate; display: flex; align-items: center; height: 54px; flex: none; border-radius: 14px; font-size: 17px; font-weight: 600; text-align: left; white-space: nowrap; color: var(--rest); transform-origin: 28px 50%; transition: color .2s; }
+.g > .ic { width: 30px; height: 30px; margin: 0 13px; } .g > span:not(.er-n) { margin-left: 4px; opacity: 0; translate: -8px; transition: opacity .12s, translate var(--go); } .guide[data-open] .g > span:not(.er-n) { opacity: 1; translate: none; transition: opacity .24s .05s, translate var(--go); }
 /* Where one is: a tile in the colour of the platform, on the house tab in that of the writing. The rim holds a light tile against light ground */
 .g[aria-current="page"] { font-weight: 700; color: var(--on-tile, var(--paper)); }
 .guide .lens { border-radius: 0; background: none; box-shadow: none; } .guide .lens::before, .guide .lens::after { content: ""; position: absolute; inset: 0; background: var(--rim, var(--tile, var(--ink))); clip-path: inset(0 var(--shut) 0 0 round 14px); transition: clip-path var(--go), background-color .25s; } .guide .lens::after { background: var(--tile, var(--ink)); clip-path: inset(1.5px calc(var(--shut) + 1.5px) 1.5px 1.5px round 12.5px); }
 .g::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: var(--ink); clip-path: inset(0 var(--shut) 0 0 round 14px); opacity: 0; transition: opacity .15s, clip-path var(--go); }
 .g:focus-visible { outline: none; } .g:focus-visible:focus-visible::before { right: var(--shut); clip-path: none; background: none; opacity: 1; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--tone); }
 /* The logo stands on the page itself, one piece of metal, in the light it throws a shadow */
-.g-end { position: sticky; bottom: -10px; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin: auto 0 -10px; padding-bottom: 10px; } @media (max-height: 640px) { .g-end { background: var(--tone); } }
+.g-end { position: sticky; bottom: -10px; z-index: 1; display: flex; flex-direction: column; gap: 4px; margin: auto 0 -10px; padding-bottom: 10px; }
 .mode { display: flex; }
 .guide .mode { gap: 2px; margin-bottom: 4px; opacity: 0; pointer-events: none; transition: opacity .12s; } .guide[data-open] .mode { opacity: 1; pointer-events: auto; transition: opacity .24s .05s; }
 .mode button { min-height: 36px; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 650; text-align: center; color: var(--soft); transition: background .2s, color .2s; }
@@ -164,7 +164,7 @@ h3 { font-size: 17px; line-height: 1.26; letter-spacing: -.005em; font-weight: 7
 .away .glow i { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .glow i { animation: none !important; } }
 #app:has(> main > .page.radar) .glow { visibility: hidden; } /* the watch room has a light of its own */
 /* the mark of the platform, pressed into the ground of every page (Press in ui.js) */
-.press { grid-area: 1 / 2; align-self: end; justify-self: end; width: min(56vh, 44vw); aspect-ratio: 1; margin: 0 4vw 4vh 0; pointer-events: none; will-change: transform; animation: dawn .7s ease-out; }
+.press { grid-area: 1 / 2; place-self: center; width: min(62vh, 50vw); aspect-ratio: 1; opacity: .32; pointer-events: none; will-change: transform; animation: dawn .7s ease-out; }
 .p-rim { fill: light-dark(#fff, #2b2b30); } .p-ground { fill: light-dark(#f6f6f8, #040405); } .p-deep { stop-color: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .025)); } .p-low { stop-color: light-dark(rgb(0 0 0 / .012), rgb(255 255 255 / .085)); } .p-shade { fill: light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .95)); }
 #app:has(> main > .page.radar) .press { display: none; }
 .guide { grid-area: 1 / 1; } main { grid-area: 1 / 2; position: relative; }
@@ -545,7 +545,7 @@ body { user-select: none; cursor: default; } input, textarea, .script, .cut, .tb
 
 /* what the engine is doing, in the guide */
 .errands { display: grid; } .g-jobs { width: 100%; }
-.er-n { flex: none; margin: 0 7px; position: relative; display: grid; place-items: center; width: 34px; height: 34px; color: var(--ink); } .er-n > i { position: absolute; z-index: 1; right: -9px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: light-dark(#c4c4ca, #a3a3a9); color: #000; font: 700 12px/20px var(--font); font-variant-numeric: tabular-nums; text-align: center; box-shadow: 0 0 0 2.5px var(--tone); } .guide .g-renew::after { box-shadow: 0 0 0 2.5px var(--tone); } .er-n > .who-i { background: linear-gradient(color-mix(in srgb, var(--c, var(--soft)) 20%, transparent) 0 0), var(--paper); } .er-n.ask > i { background: var(--wait); } .er-n.ok > i { background: var(--good); }
+.er-n { flex: none; margin: 0 11px; position: relative; display: grid; place-items: center; width: 34px; height: 34px; color: var(--ink); } .er-n > i { position: absolute; z-index: 1; right: -9px; top: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: light-dark(#c4c4ca, #a3a3a9); color: #000; font: 700 12px/20px var(--font); font-variant-numeric: tabular-nums; text-align: center; box-shadow: 0 0 0 2.5px var(--tone); } .guide .g-renew::after { box-shadow: 0 0 0 2.5px var(--tone); } .er-n > .who-i { background: linear-gradient(color-mix(in srgb, var(--c, var(--soft)) 20%, transparent) 0 0), var(--paper); } .er-n.ask > i { background: var(--wait); } .er-n.ok > i { background: var(--good); }
 .er-n.busy::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; border-top-color: currentColor; animation: turn .9s linear infinite; }
 .er-pop { --on: var(--float); width: 468px; max-width: calc(100vw - 20px); max-height: calc(100vh - 20px); overflow-y: auto; padding: 18px 10px 10px; } .er-pop section + section { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
 .er-pop h3 { display: flex; align-items: center; gap: 9px; padding: 0 10px 6px; font-size: 13px; font-weight: 650; color: var(--soft); } .er-pop h3:is(.ask, .ok)::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--wait); } .er-pop h3.ok::before { background: var(--good); } .er-pop h3.ask { color: var(--ink); }
@@ -558,7 +558,7 @@ body { user-select: none; cursor: default; } input, textarea, .script, .cut, .tb
 @media (hover: hover) { .er:hover { background: var(--fill); --on: var(--fill); } }
 @media (prefers-reduced-motion: reduce) { .er-n.busy::after { animation: turn 3s linear infinite !important; } }
 /* A low window keeps every section in reach */
-@media (max-height: 720px) { .g-in, .g-end { gap: 2px; } .g { height: 46px; } }
+@media (max-height: 720px) { .g-in, .g-end { gap: 2px; } .g { height: 50px; } }
 
 .phone .month-pop { width: 340px; } .phone .mo-days button { width: 43px; height: 42px; } .phone .month-pop input { height: 44px; } .phone .pop .pill.small { min-height: 44px; } .phone .month-pop header button { width: 44px; height: 44px; } .phone .tb .termin-b { min-height: 38px; } .phone .tbds .rail-in { grid-auto-columns: 90%; } .phone .tb:not(.v) { grid-template-columns: 124px minmax(0, 1fr); } .phone .tb-low .meta { font-size: 13px; }
 
