@@ -36,7 +36,7 @@ function ChartFrame({ title, head, side, note, table, children }) {
 }
 
 // The figures above a chart. The one the curve shows stands large, the others wait beside it. list: [id, name, figure, small print]
-const Facts = ({ label, list, on, onPick }) => html`<div class="facts" role="group" aria-label=${label}>${list.map(([id, name, big, sub]) => html`<button key=${id} class="fact" aria-pressed=${id === on} data-card=${S.phone ? 'fact-' + id : null} onClick=${() => S.phone ? act(() => onPick(id), 'move') : onPick(id)}><span>${name}</span><b style=${`--len:${String(big).length}`}>${big}</b><em>${sub || ' '}</em></button>`)}</div>`;
+const Facts = ({ label, list, on, onPick }) => html`<div class="facts" role="group" aria-label=${label}>${list.map(([id, name, big, sub]) => html`<button key=${id} class="fact" aria-pressed=${id === on} data-card=${S.phone ? 'fact-' + id : null} onClick=${() => S.phone ? act(() => onPick(id), 'move') : onPick(id)}><span>${name}</span><b style=${`--len:${String(big).length}`}>${big}</b><em>${sub || '\u00a0'}</em></button>`)}</div>`;
 
 let shades = 0; // every chart fades out by its own gradient, one taken away must not leave another without
 // One line over time. rows: { d, v, p? }, p is the same day one period earlier.

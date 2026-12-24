@@ -27,7 +27,7 @@ const [bin, shots] = process.argv.slice(2);
   const l = await T('.last').allInnerTexts(); ok('latest videos, newest first', l.length === 4 && [['40,2 Tsd.', 'One question'], ['12.950', 'Trolley'], ['5.210', 'Pawn'], ['8.421', 'Villain']].every((x, k) => x.every(t => l[k].includes(t)))); ok('too few videos to call anything usual', await T('.last-x').count() === 0);
   await looking('connected'); await shot('62-youtube'); await T('.last-hit').nth(1).click(); await w(900); ok('a video opens its result', await p.evaluate(() => item(here().id)?.title.includes('Trolley')) && await T('.result, .stage.online').count() > 0); await p.keyboard.press('Escape'); await w(800);
   await T('.ch-hit').click(); await w(800); const facts = await T('.facts').first().innerText(); ok('Analyse tells the same: long videos and Shorts', facts.includes('24.360') && facts.includes('21.000')); await home();
-  await p.evaluate(() => go({ v: 'analyse' }, 'alle')); await w(700); ok('Analyse of the house keeps the large picture', await T('.band').count() === 2 && !(await T('.page').innerText()).includes('412')); await home();
+  await p.evaluate(() => go({ v: 'analyse', ch: null }, 'alle')); await w(700); ok('Analyse of the house keeps the large picture', await T('.band').count() === 2 && !(await T('.page').innerText()).includes('412')); await home();
 
   // TikTok and Instagram, on their first day and three weeks later
   await p.evaluate(async () => { await zentrale.connect('tt', { key: 'k', secret: 's' }); await zentrale.connect('ig', { token: 'EAAnew' }); }); await w(2500);
