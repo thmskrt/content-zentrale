@@ -26,7 +26,7 @@ const Bubbly = (() => {
     const s = {
       el, get text() { return text.data.slice(0, -1); },
       set(v) { text.data = v + '\u200b'; }, // something has to stand behind the last line break, otherwise there is no line
-      rects(a, b) { const r = document.createRange(), o = p.getBoundingClientRect(); r.setStart(text, a); r.setEnd(text, b); const l = [...r.getClientRects()], q = l.find(x => x.width) || l.at(-1); return q && { x: q.x - o.x, y: q.y - o.y, w: q.width, h: q.height }; },
+      rects(a, b) { if (b > text.length) return null; const r = document.createRange(), o = p.getBoundingClientRect(); r.setStart(text, a); r.setEnd(text, b); const l = [...r.getClientRects()], q = l.find(x => x.width) || l.at(-1); return q && { x: q.x - o.x, y: q.y - o.y, w: q.width, h: q.height }; },
       follow() {
         const r = el.getBoundingClientRect(); let a = r.y, b = r.bottom, c = r.x, d = r.right; for (const e of around) { const q = e.getBoundingClientRect(); a = Math.max(a, q.y); b = Math.min(b, q.bottom); c = Math.max(c, q.x); d = Math.min(d, q.right); }
         // letters jump a little beyond the field, but never beyond what the field itself is cut by
@@ -35,7 +35,7 @@ const Bubbly = (() => {
         page.style.transform = `translate(${-el.scrollLeft}px,${-el.scrollTop}px)`;
       },
       // Which of the letters are in the air. Their place in the line stays empty meanwhile
-      paint() { const l = [...glyphs].filter(g => g.i != null); CSS.highlights.set('bub', new Highlight(...l.map(g => { const r = document.createRange(); r.setStart(text, g.i); r.setEnd(text, g.i + g.n); return r; }))); const on = l.length > 0; if (on !== clear) { clear = on; el.toggleAttribute('data-bub', on); box.toggleAttribute('data-on', on); } },
+      paint() { const l = [...glyphs].filter(g => g.i != null && g.i + g.n <= text.length); CSS.highlights.set('bub', new Highlight(...l.map(g => { const r = document.createRange(); r.setStart(text, g.i); r.setEnd(text, g.i + g.n); return r; }))); const on = l.length > 0; if (on !== clear) { clear = on; el.toggleAttribute('data-bub', on); box.toggleAttribute('data-on', on); } },
       glyph(t, r, i = null) { const g = { i, n: t.length, r, el: document.createElement('b') }; g.el.textContent = t; g.put = q => { g.r = q; g.el.style.cssText = `left:${q.x}px;top:${q.y}px;height:${q.h}px;line-height:${q.h}px`; }; g.put(r); over.append(g.el); glyphs.add(g); return g; },
       drop(g) { glyphs.delete(g); g.el.remove(); },
       // A letter that goes just sinks away, one that comes rises into its line. Small enough that one feels it more than one sees it

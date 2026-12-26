@@ -1,8 +1,9 @@
 {
-  "version": "1.20.0",
+  "version": "1.21.0",
   "gen": 1,
-  "sha256": "b42a491cc140a0c732c68e2922fe6796115d0b4ad5f54ad5a59bd9ab4e8552f0",
+  "sha256": "c86e06f8de6adbfcdd02be97739420d370a0f1491641540d9dfaf85b2fc11738",
   "notes": [
-    "Der Mauszeiger verschmilzt mit Knöpfen, wird in Textfeldern zum Strich und zieht Bilder an"
+    "Über Knöpfen gibt es keinen Mauszeiger mehr, nur noch ihren Hover",
+    "Alle Knöpfe zeigen deutlich, dass du auf ihnen bist"
   ]
 }
