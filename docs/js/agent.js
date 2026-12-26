@@ -194,7 +194,7 @@ const Agent = (() => {
     useEffect(() => { const e = box.current, o = new ResizeObserver(() => { if (low.current) e.scrollTop = e.scrollHeight; }); o.observe(e); return () => o.disconnect(); }, []); // the field below it grows and shrinks
     useLayoutEffect(() => { low.current = true; }, [c.id, n]);
     useLayoutEffect(() => { const e = box.current; Bubbly.rise(e, c.id, () => { if (low.current) e.scrollTop = e.scrollHeight; }); }, [c.id, n, live]);
-    return html`<div class="ag-stage"><div class="ag-talk" ref=${box} tabindex="-1" onScroll=${e => { const x = e.currentTarget; const d = x.scrollHeight - x.scrollTop - x.clientHeight - Bubbly.sunk(x); low.current = d < 40; setFar(d > 160); }}>
+    return html`<div class="ag-stage"><div class="ag-talk" ref=${box} tabindex="-1" onScroll=${e => { const x = e.currentTarget; const d = x.scrollHeight - x.scrollTop - x.clientHeight - Bubbly.sunk(x); low.current = d < 40 && !Glide.up(x); setFar(d > 160); }}>
       ${c.messages.map(m => { const was = by; if (m.by) by = m.by; return html`<${Said} key=${m.id} c=${c} m=${m} before=${was} />`; })}
       ${live != null && (live ? html`<article class="ag-it" aria-busy="true"><div class="ag-md"><${Written} text=${live} /></div><${Spark} s=${20} busy /></article>` : html`<${Thinks} c=${c} />`)}
       ${waits && html`<div class="ag-end"><span>Keine Antwort bekommen</span><${Again} c=${c} /></div>`}</div>

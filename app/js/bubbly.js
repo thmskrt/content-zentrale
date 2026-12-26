@@ -72,53 +72,6 @@ const Bubbly = (() => {
   // The bar slides to where one clicks or goes with the arrows
   document.addEventListener('selectionchange', () => { const el = field(document.activeElement); if (!el || off() || !top || top.el !== el || top.text !== el.value) return; top.caret(); top.wake(); });
 
-  /* ---------- scrolling ---------- */
-
-  // Every block has its own mass and hangs on a spring. Scrolling pulls it along, those that come in at the edge a little later than those one looks at, then the spring brings it home. At its ends the page gives way
-  const LATE = .085, FAR = 13, GIVE = 72; let run = null;
-  const scrolls = e => { const o = getComputedStyle(e).overflowY; return (o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1; };
-  function beads(box) {
-    const H = box.clientHeight, view = box.getBoundingClientRect(), l = [];
-    const take = (e, deep) => {
-      if (l.length > 70 || !(e instanceof HTMLElement)) return; const r = e.getBoundingClientRect(); if (!r.height || r.bottom < view.y - H || r.y > view.bottom + H) return;
-      const cs = getComputedStyle(e); if (cs.position === 'fixed' || cs.position === 'sticky' || cs.display === 'contents' || e.popover) return;
-      // Something large is not one bead but a string of them, unless it cannot be taken apart
-      const kids = e.children; if (r.height > H * .42 && deep < 7 && kids.length && !e.matches('table, svg, canvas, form, .lit, [data-whole]') && cs.position !== 'absolute') { for (const k of kids) take(k, deep + 1); return; }
-      if (cs.translate === 'none' && cs.position !== 'absolute') l.push({ e, y: r.y - view.y + box.scrollTop, h: r.height });
-    };
-    for (const k of box.children) take(k, 0); return l;
-  }
-  function loose(box) {
-    if (run?.box === box) return run; run?.end();
-    let l = [], from = 1e9, due = false; const s = { box, at: hand.box === box ? hand.at : box.scrollTop, t: performance.now() };
-    const show = () => { if (due) return; due = true; queueMicrotask(() => {
-      due = false; if (run !== s) return; const R = Motion.rubber(end.x, GIVE), left = Math.min(1, Math.max(0, box.scrollHeight - box.clientHeight - box.scrollTop) / 120); let on = end.moving;
-      for (const b of l) { on ||= b.s.moving; const v = (b.s.x > 0 ? b.s.x * left : b.s.x) + R; b.e.style.translate = Math.abs(v) < .05 ? '' : `0 ${v.toFixed(2)}px`; } if (!on) rest();
-    }); };
-    const rest = () => { clearTimeout(s.bye); s.bye = setTimeout(() => { if (run === s && !end.moving && !l.some(b => b.s.moving)) s.end(); }, 160); }; // the wheel may go on at once
-    const end = Motion.spring(0, { rest: .08, on: show });
-    Object.assign(s, {
-      gather() {
-        if (Math.abs(box.scrollTop - from) < box.clientHeight * .6) return; const old = new Map(l.map(b => [b.e, b])); for (const e of old.keys()) e.style.translate = ''; from = box.scrollTop; l = beads(box);
-        for (const b of l) { b.s = old.get(b.e)?.s || Motion.spring(0, { rest: .05, on: show }); b.e.style.willChange = 'translate'; old.delete(b.e); } for (const [e, b] of old) { b.s.stop(); e.style.willChange = ''; } show();
-      },
-      moved() {
-        const d = Math.max(-240, Math.min(240, box.scrollTop - s.at)), H = box.clientHeight, up = box.scrollTop; s.at = up; s.gather(); if (!d) { rest(); return; }
-        for (const b of l) { const y = b.y - up, far = Math.max(0, Math.min(1.2, d > 0 ? y / H : 1 - (y + b.h) / H)), x = b.s.x + d * far * LATE; if (!far && !b.s.x) continue; b.s.x = Math.max(-FAR, Math.min(FAR, x)); b.s.to(0, { response: .36 + .2 * far, damping: .95 }); }
-      },
-      pull(by) { s.gather(); end.to(0, { response: .5, damping: 1, velocity: Math.max(-1700, Math.min(1700, end.v - by * 24)) }); },
-      end() { clearTimeout(s.bye); end.stop(); for (const b of l) { b.s.stop(); b.e.style.translate = ''; b.e.style.willChange = ''; } if (run === s) run = null; },
-    });
-    return run = s;
-  }
-  const hand = { t: 0, box: null, at: 0 }; // when the wheel was last turned, over what, and where that stood. What the app scrolls by itself stays as it is
-  addEventListener('wheel', e => {
-    if (e.ctrlKey || e.defaultPrevented || off() || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; hand.t = performance.now();
-    let box = e.target instanceof Element ? e.target : null; while (box && !(box instanceof HTMLElement && scrolls(box))) box = box.parentElement; if (!box || field(box)) return;
-    if (!run) { hand.box = box; hand.at = box.scrollTop; } const d = e.deltaMode ? e.deltaY * 16 : e.deltaY, end = d < 0 ? box.scrollTop <= 0 : box.scrollTop >= box.scrollHeight - box.clientHeight - 1; if (end) loose(box).pull(Math.max(-60, Math.min(60, d)));
-  }, { passive: true });
-  addEventListener('scroll', e => { const box = e.target; if (!(box instanceof HTMLElement) || field(box) || performance.now() - hand.t > 250 || off() || box.scrollHeight <= box.clientHeight + 1) return; loose(box).moved(); }, { capture: true, passive: true });
-
   /* ---------- what appears and what leaves ---------- */
 
   const POP = '.pop:not(.bub)', NEW = 'li, .ag-card, .task, [role="row"]';
@@ -174,11 +127,11 @@ const Bubbly = (() => {
   function rise(box, id, down) {
     let f = flows.get(box); f?.show(0); down(); const first = box.firstElementChild, y = (first?.offsetTop ?? 0) - box.scrollTop, was = f && f.id === id ? f.y : null;
     if (!f) { flows.set(box, f = { l: [], s: Motion.spring(0, { rest: .06, on: x => f.show(x) }) }); f.show = x => { box.toggleAttribute('data-flows', !!x && f.fits); for (const e of f.l) e.style.translate = x ? `0 ${x.toFixed(2)}px` : ''; }; }
-    const d = was == null ? box.childElementCount < 3 && box.querySelector('.ag-me') ? 40 : 0 : was - y; f.id = id; f.y = y; f.fits = box.scrollHeight <= box.clientHeight; if (d < 1 || off() || run?.box === box || performance.now() - hand.t < 400) { f.show(f.s.x); return; }
+    const d = was == null ? box.childElementCount < 3 && box.querySelector('.ag-me') ? 40 : 0 : was - y; f.id = id; f.y = y; f.fits = box.scrollHeight <= box.clientHeight; if (d < 1 || off() || Glide.moves(box)) { f.show(f.s.x); return; }
     const v = box.getBoundingClientRect(); f.l = [...box.children].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > v.y - 200 && r.y < v.bottom + 200; }); f.s.x = Math.min(180, f.s.x + d); f.show(f.s.x); f.s.to(0, { response: .5, damping: 1 });
   }
 
   const sunk = box => Math.max(0, flows.get(box)?.s.x || 0); // by how much it reaches further down than it is long
 
-  return { soft, rise, sunk, watch, beads, get typing() { return !!top; }, get scrolling() { return !!run; } };
+  return { soft, rise, sunk, watch, get typing() { return !!top; } };
 })();

@@ -1,0 +1,6 @@
+/* The pointer and what it does over things: js/ball.js. Only on the Mac */
+.balled, .balled :not(.ag-grip, .pk-box, .pk-box *, .agent-pull, .agent-pull *) { cursor: none !important; }
+.ball-hand { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; width: 15px; height: 15px; border-radius: 50%; corner-shape: round; background: none; backdrop-filter: invert(1); opacity: 0; pointer-events: none; will-change: transform, width, height, opacity;
+  transition: .24s cubic-bezier(.2, .8, .2, 1); transition-property: width, height, opacity, transform; }
+.ball-hand[data-on] { opacity: 1; } .ball-hand[data-hit] { width: 35px; height: 35px; }
+:root:has(.cinema.idle) .ball-hand { opacity: 0; }

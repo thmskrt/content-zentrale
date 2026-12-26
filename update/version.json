@@ -1,8 +1,8 @@
 {
-  "version": "1.18.1",
+  "version": "1.19.0",
   "gen": 1,
-  "sha256": "d79515dc5a169b114db68d20b72498a4631e965fbb1081f1105ef5db83e9aa7d",
+  "sha256": "18519a436d1c3c589c4229692ad3b7c7405e8efc7f528c39384cd5a3addfe8e9",
   "notes": [
-    "Ruhigere Bewegung mit echter Physik, das Claude-Fenster gleitet"
+    "Neuer Mauszeiger, der sich an alles anpasst, und weiches Scrollen"
   ]
 }
