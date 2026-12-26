@@ -1,14 +1,14 @@
 /* The pointer: js/ball.js. Only on the Mac */
 .balled, .balled :not(.ag-grip, .pk-box, .pk-box *, .agent-pull, .agent-pull *) { cursor: none !important; }
-.ball-hand { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; width: 15px; height: 15px; border-radius: 50px; corner-shape: round; background: none; backdrop-filter: invert(1); pointer-events: none; will-change: transform, width, height; transition: .24s cubic-bezier(.2, .8, .2, 1); transition-property: width, height, transform; }
-.ball-hand[data-is="big"] { width: 35px; height: 35px; } .ball-hand[data-is="line"] { width: 2.5px; height: var(--line, 22px); }
-.ball-hand:not([data-is]), .ball-hand[data-is="gone"], :root:has(.cinema.idle) .ball-hand { visibility: hidden; }
+.ball-hand { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; opacity: 0; pointer-events: none; will-change: transform, width, height; transition: opacity .14s; }
+.ball-hand[data-on] { opacity: 1; } :root:has(.cinema.idle) .ball-hand { opacity: 0; }
 
-/* Over a button there is no pointer, so the button itself has to say that one is at it. Most do so where they are drawn, here are those that did so too faintly or not at all */
+/* The ball dissolves in a button, so the button itself has to say that one is at it. Most do so where they are drawn, here are those that did so too faintly or not at all */
 @media (hover: hover) {
   .balled { --at: color-mix(in srgb, currentcolor 13%, transparent); }
   .balled :is(.tab.on .tab-hit, .t-to[aria-current], .ag-sees, .mk-to .termin-b, .sheet-x, .sheet-b, .task-x, .seg):hover { background-image: linear-gradient(var(--at) 0 0); }
   .balled :is(.quiet, .task, .way, .seg-ctl button, .prof-tabs button):not(:disabled):hover { background-image: linear-gradient(var(--at) 0 0); }
+  .balled :is(.tab-hit, .tab-x, .strip-btn) { transition: background-color .22s; } /* it comes while the ball goes */
   .balled :is(.round, .pill).glass:not(:disabled):hover { background-color: rgb(255 255 255 / .24); }
   .balled .pen:not(:disabled):hover { filter: brightness(calc(1 + (var(--lift) - 1) * 2.4)); }
   .balled .pill:not(.ghost, .small, .glass, :disabled, :focus-visible):hover { outline: 3px solid color-mix(in srgb, var(--ink) 26%, transparent); outline-offset: 2px; }

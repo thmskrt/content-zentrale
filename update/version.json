@@ -1,9 +1,8 @@
 {
-  "version": "1.21.0",
+  "version": "1.22.0",
   "gen": 1,
-  "sha256": "c86e06f8de6adbfcdd02be97739420d370a0f1491641540d9dfaf85b2fc11738",
+  "sha256": "3012c4d7edd04c86ce692296741b034f8bc3e17646d0966b126a4b814c054f49",
   "notes": [
-    "Über Knöpfen gibt es keinen Mauszeiger mehr, nur noch ihren Hover",
-    "Alle Knöpfe zeigen deutlich, dass du auf ihnen bist"
+    "Der Mauszeiger fließt weich in Knöpfe und löst sich darin auf"
   ]
 }
