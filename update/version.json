@@ -1,8 +1,8 @@
 {
-  "version": "1.23.0",
+  "version": "1.23.1",
   "gen": 1,
-  "sha256": "492d2fb0443d98337bf04f3b9729cd07edcada3a4c07c57bb7e564a57a409c99",
+  "sha256": "71422ac703bc0afc5c799ba3fe80ea966dbdcf33a9972c9853e41a98b88f5a93",
   "notes": [
-    "Der Mauszeiger verschmilzt wieder flüssig mit den Knöpfen und füllt sie aus, ohne doppelten Hover"
+    "Kein doppelter Hover mehr in der Seitenleiste, die Kugel füllt jeden Knopf genau aus"
   ]
 }

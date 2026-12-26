@@ -25,14 +25,14 @@ const Ball = (() => {
     const cs = getComputedStyle(hit), w = hit.offsetWidth || hit.getBoundingClientRect().width, h = hit.offsetHeight || hit.getBoundingClientRect().height;
     if (hit.matches(WRITE)) { const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3; return { hit, from, kind: 'line', h: Math.min(h, Math.max(18, line + 2)) }; }
     if (hit.matches('input') || w > 680 || h > 116) { const box = hit.closest('li, .card, .spark, .thought') || hit, pic = hit.matches('input') ? null : box.querySelector('.thumb'); return { hit, from, kind: 'big', pull: pic }; } // a large one it does not cover, it only draws its picture towards itself
-    const bare = cs.backgroundImage === 'none' && /, 0\)$|transparent/.test(cs.backgroundColor) && cs.boxShadow === 'none', r = parseFloat(cs.borderTopLeftRadius) || 0, round = cs.borderTopLeftRadius.endsWith('%'), px = bare && parseFloat(cs.paddingLeft) < 5 ? w > h * 1.6 ? 8 : 4 : 0, py = bare && parseFloat(cs.paddingTop) < 4 && h < 40 ? 4 : 0;
-    const by = []; for (let p = hit.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflow !== 'visible') by.push(p); if (p.matches('[popover]')) break; }
-    return { hit, from, kind: 'in', px, py, by, q: round ? 1e3 : Math.max(r, 8) + Math.min(px, py), c: round || cs.cornerShape === 'round' ? 1 : 1.5, ink: ink(hit), pull: cs.display === 'inline' || hit.matches('[aria-selected="true"], [aria-pressed="true"], [aria-current]') ? null : hit, far: w > 260 ? 1.4 : 4 };
+    const bare = cs.backgroundImage === 'none' && /, 0\)$|transparent/.test(cs.backgroundColor) && cs.boxShadow === 'none', r = parseFloat(cs.borderTopLeftRadius) || 0, round = cs.borderTopLeftRadius.endsWith('%'), mere = bare && !r, px = mere && parseFloat(cs.paddingLeft) < 5 ? w > h * 1.6 ? 8 : 4 : 0, py = mere && parseFloat(cs.paddingTop) < 4 && h < 40 ? 4 : 0; // mere writing gets some room around it. What has corners has a shape of its own, and that is the one to fill
+    const by = []; for (let p = hit.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflow !== 'visible') by.push(p); if (p.matches('[popover]') || getComputedStyle(p).position === 'fixed') break; }
+    return { hit, from, kind: 'in', px, py, by, tone: hit.closest('.guide')?.querySelector('.g-tone'), q: round ? 1e3 : Math.max(r, 8) + Math.min(px, py), c: round || cs.cornerShape === 'round' ? 1 : 1.5, ink: ink(hit), pull: cs.display === 'inline' || hit.matches('[aria-selected="true"], [aria-pressed="true"], [aria-current]') ? null : hit, far: w > 160 ? 1.4 : 4 };
   };
   const bounds = o => o.hit.getBoundingClientRect(); // with everything that moves it, so also with being pulled
   function goal() {
     const o = on;
-    if (o?.kind === 'in') { let { left: l, top: t, right: r, bottom: b } = bounds(o); l -= o.px; r += o.px; t -= o.py; b += o.py; const q = Math.min(o.q, (r - l) / 2, (b - t) / 2); for (const e of o.by) { const c = e.getBoundingClientRect(); l = Math.max(l, c.left); t = Math.max(t, c.top); r = Math.min(r, c.right); b = Math.min(b, c.bottom); } return { l, t, r: Math.max(l, r), b: Math.max(t, b), q, i: 0, c: o.c, f: o.ink[1] * (down ? 1.6 : 1) }; }
+    if (o?.kind === 'in') { let { left: l, top: t, right: r, bottom: b } = bounds(o); l -= o.px; r += o.px; t -= o.py; b += o.py; const q = Math.min(o.q, (r - l) / 2, (b - t) / 2); for (const e of o.by) { const c = e.getBoundingClientRect(); l = Math.max(l, c.left); t = Math.max(t, c.top); r = Math.min(r, c.right); b = Math.min(b, c.bottom); } if (o.tone) r = Math.min(r, o.tone.getBoundingClientRect().right - 8); /* the guide shows only a part of its buttons while it is shut */ return { l, t, r: Math.max(l, r), b: Math.max(t, b), q, i: 0, c: o.c, f: o.ink[1] * (down ? 1.6 : 1) }; }
     const w = (o?.kind === 'line' ? 2.5 : o ? 35 : 15) / 2 * (down ? .86 : 1), h = o?.kind === 'line' ? o.h / 2 * (down ? .86 : 1) : w; return { l: ball.x - w, r: ball.x + w, t: ball.y - h, b: ball.y + h, q: w, i: 1, c: 1, f: 0 };
   }
   // From the shape it has into another one. The edges that go out run ahead, those that follow take their time: that is how it stretches and draws itself together
@@ -55,11 +55,11 @@ const Ball = (() => {
 
   // Which button it fills. In the style sheets every hover that paints a ground is made to leave out whatever carries this mark
   const mark = o => { const e = o?.kind === 'in' ? o.hit : null; if (e === marked) return; marked?.removeAttribute('data-ball'); marked = e; e?.setAttribute('data-ball', ''); }; let marked = null;
-  const PAINT = ['background', 'background-color', 'background-image', 'filter', 'box-shadow'];
+  const NOT = ':not([data-ball], [data-ball] *)', PAINT = ['background', 'background-color', 'background-image', 'filter', 'box-shadow'];
   function yieldTo(rules) {
-    for (const q of rules) { if (q.cssRules?.length) yieldTo(q.cssRules); if (!q.selectorText?.includes(':hover') || !PAINT.some(k => q.style.getPropertyValue(k))) continue;
+    for (const q of rules) { if (q.cssRules?.length) yieldTo(q.cssRules); if (!q.selectorText?.includes(':hover') || !PAINT.some(k => q.style.getPropertyValue(k)) && !(q.style.opacity && /::(before|after)\s*(,|$)/.test(q.selectorText))) continue; // or one that fades in a ground drawn behind it
       const l = []; let deep = 0, t = ''; for (const c of q.selectorText) { if (c === '(') deep++; if (c === ')') deep--; if (c === ',' && !deep) { l.push(t); t = ''; } else t += c; } l.push(t);
-      q.selectorText = l.map(x => { x = x.trim(); if (!x.includes(':hover')) return x; const k = x.search(/::[\w-]+$/); return k < 0 ? x + ':not([data-ball])' : x.slice(0, k) + ':not([data-ball])' + x.slice(k); }).join(', '); }
+      q.selectorText = l.map(x => { x = x.trim(); if (!x.includes(':hover')) return x; const k = x.search(/::[\w-]+$/); return k < 0 ? x + NOT : x.slice(0, k) + NOT + x.slice(k); }).join(', '); }
   }
   for (const s of document.styleSheets) try { yieldTo(s.cssRules); } catch { /* one from elsewhere */ }
 
