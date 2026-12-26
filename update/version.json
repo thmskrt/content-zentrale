@@ -1,8 +1,8 @@
 {
-  "version": "1.23.1",
+  "version": "1.23.2",
   "gen": 1,
-  "sha256": "71422ac703bc0afc5c799ba3fe80ea966dbdcf33a9972c9853e41a98b88f5a93",
+  "sha256": "7f4c7563645a30a58271087364cd45deafece2d1db74f75d5da09b5dc91c8795",
   "notes": [
-    "Kein doppelter Hover mehr in der Seitenleiste, die Kugel füllt jeden Knopf genau aus"
+    "Die Kugel verschmilzt nur noch mit echten Knöpfen, nicht mit Häkchen, Schritten und Textlinks"
   ]
 }
