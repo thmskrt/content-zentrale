@@ -1,8 +1,8 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.0",
   "gen": 1,
-  "sha256": "18519a436d1c3c589c4229692ad3b7c7405e8efc7f528c39384cd5a3addfe8e9",
+  "sha256": "b42a491cc140a0c732c68e2922fe6796115d0b4ad5f54ad5a59bd9ab4e8552f0",
   "notes": [
-    "Neuer Mauszeiger, der sich an alles anpasst, und weiches Scrollen"
+    "Der Mauszeiger verschmilzt mit Knöpfen, wird in Textfeldern zum Strich und zieht Bilder an"
   ]
 }

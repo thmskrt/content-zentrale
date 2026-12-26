@@ -1,25 +1,82 @@
-// The pointer on the Mac is a ball that turns round what lies below it. It hangs a little behind the hand, grows over whatever can be pressed and gives way when it is. And the wheel: every turn sets a new goal, the page runs there and comes to rest softly. The iPhone does not get this file (build/phone.mjs).
+// The pointer on the Mac is a ball that turns round what lies below it. It hangs a little behind the hand. Over a button it runs into it, takes on its shape and pulls it along a little; over a field it becomes a stroke; a large picture leans towards it. And the wheel: every turn sets a new goal, the page runs there and comes to rest softly. The iPhone does not get this file (build/phone.mjs).
 
 const Ball = (() => {
   const HIT = 'a[href], button, input, textarea, select, summary, label, [role="button"], [role="tab"], [role="radio"], [role="option"], [role="checkbox"], [role="menuitem"], [role="switch"], [draggable="true"], [data-press], .pick, .cut span', OWN = '.ag-grip, .pk-box, .agent-pull'; // OWN: there the arrow says in which direction something can be pulled
+  const WRITE = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="button"], [type="submit"])', LAG = .055, EDGES = ['l', 't', 'r', 'b'];
   const root = document.documentElement, el = document.createElement('div'); el.className = 'ball-hand'; el.popover = 'manual'; el.ariaHidden = 'true'; document.body.append(el);
-  let x = 0, y = 0, down = false, raf = 0;
-  const put = () => { raf = 0; el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${down ? .86 : 1})`; };
-  const show = on => { el.toggleAttribute('data-on', on); };
-  const over = t => { const e = t instanceof Element ? t : null, own = !!e?.closest(OWN), hit = own ? null : e?.closest(HIT), live = !!hit && !hit.matches(':disabled, [aria-disabled="true"]'); el.toggleAttribute('data-hit', live); show(!own); };
-  const mouse = e => !e.pointerType || e.pointerType === 'mouse', away = () => { show(false); down = false; put(); };
+  const hand = { x: 0, y: 0 }, ball = { x: 0, y: 0 }; // where the mouse is, and the ball behind it
+  const dark = matchMedia('(prefers-color-scheme: dark)'); let down = false, shown = false, raf = 0, last = 0, till = 0, on = null, now = null; // on: what it is at. now: what is painted
+  // What is still missing to the shape it is going to have, per edge. So it stays exactly on a button that itself moves, and flows from one shape into the next
+  const rest = {}; for (const k of [...EDGES, 'q', 'i', 'c']) rest[k] = Motion.spring(0, { rest: k === 'i' || k === 'c' ? .002 : .04 });
+
+  /* ---------- things that are pulled along ---------- */
+
+  const pulled = new WeakMap();
+  const pull = e => { let g = pulled.get(e); if (!g) { g = { own: getComputedStyle(e).translate === 'none', x: 0, y: 0 }; g.s = Motion.group({ x: 0, y: 0 }, { rest: .03, on: v => { g.x = v.x; g.y = v.y; e.style.translate = v.x || v.y ? `${v.x.toFixed(2)}px ${v.y.toFixed(2)}px` : ''; } }); pulled.set(e, g); } return g; };
+  const lean = (o, x, y) => { if (!o?.pull) return; const g = pull(o.pull); if (!g.own) return; g.s.to({ x, y }, x || y ? { response: .24, damping: 1 } : { response: .42, damping: .9 }); };
+
+  /* ---------- what it is at ---------- */
+
+  const look = from => {
+    const hit = from.closest('.ev') || from; // there the button is only a part of what one sees
+    const cs = getComputedStyle(hit), w = hit.offsetWidth || hit.getBoundingClientRect().width, h = hit.offsetHeight || hit.getBoundingClientRect().height;
+    if (hit.matches(WRITE)) { const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3; return { hit, from, kind: 'line', h: Math.min(h, Math.max(18, line + 2)) }; }
+    if (hit.matches('input') || w > 680 || h > 116) { const box = hit.closest('li, .card, .spark, .thought') || hit, pic = hit.matches('input') ? null : box.querySelector('.thumb'); return { hit, from, kind: 'big', pull: pic }; } // a large one it does not cover, it only draws its picture towards itself
+    const bare = cs.backgroundImage === 'none' && /, 0\)$|transparent/.test(cs.backgroundColor) && cs.boxShadow === 'none', r = parseFloat(cs.borderTopLeftRadius) || 0, round = cs.borderTopLeftRadius.endsWith('%'), px = bare && parseFloat(cs.paddingLeft) < 5 ? w > h * 1.6 ? 8 : 4 : 0, py = bare && parseFloat(cs.paddingTop) < 4 && h < 40 ? 4 : 0;
+    const by = []; for (let p = hit.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflow !== 'visible') by.push(p); if (p.matches('[popover]')) break; }
+    return { hit, from, kind: 'in', px, py, by, q: round ? 1e3 : Math.max(r, 8) + Math.min(px, py), c: round || cs.cornerShape === 'round' ? 1 : 1.5, pull: cs.display === 'inline' ? null : hit, far: w > 260 ? 1.2 : 3.4 };
+  };
+  const bounds = o => o.hit.getBoundingClientRect(); // with everything that moves it, so also with being pulled
+  function goal() {
+    const o = on;
+    if (o?.kind === 'in') { let { left: l, top: t, right: r, bottom: b } = bounds(o); l -= o.px; r += o.px; t -= o.py; b += o.py; const q = Math.min(o.q, (r - l) / 2, (b - t) / 2); for (const e of o.by) { const c = e.getBoundingClientRect(); l = Math.max(l, c.left); t = Math.max(t, c.top); r = Math.min(r, c.right); b = Math.min(b, c.bottom); } return { l, t, r: Math.max(l, r), b: Math.max(t, b), q, i: (down ? .2 : .11) * (dark.matches ? 1.15 : .7), c: o.c }; }
+    const w = (o?.kind === 'line' ? 2.5 : o ? 35 : 15) / 2 * (down ? .86 : 1), h = o?.kind === 'line' ? o.h / 2 * (down ? .86 : 1) : w; return { l: ball.x - w, r: ball.x + w, t: ball.y - h, b: ball.y + h, q: w, i: 1, c: 1 };
+  }
+  // From the shape it has into another one. The edges that go out run ahead, those that follow take their time: that is how it stretches and draws itself together
+  function flow(change) {
+    const was = now || goal(), v = was.v || {}; change(); const g = goal(), out = { l: g.l < was.l, t: g.t < was.t, r: g.r > was.r, b: g.b > was.b };
+    for (const k in rest) { rest[k].set(was[k] - g[k], v[k] || 0); rest[k].to(0, k in out ? { response: out[k] ? .24 : .36, damping: out[k] ? .96 : 1 } : { response: k === 'i' ? on?.kind === 'in' ? .2 : .26 : .3, damping: 1 }); } wake();
+  }
+  function paint() {
+    const g = goal(), n = { v: {} }; for (const k in rest) { n[k] = g[k] + rest[k].x; n.v[k] = rest[k].v; } if (n.r < n.l + 1) n.r = n.l + 1; if (n.b < n.t + 1) n.b = n.t + 1; now = n; const s = el.style;
+    s.transform = `translate3d(${n.l.toFixed(2)}px, ${n.t.toFixed(2)}px, 0)`; s.width = (n.r - n.l).toFixed(2) + 'px'; s.height = (n.b - n.t).toFixed(2) + 'px'; s.borderRadius = Math.max(0, Math.min(n.q, (n.r - n.l) / 2, (n.b - n.t) / 2)).toFixed(2) + 'px'; s.cornerShape = `superellipse(${Math.max(1, n.c).toFixed(3)})`; s.backdropFilter = `invert(${Math.max(0, Math.min(1, n.i)).toFixed(3)})`;
+    if (on?.kind === 'in') { s.setProperty('--x', (hand.x - n.l).toFixed(1) + 'px'); s.setProperty('--y', (hand.y - n.t).toFixed(1) + 'px'); }
+  }
+  function frame(t) {
+    const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)), k = 1 - Math.exp(-dt / LAG); last = t; ball.x += (hand.x - ball.x) * k; ball.y += (hand.y - ball.y) * k; const near = Math.abs(hand.x - ball.x) + Math.abs(hand.y - ball.y) < .06; if (near) { ball.x = hand.x; ball.y = hand.y; }
+    if (on && !on.hit.isConnected) at(document.elementFromPoint(hand.x, hand.y)); paint();
+    raf = near && t > till && !Object.values(rest).some(s => s.moving) && !(on?.pull && Object.values(pulled.get(on.pull)?.s.parts || {}).some(s => s.moving)) ? 0 : requestAnimationFrame(frame);
+  }
+  const wake = (ms = 60) => { till = Math.max(till, performance.now() + ms); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  setInterval(() => { if (on?.kind !== 'in' || !shown || raf || document.hidden || !now) return; const g = goal(); if (!on.hit.isConnected || Math.abs(g.l - now.l) + Math.abs(g.t - now.t) + Math.abs(g.r - now.r) + Math.abs(g.b - now.b) > .5) wake(); }, 200); // the page has shifted by itself
+
+  const show = yes => { if (yes === shown) return; shown = yes; el.toggleAttribute('data-on', yes); if (yes && !on) { ball.x = hand.x; ball.y = hand.y; now = null; for (const k in rest) rest[k].set(0); } if (!yes) loose(); };
+  const loose = () => { if (!on) return; lean(on, 0, 0); flow(() => { on = null; }); el.removeAttribute('data-in'); };
+  function at(t) {
+    const e = t instanceof Element ? t : null, own = !!e?.closest(OWN), hit = own ? null : e?.closest(HIT), live = hit && !hit.matches(':disabled, [aria-disabled="true"]') ? hit : null; show(!own); if (own) return;
+    if (live !== (on?.from || null)) { if (!live) loose(); else { const o = look(live); if (on && on.pull !== o.pull) lean(on, 0, 0); flow(() => { on = o; }); el.toggleAttribute('data-in', o.kind === 'in'); } }
+  }
+  function draws() { // the thing at which it is comes a little towards the hand
+    const o = on; if (!o?.pull) return; const r = o.pull.getBoundingClientRect(), g = pull(o.pull), x = (hand.x - (r.x - g.x + r.width / 2)) / (r.width / 2 || 1), y = (hand.y - (r.y - g.y + r.height / 2)) / (r.height / 2 || 1), c = n => Math.max(-1, Math.min(1, n)), far = o.far || 6; lean(o, c(x) * far, c(y) * Math.min(far, o.far ? r.height * .07 : 6));
+  }
+
+  /* ---------- the hand ---------- */
+
+  const mouse = e => !e.pointerType || e.pointerType === 'mouse', gone = () => { down = false; show(false); };
   // What opens later in the top layer would lie over it, so it goes up once more
   const rise = () => { if (!root.classList.contains('balled')) return; el.hidePopover(); el.showPopover(); };
-  const on = () => { const yes = !calm.matches; root.classList.toggle('balled', yes); if (yes) rise(); else { show(false); el.hidePopover(); } };
+  const use = () => { const yes = !calm.matches; root.classList.toggle('balled', yes); if (yes) rise(); else { gone(); el.hidePopover(); } };
   const P = { passive: true, capture: true };
-  addEventListener('pointermove', e => { if (!mouse(e)) return; x = e.clientX; y = e.clientY; over(e.target); raf ||= requestAnimationFrame(put); }, P);
-  addEventListener('pointerover', e => { if (mouse(e) && el.hasAttribute('data-on')) over(e.target); }, P); // the page moved below a hand that rests
-  addEventListener('pointerdown', e => { if (mouse(e)) { down = true; put(); } }, P); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (mouse(e)) { down = false; put(); } }, P);
-  root.addEventListener('pointerleave', away); addEventListener('blur', away); addEventListener('dragstart', away, P);
-  addEventListener('input', e => { if (e.target.matches?.('textarea, input:not([type="range"], [type="checkbox"], [type="radio"])')) show(false); }, P); // whoever writes does not want it in the way, as everywhere on the Mac
+  addEventListener('pointermove', e => { if (!mouse(e) || calm.matches) return; hand.x = e.clientX; hand.y = e.clientY; at(e.target); if (!down) draws(); wake(); }, P);
+  addEventListener('pointerover', e => { if (mouse(e) && shown) { at(e.target); wake(); } }, P); // the page moved below a hand that rests
+  const press = yes => { if (down === yes) return; flow(() => { down = yes; }); wake(500); };
+  addEventListener('pointerdown', e => { if (mouse(e)) press(true); }, P); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (mouse(e)) press(false); }, P);
+  for (const t of ['scroll', 'transitionrun', 'animationstart']) addEventListener(t, () => { if (shown && on?.kind === 'in') wake(500); }, P);
+  root.addEventListener('pointerleave', gone); addEventListener('blur', gone); addEventListener('dragstart', gone, P);
+  addEventListener('input', e => { if (e.target.matches?.(WRITE)) show(false); }, P); // whoever writes does not want it in the way, as everywhere on the Mac
   document.addEventListener('beforetoggle', e => { if (e.target !== el && e.newState === 'open' && e.target.popover) queueMicrotask(rise); }, true); document.addEventListener('fullscreenchange', rise);
-  calm.addEventListener('change', on); on();
-  return { el };
+  calm.addEventListener('change', use); use();
+  return { el, get at() { return on; } };
 })();
 
 const Glide = (() => {
