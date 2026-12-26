@@ -1,53 +1,95 @@
-// The pointer on the Mac is a ball that turns round what lies below it and hangs a little behind the hand. At a button it spreads into its shape and dissolves in it, until only the button's own hover is left, and on the way out it draws itself together again. Over a field it is a stroke, over a large card a larger ball. And the wheel: every turn sets a new goal, the page runs there and comes to rest softly. The iPhone does not get this file (build/phone.mjs).
+// The pointer on the Mac is a ball that turns round what lies below it. It hangs a little behind the hand. At a button it runs into it and fills it out: that is the hover of the button, its own is switched off for as long, so there is never one on top of the other. It pulls the button along a little; over a field it becomes a stroke; a large picture leans towards it. And the wheel: every turn sets a new goal, the page runs there and comes to rest softly. The iPhone does not get this file (build/phone.mjs).
 
 const Ball = (() => {
   const HIT = 'a[href], button, input, textarea, select, summary, label:has(input:is([type="checkbox"], [type="radio"], [type="file"])), [role="button"], [role="tab"], [role="radio"], [role="option"], [role="checkbox"], [role="menuitem"], [role="switch"], [draggable="true"], [data-press], .pick, .cut span', OWN = '.ag-grip, .pk-box, .agent-pull'; // OWN: there the arrow says in which direction something can be pulled
-  const WRITE = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="button"], [type="submit"])';
+  const WRITE = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="button"], [type="submit"])', LAG = .055, EDGES = ['l', 't', 'r', 'b'];
   const root = document.documentElement, el = document.createElement('div'); el.className = 'ball-hand'; el.popover = 'manual'; el.ariaHidden = 'true'; document.body.append(el);
-  const LAG = .055, hand = { x: 0, y: 0 }, me = { x: 0, y: 0, w: 15, h: 15 }; // me: the free ball, which follows the hand
-  let down = false, on = false, hit = null, is = 'ball', line = 22, into = null, raf = 0, last = 0; // is: 'ball', 'big', 'line' or 'in'. into: the button it is dissolving in, and its place
-  const mix = Motion.spring(0, { rest: .002 }); // 0 is the free ball, 1 has become the button
-  const place = () => { const e = into.e; if (e.isConnected) { const r = e.getBoundingClientRect(); if (r.width) into.r = r; } return into.r; };
+  const hand = { x: 0, y: 0 }, ball = { x: 0, y: 0 }; // where the mouse is, and the ball behind it
+  let tone = 255, down = false, shown = false, raf = 0, last = 0, till = 0, on = null, now = null; // on: what it is at. now: what is painted
+  // What is still missing to the shape it is going to have, per edge. So it stays exactly on a button that itself moves, and flows from one shape into the next
+  const rest = {}; for (const k of [...EDGES, 'q', 'i', 'c', 'f']) rest[k] = Motion.spring(0, { rest: k === 'i' || k === 'c' || k === 'f' ? .002 : .04 });
+
+  /* ---------- things that are pulled along ---------- */
+
+  const pulled = new WeakMap();
+  const pull = e => { let g = pulled.get(e); if (!g) { g = { own: getComputedStyle(e).translate === 'none', x: 0, y: 0 }; g.s = Motion.group({ x: 0, y: 0 }, { rest: .03, on: v => { g.x = v.x; g.y = v.y; e.style.translate = v.x || v.y ? `${v.x.toFixed(2)}px ${v.y.toFixed(2)}px` : ''; } }); pulled.set(e, g); } return g; };
+  const lean = (o, x, y) => { if (!o?.pull) return; const g = pull(o.pull); if (!g.own) return; g.s.to({ x, y }, x || y ? { response: .24, damping: 1 } : { response: .42, damping: .9 }); };
+
+  /* ---------- what it is at ---------- */
+
+  // The fill has the tone of what is written on the button, so the writing stays as clear as it was. Dark on light is seen sooner than light on dark
+  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const ink = e => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = '#000'; pen.fillStyle = getComputedStyle(e).color; pen.fillRect(0, 0, 1, 1); const [a, b, c] = pen.getImageData(0, 0, 1, 1).data; return a * .3 + b * .6 + c * .1 > 118 ? [255, .17] : [0, .1]; };
+  const look = from => {
+    const hit = from.closest('.ev') || from; // there the button is only a part of what one sees
+    const cs = getComputedStyle(hit), w = hit.offsetWidth || hit.getBoundingClientRect().width, h = hit.offsetHeight || hit.getBoundingClientRect().height;
+    if (hit.matches(WRITE)) { const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3; return { hit, from, kind: 'line', h: Math.min(h, Math.max(18, line + 2)) }; }
+    if (hit.matches('input') || w > 680 || h > 116) { const box = hit.closest('li, .card, .spark, .thought') || hit, pic = hit.matches('input') ? null : box.querySelector('.thumb'); return { hit, from, kind: 'big', pull: pic }; } // a large one it does not cover, it only draws its picture towards itself
+    const bare = cs.backgroundImage === 'none' && /, 0\)$|transparent/.test(cs.backgroundColor) && cs.boxShadow === 'none', r = parseFloat(cs.borderTopLeftRadius) || 0, round = cs.borderTopLeftRadius.endsWith('%'), px = bare && parseFloat(cs.paddingLeft) < 5 ? w > h * 1.6 ? 8 : 4 : 0, py = bare && parseFloat(cs.paddingTop) < 4 && h < 40 ? 4 : 0;
+    const by = []; for (let p = hit.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflow !== 'visible') by.push(p); if (p.matches('[popover]')) break; }
+    return { hit, from, kind: 'in', px, py, by, q: round ? 1e3 : Math.max(r, 8) + Math.min(px, py), c: round || cs.cornerShape === 'round' ? 1 : 1.5, ink: ink(hit), pull: cs.display === 'inline' || hit.matches('[aria-selected="true"], [aria-pressed="true"], [aria-current]') ? null : hit, far: w > 260 ? 1.4 : 4 };
+  };
+  const bounds = o => o.hit.getBoundingClientRect(); // with everything that moves it, so also with being pulled
+  function goal() {
+    const o = on;
+    if (o?.kind === 'in') { let { left: l, top: t, right: r, bottom: b } = bounds(o); l -= o.px; r += o.px; t -= o.py; b += o.py; const q = Math.min(o.q, (r - l) / 2, (b - t) / 2); for (const e of o.by) { const c = e.getBoundingClientRect(); l = Math.max(l, c.left); t = Math.max(t, c.top); r = Math.min(r, c.right); b = Math.min(b, c.bottom); } return { l, t, r: Math.max(l, r), b: Math.max(t, b), q, i: 0, c: o.c, f: o.ink[1] * (down ? 1.6 : 1) }; }
+    const w = (o?.kind === 'line' ? 2.5 : o ? 35 : 15) / 2 * (down ? .86 : 1), h = o?.kind === 'line' ? o.h / 2 * (down ? .86 : 1) : w; return { l: ball.x - w, r: ball.x + w, t: ball.y - h, b: ball.y + h, q: w, i: 1, c: 1, f: 0 };
+  }
+  // From the shape it has into another one. The edges that go out run ahead, those that follow take their time: that is how it stretches and draws itself together
+  function flow(change) {
+    const was = now || goal(), v = was.v || {}; change(); const g = goal(), out = { l: g.l < was.l, t: g.t < was.t, r: g.r > was.r, b: g.b > was.b };
+    for (const k in rest) { rest[k].set(was[k] - g[k], v[k] || 0); rest[k].to(0, k in out ? { response: out[k] ? .24 : .36, damping: out[k] ? .86 : .94 } : { response: k === 'i' ? on?.kind === 'in' ? .17 : .3 : k === 'f' ? .24 : .3, damping: 1 }); } wake();
+  }
   function paint() {
-    const m = into ? Math.max(0, Math.min(1, mix.x)) : 0, k = down ? .86 : 1, w = me.w * k, h = me.h * k, s = el.style; let x = me.x - w / 2, y = me.y - h / 2, W = w, H = h, q = Math.min(w, h) / 2;
-    if (m) { const r = place(); x += (r.x - x) * m; y += (r.y - y) * m; W += (r.width - W) * m; H += (r.height - H) * m; q += (Math.min(into.q, r.width / 2, r.height / 2) - q) * m; }
-    s.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`; s.width = W.toFixed(2) + 'px'; s.height = H.toFixed(2) + 'px'; s.borderRadius = q.toFixed(2) + 'px'; s.cornerShape = `superellipse(${(1 + m * .5).toFixed(3)})`;
-    s.backdropFilter = `invert(${((1 - m) ** 3).toFixed(3)})`; s.visibility = m > .985 ? 'hidden' : ''; // it thins out faster than it spreads, so it never covers what is written on the button
+    const g = goal(), n = { v: {} }; for (const k in rest) { n[k] = g[k] + rest[k].x; n.v[k] = rest[k].v; } if (n.r < n.l + 1) n.r = n.l + 1; if (n.b < n.t + 1) n.b = n.t + 1; now = n; const s = el.style;
+    s.transform = `translate3d(${n.l.toFixed(2)}px, ${n.t.toFixed(2)}px, 0)`; s.width = (n.r - n.l).toFixed(2) + 'px'; s.height = (n.b - n.t).toFixed(2) + 'px'; s.borderRadius = Math.max(0, Math.min(n.q, (n.r - n.l) / 2, (n.b - n.t) / 2)).toFixed(2) + 'px'; s.cornerShape = `superellipse(${Math.max(1, n.c).toFixed(3)})`; s.backdropFilter = `invert(${Math.max(0, Math.min(1, n.i)).toFixed(3)})`; s.backgroundColor = `rgb(${tone} ${tone} ${tone} / ${Math.max(0, n.f).toFixed(3)})`;
+    if (on?.kind === 'in') { s.setProperty('--x', (hand.x - n.l).toFixed(1) + 'px'); s.setProperty('--y', (hand.y - n.t).toFixed(1) + 'px'); }
   }
   function frame(t) {
-    const k = 1 - Math.exp(-Math.min(.05, Math.max(.001, (t - last) / 1000)) / LAG); last = t; const [w, h] = is === 'big' ? [35, 35] : is === 'line' ? [2.5, line] : [15, 15], to = { x: hand.x, y: hand.y, w, h }; let near = true;
-    for (const n in to) { me[n] += (to[n] - me[n]) * k; if (Math.abs(to[n] - me[n]) < .05) me[n] = to[n]; else near = false; }
-    if (into && is !== 'in' && !mix.moving && !mix.x) into = null; paint(); raf = !on || (!mix.moving && (near || is === 'in')) ? 0 : requestAnimationFrame(frame);
+    const dt = Math.min(.05, Math.max(.001, (t - last) / 1000)), k = 1 - Math.exp(-dt / LAG); last = t; ball.x += (hand.x - ball.x) * k; ball.y += (hand.y - ball.y) * k; const near = Math.abs(hand.x - ball.x) + Math.abs(hand.y - ball.y) < .06; if (near) { ball.x = hand.x; ball.y = hand.y; }
+    if (on && !on.hit.isConnected) at(document.elementFromPoint(hand.x, hand.y)); paint();
+    raf = near && t > till && !Object.values(rest).some(s => s.moving) && !(on?.pull && Object.values(pulled.get(on.pull)?.s.parts || {}).some(s => s.moving)) ? 0 : requestAnimationFrame(frame);
   }
-  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
-  const jump = () => { me.x = hand.x; me.y = hand.y; };
-  const show = yes => { if (yes === on) return; on = yes; if (yes) { into = null; mix.set(0); is = 'ball'; hit = null; me.w = me.h = 15; jump(); paint(); wake(); } el.toggleAttribute('data-on', yes); };
-  function be(k, e) {
-    if (k === 'in') { const v = into && into.e !== e && mix.x < .9 ? mix.x : null; if (into?.e !== e) { const cs = getComputedStyle(e), q = cs.borderTopLeftRadius; into = { e, q: q.endsWith('%') ? 1e3 : Math.max(8, parseFloat(q) || 0), r: e.getBoundingClientRect() }; if (v != null) mix.set(0); } if (is !== 'in' || v != null) mix.to(1, { response: .34, damping: 1 }); }
-    else if (is === 'in') { if (mix.x > .5) jump(); mix.to(0, { response: .32, damping: 1 }); }
-    is = k; wake();
+  const wake = (ms = 60) => { till = Math.max(till, performance.now() + ms); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  setInterval(() => { if (on?.kind !== 'in' || !shown || raf || document.hidden || !now) return; const g = goal(); if (!on.hit.isConnected || Math.abs(g.l - now.l) + Math.abs(g.t - now.t) + Math.abs(g.r - now.r) + Math.abs(g.b - now.b) > .5) wake(); }, 200); // the page has shifted by itself
+
+  // Which button it fills. In the style sheets every hover that paints a ground is made to leave out whatever carries this mark
+  const mark = o => { const e = o?.kind === 'in' ? o.hit : null; if (e === marked) return; marked?.removeAttribute('data-ball'); marked = e; e?.setAttribute('data-ball', ''); }; let marked = null;
+  const PAINT = ['background', 'background-color', 'background-image', 'filter', 'box-shadow'];
+  function yieldTo(rules) {
+    for (const q of rules) { if (q.cssRules?.length) yieldTo(q.cssRules); if (!q.selectorText?.includes(':hover') || !PAINT.some(k => q.style.getPropertyValue(k))) continue;
+      const l = []; let deep = 0, t = ''; for (const c of q.selectorText) { if (c === '(') deep++; if (c === ')') deep--; if (c === ',' && !deep) { l.push(t); t = ''; } else t += c; } l.push(t);
+      q.selectorText = l.map(x => { x = x.trim(); if (!x.includes(':hover')) return x; const k = x.search(/::[\w-]+$/); return k < 0 ? x + ':not([data-ball])' : x.slice(0, k) + ':not([data-ball])' + x.slice(k); }).join(', '); }
   }
-  const kind = e => { if (e.matches(WRITE)) { const cs = getComputedStyle(e), l = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3; line = Math.min(e.offsetHeight, Math.max(18, l + 2)); return 'line'; } const r = e.getBoundingClientRect(); return e.matches('input') || r.width > 680 || r.height > 116 ? 'big' : 'in'; };
-  function over(t) {
-    const e = t instanceof Element ? t : null; if (e?.closest(OWN)) { show(false); return; } show(true);
-    let h = e?.closest(HIT) || null; if (h?.matches(':disabled, [aria-disabled="true"]')) h = null; if (h === hit) return; hit = h; const k = h ? kind(h) : 'ball'; be(k, k === 'in' ? h.closest('.ev') || h : null);
+  for (const s of document.styleSheets) try { yieldTo(s.cssRules); } catch { /* one from elsewhere */ }
+
+  const show = yes => { if (yes === shown) return; shown = yes; el.toggleAttribute('data-on', yes); if (yes && !on) { ball.x = hand.x; ball.y = hand.y; now = null; for (const k in rest) rest[k].set(0); } if (!yes) loose(); };
+  const loose = () => { if (!on) return; lean(on, 0, 0); flow(() => { on = null; }); mark(null); el.removeAttribute('data-in'); };
+  function at(t) {
+    const e = t instanceof Element ? t : null, own = !!e?.closest(OWN), hit = own ? null : e?.closest(HIT), live = hit && !hit.matches(':disabled, [aria-disabled="true"]') ? hit : null; show(!own); if (own) return;
+    if (live !== (on?.from || null)) { if (!live) loose(); else { const o = look(live); if (on && on.pull !== o.pull) lean(on, 0, 0); if (o.kind === 'in') tone = o.ink[0]; flow(() => { on = o; }); mark(o); el.toggleAttribute('data-in', o.kind === 'in'); } }
+  }
+  function draws() { // the thing at which it is comes a little towards the hand
+    const o = on; if (!o?.pull) return; const r = o.pull.getBoundingClientRect(), g = pull(o.pull), x = (hand.x - (r.x - g.x + r.width / 2)) / (r.width / 2 || 1), y = (hand.y - (r.y - g.y + r.height / 2)) / (r.height / 2 || 1), c = n => Math.max(-1, Math.min(1, n)), far = o.far || 6; lean(o, c(x) * far, c(y) * Math.min(far, o.far ? r.height * .07 : 6));
   }
 
   /* ---------- the hand ---------- */
 
-  const mouse = e => !e.pointerType || e.pointerType === 'mouse', away = () => { down = false; show(false); };
+  const mouse = e => !e.pointerType || e.pointerType === 'mouse', gone = () => { down = false; show(false); };
   // What opens later in the top layer would lie over it, so it goes up once more
   const rise = () => { if (!root.classList.contains('balled')) return; el.hidePopover(); el.showPopover(); };
-  const use = () => { const yes = !calm.matches; root.classList.toggle('balled', yes); if (yes) rise(); else { away(); el.hidePopover(); } };
-  const P = { passive: true, capture: true }, at = e => { hand.x = e.clientX; hand.y = e.clientY; over(e.target); wake(); };
-  addEventListener('pointermove', e => { if (mouse(e) && !calm.matches) at(e); }, P);
-  addEventListener('pointerover', e => { if (mouse(e) && on) at(e); }, P); // the page moved below a hand that rests
-  const press = yes => { if (down !== yes) { down = yes; wake(); } }; addEventListener('pointerdown', e => { if (mouse(e)) press(true); }, P); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (mouse(e)) press(false); }, P);
-  root.addEventListener('pointerleave', away); addEventListener('blur', away); addEventListener('dragstart', away, P);
+  const use = () => { const yes = !calm.matches; root.classList.toggle('balled', yes); if (yes) rise(); else { gone(); el.hidePopover(); } };
+  const P = { passive: true, capture: true };
+  addEventListener('pointermove', e => { if (!mouse(e) || calm.matches) return; hand.x = e.clientX; hand.y = e.clientY; at(e.target); if (!down) draws(); wake(); }, P);
+  addEventListener('pointerover', e => { if (mouse(e) && shown) { hand.x = e.clientX; hand.y = e.clientY; at(e.target); wake(); } }, P); // the page moved below a hand that rests
+  const press = yes => { if (down === yes) return; flow(() => { down = yes; }); wake(500); };
+  addEventListener('pointerdown', e => { if (mouse(e)) press(true); }, P); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (mouse(e)) press(false); }, P);
+  for (const t of ['scroll', 'transitionrun', 'animationstart']) addEventListener(t, () => { if (shown && on?.kind === 'in') wake(500); }, P);
+  root.addEventListener('pointerleave', gone); addEventListener('blur', gone); addEventListener('dragstart', gone, P);
   addEventListener('input', e => { if (e.target.matches?.(WRITE)) show(false); }, P); // whoever writes does not want it in the way, as everywhere on the Mac
   document.addEventListener('beforetoggle', e => { if (e.target !== el && e.newState === 'open' && e.target.popover) queueMicrotask(rise); }, true); document.addEventListener('fullscreenchange', rise);
   calm.addEventListener('change', use); use();
-  return { el, get is() { return on ? is : 'gone'; }, get mix() { return into ? mix.x : 0; } };
+  return { el, get at() { return on; } };
 })();
 
 const Glide = (() => {

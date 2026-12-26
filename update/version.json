@@ -1,8 +1,8 @@
 {
-  "version": "1.22.0",
+  "version": "1.23.0",
   "gen": 1,
-  "sha256": "3012c4d7edd04c86ce692296741b034f8bc3e17646d0966b126a4b814c054f49",
+  "sha256": "492d2fb0443d98337bf04f3b9729cd07edcada3a4c07c57bb7e564a57a409c99",
   "notes": [
-    "Der Mauszeiger fließt weich in Knöpfe und löst sich darin auf"
+    "Der Mauszeiger verschmilzt wieder flüssig mit den Knöpfen und füllt sie aus, ohne doppelten Hover"
   ]
 }

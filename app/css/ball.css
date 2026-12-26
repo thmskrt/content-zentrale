@@ -1,15 +1,6 @@
 /* The pointer: js/ball.js. Only on the Mac */
 .balled, .balled :not(.ag-grip, .pk-box, .pk-box *, .agent-pull, .agent-pull *) { cursor: none !important; }
-.ball-hand { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; opacity: 0; pointer-events: none; will-change: transform, width, height; transition: opacity .14s; }
+.ball-hand { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; opacity: 0; pointer-events: none; width: 15px; height: 15px; will-change: transform, width, height; transition: opacity .14s; }
 .ball-hand[data-on] { opacity: 1; } :root:has(.cinema.idle) .ball-hand { opacity: 0; }
-
-/* The ball dissolves in a button, so the button itself has to say that one is at it. Most do so where they are drawn, here are those that did so too faintly or not at all */
-@media (hover: hover) {
-  .balled { --at: color-mix(in srgb, currentcolor 13%, transparent); }
-  .balled :is(.tab.on .tab-hit, .t-to[aria-current], .ag-sees, .mk-to .termin-b, .sheet-x, .sheet-b, .task-x, .seg):hover { background-image: linear-gradient(var(--at) 0 0); }
-  .balled :is(.quiet, .task, .way, .seg-ctl button, .prof-tabs button):not(:disabled):hover { background-image: linear-gradient(var(--at) 0 0); }
-  .balled :is(.tab-hit, .tab-x, .strip-btn) { transition: background-color .22s; } /* it comes while the ball goes */
-  .balled :is(.round, .pill).glass:not(:disabled):hover { background-color: rgb(255 255 255 / .24); }
-  .balled .pen:not(:disabled):hover { filter: brightness(calc(1 + (var(--lift) - 1) * 2.4)); }
-  .balled .pill:not(.ghost, .small, .glass, :disabled, :focus-visible):hover { outline: 3px solid color-mix(in srgb, var(--ink) 26%, transparent); outline-offset: 2px; }
-}
+/* inside a button a light goes with the hand */
+.ball-hand::after { content: ""; position: absolute; left: 0; top: 0; width: 130px; height: 130px; margin: -65px; border-radius: 50%; corner-shape: round; background: radial-gradient(closest-side, light-dark(rgb(255 255 255 / .2), rgb(255 255 255 / .13)), transparent); transform: translate(var(--x, 0), var(--y, 0)); opacity: 0; transition: opacity .3s; } .ball-hand[data-in]::after { opacity: 1; }
