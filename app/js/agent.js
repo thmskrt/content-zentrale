@@ -18,7 +18,7 @@ const Agent = (() => {
   // open: beside the page, remembered. over: above it in a narrow window, only for now. view: 'chat', 'list' or { project }
   const A = { open: kept.open !== false, over: false, width: kept.width || WIDE, model: kept.model || null, effort: kept.effort || null, chat: kept.chat || null, view: 'chat', chats: [], projects: [], data: {}, live: {}, text: {}, into: null, asked: false, hits: null, q: '', edit: null, blind: null }; // edit: the message that is being put differently. blind: the video that shall not go along
   const keep = () => { try { localStorage.agent = JSON.stringify({ open: A.open, width: A.width, model: A.model, effort: A.effort, chat: A.chat }); } catch { /* then not */ } };
-  const narrow = () => innerWidth < NARROW, shows = () => !S.phone && !S.gate && (narrow() ? A.over : A.open);
+  const narrow = () => innerWidth < NARROW, shows = () => !S.phone && !S.gate && inContent() && (narrow() ? A.over : A.open);
   const ask = (what, ...a) => engine('agent', what, ...a), does = (what, ...a) => ask(what, ...a).catch(e => toast(saidBy(e))), view = () => { const h = here(); return { tab: S.tab, v: h.v === 'video' && A.blind === h.id ? null : h.v, id: h.id, step: h.step }; };
 
   /* ---------- the place beside the page ---------- */

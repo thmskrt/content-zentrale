@@ -22,5 +22,6 @@ contextBridge.exposeInMainWorld('zentrale', {
   update: () => ask('update'),
   restart: () => ask('restart'),
   open: url => ask('open', url),
+  station: (what, x) => ask('station', what, x),
   on: (name, f) => { if (['yt', 'radar', 'menu', 'full', 'update', 'adopt', 'phone', 'picture', 'images', 'engine', 'jobs', 'work', 'live', 'style', 'studio', 'agent'].includes(name)) ipc.on(name, (_, x) => f(x)); },
 });

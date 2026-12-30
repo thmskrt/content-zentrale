@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { Readable } = require('node:stream');
-const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js'), { WATCH, FACE, dueOf, restOf, faceOf } = require('./pace.js');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js'), { Station, lastCommit } = require('./station.js'), { WATCH, FACE, dueOf, restOf, faceOf } = require('./pace.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
@@ -201,6 +201,33 @@ function room(slot) {
 let block = null;
 const awake = on => { if (on === (block != null)) return; if (on) block = powerSaveBlocker.start('prevent-app-suspension'); else { powerSaveBlocker.stop(block); block = null; } };
 
+/* ---------- the Central Station ---------- */
+
+// The folder of the Central Station: the one chosen once, else the usual place. In a test only the one the test names, never the real one
+function aos() {
+  if (TEST) return TEST.aos;
+  let chosen; try { chosen = JSON.parse(fs.readFileSync(path.join(dir, 'station.json'), 'utf8')).folder; } catch { /* none chosen */ }
+  return typeof chosen === 'string' && Station.fits(chosen) ? chosen : path.join(app.getPath('home'), 'Central Station (AOS)', 'Central Station');
+}
+let station; const gitLast = lastCommit();
+const theStation = () => { const root = aos(); if (station?.root !== root) station = new Station(root, { last: gitLast }); return station; };
+// Choosing the folder, also one that holds the folder
+async function chooseStation() {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], message: 'Wähle den Ordner „Central Station“' }); if (r.canceled) return null;
+  const folder = [r.filePaths[0], path.join(r.filePaths[0], 'Central Station')].find(Station.fits); if (!folder) throw new Error('In diesem Ordner fehlen playbook.md und environment/.');
+  fs.writeFileSync(path.join(dir, 'station.json'), JSON.stringify({ folder })); return theStation().look();
+}
+async function stationSays(what, x) {
+  if (what === 'choose') return chooseStation();
+  if (!aos()) return { ok: false, areas: [] };
+  if (what === 'look') return theStation().look();
+  if (what === 'create') return theStation().create(x);
+  if (what !== 'show') throw new Error('Unbekannte Anfrage');
+  const folder = await theStation().where(x?.kind, x?.id); if (!folder) throw new Error('Diesen Ordner gibt es nicht mehr.');
+  if (TEST) { globalThis.SHOWN = folder; return; }
+  const failed = await shell.openPath(folder); if (failed) throw new Error('Der Finder ließ sich nicht öffnen.');
+}
+
 /* ---------- start ---------- */
 
 function begin() {
@@ -254,6 +281,7 @@ function begin() {
   answer('signOut', () => { google.signOut(); cache.set({}); scout.clear(); trouble = null; say('yt', state()); });
   answer('retention', retention); answer('detail', detail);
   answer('open', url => openOutside(url));
+  answer('station', stationSays);
 
   menu(); window(); data.backup(); engine.start();
   if (data.restored) dialog.showMessageBox(win, { type: 'info', message: 'Deine Einträge wurden wiederhergestellt', detail: `Die gespeicherte Datei war nicht lesbar. Die Zentrale zeigt jetzt den Stand vom ${data.restored.split('-').reverse().join('.')}. Die alte Datei liegt noch im Datenordner.` });
@@ -298,7 +326,8 @@ function window() {
   win.on('close', () => { try { fs.writeFileSync(spot, JSON.stringify(win.getNormalBounds())); } catch { /* next time in the middle */ } });
   win.on('focus', () => { syncIfOld(true); if (Date.now() - phone.at > 5e3) phone.run(); if (Date.now() - update.at > 10 * 6e4) update.look().catch(() => {}); });
   win.once('ready-to-show', () => win.show());
-  win.loadURL('zentrale://app/');
+  // ?station: the page begins with the home page. It knows that from its address, so that Content does not show first
+  win.loadURL(TEST && !TEST.aos ? 'zentrale://app/' : 'zentrale://app/?station');
 }
 
 app.on('activate', () => { if (data && (!win || win.isDestroyed())) window(); });
