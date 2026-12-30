@@ -96,20 +96,28 @@ function Tab({ id, c }) {
   </div>`;
 }
 
-function Strip() {
-  const row = useRef(); if (S.tab !== 'neu') cameFrom = S.tab;
+function TabBar() {
+  const row = useRef();
   const keys = e => {
     const l = [...row.current.querySelectorAll('.tab:not(.going) .tab-hit')], k = l.indexOf(document.activeElement), to = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: -1 }[e.key];
     if (k >= 0 && to != null) { e.preventDefault(); l.at(to % l.length).focus(); }
   };
   useLayoutEffect(() => { row.current.ready = true; });
   useLayoutEffect(() => TabRow.inView(row.current), [S.tab]);
-  return html`<div class="strip">
-    <button class="g-logo" aria-label="Start" title="Start" onClick=${e => { e.currentTarget.querySelector('canvas').zeichen.s.to(360 * (Math.round(e.currentTarget.querySelector('canvas').zeichen.spin / 360) + 1), { response: 1.1, damping: .74 }); go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${64} follow /></button>
+  return html`
     <div class="tabs" role="tablist" aria-label="Tabs" key=${S.mode + S.own.state} ref=${row} onKeyDown=${keys}>
       ${tabIds().map(id => html`<${Tab} key=${id} id=${id} c=${chan(id)} />`)}
     </div>
     <button class="strip-btn" aria-label="Neuer Tab" title="Neuer Tab" onClick=${() => MENU.tab()}><${Icon} n="plus" s=${15} /></button>
-    <button class="strip-btn find" aria-label="Suchen" title="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${17} /></button><${Agent.Button} />
+    <button class="strip-btn find" aria-label="Suchen" title="Suchen" onClick=${() => openSheet({ type: 'search' })}><${Icon} n="magnifying-glass" s=${17} /></button><${Agent.Button} />`;
+}
+
+// The Z: in the Central Station it leads to the home page, else to the start of Content
+function Strip() {
+  if (S.tab !== 'neu') cameFrom = S.tab;
+  const name = STATION ? 'Central Station' : 'Start';
+  return html`<div class="strip">
+    <button class="g-logo" aria-label=${name} title=${name} onClick=${e => { const z = e.currentTarget.querySelector('canvas').zeichen; z.s.to(360 * (Math.round(z.spin / 360) + 1), { response: 1.1, damping: .74 }); if (STATION) toHome(); else go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${64} follow /></button>
+    ${inContent() ? html`<${TabBar} />` : html`<div class="strip-name">${stationName()}</div>`}
   </div>`;
 }

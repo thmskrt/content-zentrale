@@ -9,6 +9,14 @@ const S = {
   own: { brands: [], channels: [], items: [], radar: [], log: [], state: 'idle', where: null },
 };
 S.demo = demoData();
+
+/* ---------- the Central Station ---------- */
+
+// Beside Content there are a home page and the other areas, only in the Mac app, which opens with ?station.
+// world.kind: 'home', 'content' or 'area'. Kept apart from the id, so that a folder may be called "home" or "content"
+const STATION = new URLSearchParams(location.search).has('station'), PAGE_HASH = /^#([A-Za-z0-9]+)-(start|plan|analyse|radar|engine|video-([A-Za-z0-9]+))$/;
+S.world = { kind: STATION && !PAGE_HASH.test(location.hash) ? 'home' : 'content' }; // known before anything is drawn
+const inContent = () => S.world.kind === 'content';
 const D = () => S[S.mode];
 
 /* ---------- lookups ---------- */
@@ -93,10 +101,11 @@ function act(change, kind, after) {
   run(); return null;
 }
 
-const hashOf = () => { const h = here(); return `#${S.tab}-${h.v === 'video' ? 'video-' + h.id : h.v}`; };
+const hashOf = () => { if (!inContent()) return S.world.kind === 'area' ? '#station/' + encodeURIComponent(S.world.id) : '#station'; const h = here(); return `#${S.tab}-${h.v === 'video' ? 'video-' + h.id : h.v}`; };
 let quiet = false;
-function keepScroll() { const m = document.getElementById('main'); if (m && S.at[S.tab]) S.at[S.tab].scroll = m.scrollTop; }
-function restoreScroll(top) { const m = document.getElementById('main'); if (m) m.scrollTop = top ?? here().scroll ?? 0; }
+// Outside of Content the page belongs to the station, what Content remembers stays as it is
+function keepScroll() { const m = document.getElementById('main'); if (inContent() && m && S.at[S.tab]) S.at[S.tab].scroll = m.scrollTop; }
+function restoreScroll(top) { const m = document.getElementById('main'); if (m) m.scrollTop = inContent() ? top ?? here().scroll ?? 0 : 0; }
 
 const setHash = () => { if (S.phone) { history.replaceState(null, '', hashOf()); return; } quiet = true; location.hash = hashOf(); setTimeout(() => quiet = false, 60); };
 
@@ -106,14 +115,14 @@ const SHARED = ['plan', 'analyse', 'radar', 'engine'];
 function placeOf(patch, tab) { if (!SHARED.includes(patch.v)) return [patch, tab]; return [patch.v === 'analyse' && chan(tab)?.own ? { ...patch, ch: tab } : patch, 'alle']; }
 
 function go(patch, tab = S.tab, after) {
-  [patch, tab] = placeOf(patch, tab); keepScroll();
+  [patch, tab] = placeOf(patch, tab); keepScroll(); const outside = !inContent();
   act(() => {
-    S.tab = tab; S.sheet = null;
+    S.world = { kind: 'content' }; S.tab = tab; S.sheet = null;
     const h = here(), was = h.v + (h.id || ''); Object.assign(h, patch);
     if (patch.v && patch.v !== 'video') delete h.id;
     if (patch.v && h.v + (h.id || '') !== was) { h.scroll = 0; if (patch.v !== 'video') delete h.many; }
     setHash();
-  }, S.phone ? 'move' : tab !== S.tab ? 'tab' : patch.v && patch.v !== 'video' ? 'section' : 'move', () => { restoreScroll(); after?.(); });
+  }, S.phone || outside ? 'move' : tab !== S.tab ? 'tab' : patch.v && patch.v !== 'video' ? 'section' : 'move', () => { restoreScroll(); after?.(); });
 }
 // The clicked picture grows into the stage
 function openVideo(id, step, el) {
@@ -136,14 +145,29 @@ function closeVideo() {
 }
 
 function readHash() {
-  const m = /^#([A-Za-z0-9]+)-(start|plan|analyse|radar|engine|video-([A-Za-z0-9]+))$/.exec(location.hash);
+  const st = STATION && /^#station(?:\/(.+))?$/.exec(location.hash);
+  if (st) { let id; try { id = st[1] && decodeURIComponent(st[1]); } catch { return false; } S.world = id ? { kind: 'area', id } : { kind: 'home' }; return true; }
+  const m = PAGE_HASH.exec(location.hash);
   if (!m) return false;
   const [, t0, v, id] = m, tab = SHARED.includes(v) ? 'alle' : t0;
   if (tab !== 'alle' && tab !== 'neu' && !chan(tab)?.open) return false;
   if (id && !item(id)) return false;
   if (v === 'engine' && !canEngine()) return false;
-  S.tab = tab; const h = here(); h.v = id ? 'video' : v; if (id) h.id = id; else delete h.id;
+  S.world = { kind: 'content' }; S.tab = tab; const h = here(); h.v = id ? 'video' : v; if (id) h.id = id; else delete h.id;
   return true;
+}
+
+// To the home page or to an area. Every change between them closes an open sheet and sets the address
+function toWorld(kind, id, after) {
+  keepScroll();
+  act(() => { S.world = id == null ? { kind } : { kind, id }; S.sheet = null; setHash(); }, 'move', () => { restoreScroll(0); after?.(); });
+}
+const toHome = () => toWorld('home');
+// Back into Content just as it was left: same tab, same view, also an open video, same place on the page.
+// now: without the movement, for a command that goes on at once
+function enterContent(now) {
+  if (inContent()) return;
+  act(() => { S.world = { kind: 'content' }; S.sheet = null; setHash(); }, now ? null : 'move', () => restoreScroll());
 }
 
 let toastTimer;

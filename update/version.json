@@ -1,8 +1,9 @@
 {
-  "version": "1.23.2",
+  "version": "1.24.0",
   "gen": 1,
-  "sha256": "7f4c7563645a30a58271087364cd45deafece2d1db74f75d5da09b5dc91c8795",
+  "sha256": "34cd43f2816ca5c41fcb54b85ff73e088e4c290bab44fa3a51e47b9588862382",
   "notes": [
-    "Die Kugel verschmilzt nur noch mit echten Knöpfen, nicht mit Häkchen, Schritten und Textlinks"
+    "Central Station: Beim Öffnen erscheint jetzt eine Home Page, von der es zu Content, zu den Apps und zu neuen Programmen geht",
+    "Das Z oben links führt von überall dorthin zurück"
   ]
 }
