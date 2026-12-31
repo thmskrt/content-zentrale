@@ -174,3 +174,36 @@ test('the iPhone gets nothing of the station', t => {
   assert.deepEqual(fs.readdirSync(out, { recursive: true }).filter(f => /station/i.test(f)), []);
   for (const f of ['index.html', 'sw.js']) assert.doesNotMatch(fs.readFileSync(path.join(out, f), 'utf8'), /(css|js)\/station\./);
 });
+
+test('station: two requests with the same name keep both goals and the existing file', async t => {
+  const { s, read, root } = make(t, { 'environment/atelier/orders/2027-03-05-bilder.md': 'alt' });
+  const a = { kind: 'area', id: 'atelier', name: ' Bilder\n' };
+  const names = await Promise.all(['Rot', 'Blau'].map(goal => s.writeOrder({ ...a, goal })));
+  assert.equal(new Set(names.map(x => x.file)).size, 2);
+  assert.equal(read('environment/atelier/orders/2027-03-05-bilder.md'), 'alt');
+  assert.equal(fs.readdirSync(path.join(root, 'environment/atelier/orders')).length, 3);
+  assert.match((await s.readOrder({ ...a, ...names[0] })).text, /^# Auftrag: Bilder\n\nStatus: 1 Planen\n\n## Ziel\nRot\n$/);
+  assert.match((await s.readOrder({ ...a, ...names[1] })).text, /Blau/);
+  const x = { kind: 'app', id: 'alpha-app', name: 'Bild' };
+  const { file } = await s.writeOrder(x);
+  assert.equal(app(await s.look(), 'alpha-app').orders[0].file, file);
+  await assert.rejects(s.readOrder({ ...a, file: '../atelier.md' }));
+  await assert.rejects(s.writeOrder({ ...a, name: ' ' }));
+  await assert.rejects(s.writeOrder({ ...a, goal: 'x'.repeat(8001) }));
+});
+
+test('station: order destinations cannot be redirected, even to another local project', async t => {
+  const { root, s, outside } = make(t, { 'environment/atelier/': '', 'environment/other/orders/': '' });
+  const a = { kind: 'area', id: 'atelier', name: 'Erster Entwurf' };
+  for (const id of ['../other', 'content-central', 'skills', 'app-creation-central']) await assert.rejects(s.writeOrder({ ...a, id }));
+  const dir = path.join(root, 'environment/atelier/orders');
+  for (const target of [outside, path.join(root, 'environment/other/orders')]) {
+    fs.symlinkSync(target, dir);
+    await assert.rejects(s.writeOrder(a));
+    assert.deepEqual(fs.readdirSync(target), []);
+    fs.unlinkSync(dir);
+  }
+  fs.mkdirSync(dir);
+  fs.symlinkSync(path.join(root, 'playbook.md'), path.join(dir, 'link.md'));
+  await assert.rejects(s.readOrder({ ...a, file: 'link.md' }));
+});

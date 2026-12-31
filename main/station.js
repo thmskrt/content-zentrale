@@ -104,6 +104,52 @@ class Station {
     return known.includes(id) ? this.folder(path.join(parent, id)) : null;
   }
 
+  // Never follow a link to another project, even one inside this station.
+  async orderDir({ kind, id }, create) {
+    const fail = () => new Error('Der Auftragsordner ist nicht verfügbar. Prüfe den Projektordner im Finder.');
+    if (!['area', 'app'].includes(kind) || (kind === 'area' && [APPS, 'content-central'].includes(id))) throw fail();
+    const dir = await this.where(kind, id);
+    if (!dir) throw fail();
+    const env = await this.io.realpath(this.env);
+    if (dir !== path.join(env, ...(kind === 'app' ? [APPS, 'projects'] : []), id)) throw fail();
+    const orders = path.join(dir, 'orders');
+    if (create) await this.io.mkdir(orders).catch(e => { if (e.code !== 'EEXIST') throw fail(); });
+    if (await this.folder(orders) !== orders) throw fail();
+    return orders;
+  }
+  async readOrder(x) {
+    const dir = await this.orderDir(x), file = x.file;
+    if (typeof file === 'string' && file.endsWith('.md') && (await this.names(dir)).includes(file)) {
+      const p = path.join(dir, file), stat = await this.io.lstat(p).catch(() => null);
+      if (stat?.isFile() && stat.nlink === 1 && await this.inside(p) === p) {
+        const text = await this.text(p);
+        if (text != null) return { text, clipped: stat.size > MAX };
+      }
+    }
+    throw new Error('Der Auftrag lässt sich nicht mehr öffnen.');
+  }
+  async writeOrder(x) {
+    const name = String(x.name ?? '').replace(/\s+/g, ' ').trim(), goal = String(x.goal ?? '').replace(/\r\n?/g, '\n').trim();
+    if (!name || name.length > 100 || goal.length > 8000) throw new Error('Gib einen Titel mit bis zu 100 Zeichen und höchstens 8000 Zeichen für das Ziel ein.');
+    const dir = await this.orderDir(x, true), now = this.today();
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    const base = date + '-' + (slug(name) || 'auftrag'), body = `# Auftrag: ${name}\n\nStatus: 1 Planen\n\n## Ziel\n${goal || name}\n`;
+    // Publish a complete file exclusively. A simultaneous save or another writer can never lose an order.
+    const tmp = path.join(dir, '.' + crypto.randomUUID() + '.neu');
+    let handle;
+    try {
+      handle = await this.io.open(tmp, 'wx', 0o600);
+      await handle.writeFile(body);
+      for (let n = 1; n <= 100; n++) {
+        const file = base + (n === 1 ? '' : '-' + n) + '.md';
+        try { await this.io.link(tmp, path.join(dir, file)); return { file }; }
+        catch (e) { if (e.code !== 'EEXIST') throw e; }
+      }
+      throw new Error();
+    } catch { throw new Error('Der Auftrag konnte nicht gespeichert werden. Prüfe den Ordner und versuche es erneut.'); }
+    finally { if (handle) { await handle.close().catch(() => {}); await this.io.unlink(tmp).catch(() => {}); } }
+  }
+
   /* ---------- something new ---------- */
 
   // One after the other, so that two cannot take the same folder or lose each other's line in the playbook

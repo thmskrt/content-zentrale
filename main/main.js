@@ -222,6 +222,8 @@ async function stationSays(what, x) {
   if (!aos()) return { ok: false, areas: [] };
   if (what === 'look') return theStation().look();
   if (what === 'create') return theStation().create(x);
+  if (what === 'writeOrder') return theStation().writeOrder(x);
+  if (what === 'readOrder') return theStation().readOrder(x);
   if (what !== 'show') throw new Error('Unbekannte Anfrage');
   const folder = await theStation().where(x?.kind, x?.id); if (!folder) throw new Error('Diesen Ordner gibt es nicht mehr.');
   if (TEST) { globalThis.SHOWN = folder; return; }

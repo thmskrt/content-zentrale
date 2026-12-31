@@ -101,11 +101,29 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   await T('.st-new').click(); await w(); await p.locator('#st-name').fill('Zähler'); await p.locator('#st-purpose').fill('Zählt Schritte.'); await T('.st-sheet .pill').dblclick(); await p.waitForSelector('.st-unit[data-id=zaehler]'); await w();
   ok('a new app as folder, tile and line, once', fs.existsSync(path.join(root, 'environment/app-creation-central/projects/zaehler/orders')) && await p.locator('.st-unit').count() === 2 && fs.readFileSync(path.join(root, 'playbook.md'), 'utf8').split('zaehler/').length === 2);
   ok('its tile is in front', await p.evaluate(() => document.activeElement?.dataset.id === 'zaehler' && !S.sheet)); await shot('3-neue-app');
+  await T('.st-unit[data-id=zaehler] .quiet').click(); await T('#st-order-name').fill('Tagesziel'); await p.keyboard.press('Enter');
+  await T('.st-unit[data-id=zaehler] .st-orders button').click(); await T('.st-brief').waitFor();
+  ok('an app has its own saved order', (await T('.st-brief').innerText()).includes('Tagesziel'));
+  await p.keyboard.press('Escape'); await w();
   await menu('Tab schließen'); await w(); ok('⌘W leads from an area home', (await at()).world === 'home'); ok('and closes no tab of Content', await p.evaluate(() => openTabs().length === 1));
 
   // a new program
   await T('.st-new').click(); await w(); await shot('4-neu'); await p.locator('#st-name').fill('Werkstatt'); await p.keyboard.press('Enter'); await p.waitForFunction(() => S.world.id === 'werkstatt'); await w();
   ok('opens its area and says it is empty', /noch leer/.test(await p.locator('.st-unit').innerText()) && await p.locator('.strip-name').innerText() === 'Werkstatt'); await shot('5-werkstatt');
+  await p.getByRole('button', { name: 'Neuer Auftrag' }).press('Enter');
+  await T('#st-order-name').fill('Bilder sammeln'); await T('#st-goal').fill('Nach Farben sortieren.\n<b>Text</b>');
+  await T('.st-sheet .pill').dblclick(); await T('.st-brief').waitFor(); await w(); await shot('5-auftrag');
+  const dir = path.join(root, 'environment/werkstatt/orders'), files = fs.readdirSync(dir);
+  ok('one file and a readable brief, no markup', files.length === 1 && (await T('.st-brief').innerText()).includes('<b>Text</b>') && !await T('.st-brief b').count());
+  const file = path.join(dir, files[0]); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('1 Planen', 'Offene Frage') + '\n## Frage\nWelche Farben?');
+  await p.evaluate(() => dispatchEvent(new Event('focus'))); await p.getByText('Welche Farben?').waitFor();
+  ok('an external update refreshes both panes', await T('.st-orders .asks').count() === 1);
+  await p.setViewportSize({ width: 760, height: 600 }); await p.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' }); await w(); await shot('5-auftrag-dunkel');
+  ok('the desk fits at 760', await p.locator('#main').evaluate(el => el.scrollWidth <= el.clientWidth));
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('Offene Frage', 'Fertig'));
+  await p.evaluate(() => dispatchEvent(new Event('focus'))); await T('.st-orders .done').waitFor();
+  ok('completed work leaves the pending count', await p.evaluate(() => areaOf('werkstatt').open === 0));
+  await p.setViewportSize({ width: 1360, height: 860 }); await p.emulateMedia({ colorScheme: null, reducedMotion: null });
   await home(); ok('and has its tile', (await p.locator('.st-tile h2').allInnerTexts()).includes('Werkstatt'));
   // changes from outside are there on coming back to the window
   fs.writeFileSync(path.join(root, 'environment/werkstatt/orders/2026-02-01-c.md'), '# Auftrag: Von außen\n\nStatus: 1 Planen\n'); await p.evaluate(() => dispatchEvent(new Event('focus'))); await w();

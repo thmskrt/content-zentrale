@@ -115,14 +115,80 @@ function StationHome() {
   </div>`;
 }
 
-// What one app, or an area without apps, has: its orders, its last commit, its folder
+// An order is the same local document the people working on the project open.
+const stationOrder = (kind, u, extra) => openSheet({ type: 'order', kind, id: u.id, project: u.name, ...extra });
+function StationOrderForm() {
+  const s = S.sheet;
+  const save = async e => {
+    e.preventDefault(); if (!s.name?.trim() || s.busy) return;
+    s.busy = true; s.error = null; draw();
+    try {
+      const { file } = await zentrale.station('writeOrder', { kind: s.kind, id: s.id, name: s.name, goal: s.goal });
+      s.saved?.(file);
+      await loadStation();
+      if (s === S.sheet) { closeSheet(); toast('Auftrag in „' + s.project + '“ gespeichert'); }
+    } catch (e) { s.error = saidBy(e); s.busy = false; draw(); }
+  };
+  return html`<${Sheet} label="Neuer Auftrag" cls="st-sheet"><form onSubmit=${save}>
+    <h2>Neuer Auftrag</h2><p class="st-none">${s.project} · Bleibt auf diesem Mac</p>
+    <label for="st-order-name">Was soll sich ändern?</label>
+    <input id="st-order-name" required data-focus maxlength="100" autocomplete="off" disabled=${s.busy}
+      value=${s.name || ''} onInput=${e => { s.name = e.currentTarget.value; draw(); }} />
+    <label for="st-goal">Woran erkennst du, dass es passt? <span>(optional)</span></label>
+    <textarea id="st-goal" rows="5" maxlength="8000" disabled=${s.busy} value=${s.goal || ''} onInput=${e => { s.goal = e.currentTarget.value; }} />
+    ${s.error && html`<p class="st-error" role="alert">${s.error}</p>`}
+    <footer><button class="pill" disabled=${s.busy || !s.name?.trim()}>${s.busy ? 'Wird gespeichert …' : 'Auftrag speichern'}</button></footer>
+  </form></${Sheet}>`;
+}
+
+function StationBrief({ kind, id, order }) {
+  const [result, set] = useState(null), [retry, again] = useState(0);
+  useEffect(() => {
+    let current = true;
+    zentrale.station('readOrder', { kind, id, file: order.file }).then(r => {
+      if (current) set(r);
+    }, e => { if (current) set({ error: saidBy(e) }); });
+    return () => { current = false; };
+  }, [order, retry]);
+  if (!result) return html`<p role="status">Auftrag wird geladen …</p>`;
+  if (result.error) return html`<p role="alert">${result.error} <button class="quiet" onClick=${() => { set(null); again(retry + 1); }}>Erneut versuchen</button></p>`;
+  const text = result.text.replace(/\r/g, '').replace(/^# Auftrag:[^\n]*\n+/, '').replace(/^Status:[^\n]*\n*/, '').trim();
+  return html`<section class="st-brief">
+    <p class="st-none">${order.status}</p><h2>${order.name}</h2>
+    ${text ? text.split(/^(?=## )/m).map((part, i) => {
+      const h = /^## ([^\n]*)\n?/.exec(part);
+      return html`<div key=${i}>${h && html`<h3>${h[1]}</h3>`}<p>${part.slice(h?.[0].length || 0).trim()}</p></div>`;
+    }) : html`<p class="st-none">Keine weiteren Angaben.</p>`}
+    ${result.clipped && html`<p class="st-none">Der vollständige Text liegt im Projektordner.</p>`}
+  </section>`;
+}
+function StationOrderSheet() {
+  const s = S.sheet, order = areaOf(APPS_AREA)?.projects.find(p => p.id === s.id)?.orders.find(o => o.file === s.file);
+  return html`<${Sheet} label="Auftrag" cls="st-sheet">
+    ${order ? html`<${StationBrief} kind="app" id=${s.id} order=${order} />` : html`<p role="status">Dieser Auftrag ist nicht mehr im Projekt.</p>`}
+  </${Sheet}>`;
+}
+
 function Unit({ u, kind, head }) {
-  const at = u.last && new Date(u.last.at);
-  return html`<article class="st-unit" data-id=${u.id} tabindex="-1">
+  const at = u.last && new Date(u.last.at), app = kind === 'app', [picked, pick] = useState(null);
+  const selected = !app && (u.orders.find(o => o.file === picked) || u.orders.find(o => o.status !== 'Fertig') || u.orders[0]);
+  const create = () => stationOrder(kind, u, { saved: app ? null : pick });
+  return html`<article class=${'st-unit' + (app ? '' : ' st-desk')} data-id=${u.id} tabindex="-1">
     ${head && html`<h2>${u.name}</h2>${u.says && html`<p class="st-says">${u.says}</p>`}`}
-    ${u.orders.length > 0 ? html`<ul class="st-orders">${u.orders.map(o => html`<li key=${o.file}><span>${o.name}</span><em class=${o.status === 'Fertig' ? 'done' : o.status === 'Offene Frage' ? 'asks' : ''}>${o.status}</em></li>`)}</ul>`
-      : html`<p class="st-none">${kind === 'area' ? 'Dieser Arbeitsbereich ist noch leer. Eine eigene Oberfläche entsteht über Aufträge, der erste gehört in orders/.' : 'Noch keine Aufträge.'}</p>`}
-    <footer>${at && !isNaN(at) && html`<p class="st-commit">Letzter Commit: ${fDate(at)}, ${fTime(at)} · ${u.last.text}</p>`}<button class="pill small ghost" onClick=${() => zentrale.station('show', { kind, id: u.id }).catch(stationFails)}>Im Finder zeigen</button></footer>
+    <div class="st-inbox">
+      ${!app && html`<header><h2>Aufträge</h2><button class="pill small" onClick=${create}><${Icon} n="plus" s=${16} />Neuer Auftrag</button></header>`}
+      ${u.orders.length ? html`<ul class="st-orders">${u.orders.map(o => html`<li key=${o.file}>
+        <button aria-current=${o === selected ? 'true' : null} onClick=${() => app ? stationOrder(kind, u, { file: o.file }) : pick(o.file)}>
+          <span>${o.name}</span><em class=${o.status === 'Fertig' ? 'done' : o.status === 'Offene Frage' ? 'asks' : ''}>${o.status}</em>
+        </button></li>`)}</ul>` : html`<p class="st-none">${app ? 'Noch keine Aufträge.' : 'Deine Liste ist noch leer.'}</p>`}
+    </div>
+    ${!app && html`<div class="st-reader" aria-live="polite">${selected
+      ? html`<${StationBrief} key=${selected.file} kind=${kind} id=${u.id} order=${selected} />`
+      : html`<div class="st-start"><${Icon} n="list-checks" s=${34} /><h2>Was möchtest du hier machen?</h2>
+        <p class="st-none">Halte deine erste Idee als Auftrag fest. Sobald sich etwas tut, siehst du hier den Stand.</p></div>`}</div>`}
+    <footer>${at && !isNaN(at) && html`<p class="st-commit">Letzte Änderung am Code · ${fDate(at)}, ${fTime(at)} · ${u.last.text}</p>`}
+      ${app && html`<button class="quiet" onClick=${create}><${Icon} n="plus" s=${16} />Neuer Auftrag</button>`}
+      <button class="pill small ghost" onClick=${() => zentrale.station('show', { kind, id: u.id }).catch(stationFails)}>Im Finder zeigen</button></footer>
   </article>`;
 }
 
@@ -130,7 +196,7 @@ function StationArea({ a }) {
   return html`<div class="page st-page">
     <header class="page-head tall"><h1>${a.name}</h1>${a.says && html`<p>${a.says}</p>`}</header>
     ${a.projects ? html`<div class="st-list">${a.projects.map(p => html`<${Unit} key=${p.id} u=${p} kind="app" head />`)}<button class="st-tile st-new" onClick=${() => openSheet({ type: 'new', kind: 'app' })}><${Icon} n="plus" s=${24} /><h2>Neue App</h2></button></div>`
-      : html`<div class="st-list"><${Unit} u=${a} kind="area" /></div>`}
+      : html`<div class="st-program"><${Unit} u=${a} kind="area" /></div>`}
   </div>`;
 }
 
@@ -151,7 +217,7 @@ function NewSheet() {
   };
   return html`<${Sheet} label=${title} cls="st-sheet"><form onSubmit=${make}>
     <h2>${title}</h2>
-    ${!app && html`<p class="st-none">Du startest mit einem leeren Arbeitsbereich. Über Aufträge kannst du ihn ausbauen.</p>`}
+    ${!app && html`<p class="st-none">Du kannst gleich deinen ersten Auftrag festhalten.</p>`}
     <label for="st-name">Name</label><input id="st-name" required data-focus autocomplete="off" maxlength="80" value=${s.name || ''} onInput=${e => { s.name = e.currentTarget.value; draw(); }} />
     <label for="st-purpose">Zweck <span>(optional)</span></label><textarea id="st-purpose" rows="3" maxlength="2000" value=${s.purpose || ''} onInput=${e => { s.purpose = e.currentTarget.value; }} />
     ${s.error && html`<p class="st-error" role="alert">${s.error}</p>`}
@@ -169,5 +235,6 @@ function StationPage() {
   useEffect(() => { loadStation(); }, [S.world.kind, S.world.id]);
   const a = S.world.kind === 'area' && areaOf(S.world.id);
   return html`<main id="main" class="station" tabindex="-1">${S.world.kind === 'home' ? html`<${StationHome} />` : a && html`<${StationArea} key=${a.id} a=${a} />`}</main>
+    ${S.sheet?.type === 'order' && (S.sheet.file ? html`<${StationOrderSheet} />` : html`<${StationOrderForm} />`)}
     ${S.sheet?.type === 'new' && html`<${NewSheet} />`}${S.sheet?.type === 'missing' && html`<${MissingSheet} />`}`;
 }
