@@ -196,3 +196,52 @@ test('colours with the same values share one row, it belongs to the first; a col
   await w.undo({ id: 'kiste-app', change: b.id });
   assert.equal(read('kiste-app.md'), md);
 });
+
+test('the colour visible when the picker opened must still match', async t => {
+  const { w, read } = make(t), css = read('code/src/index.css');
+  await assert.rejects(w.setColor({ id: 'kiste-app', name: 'ground', mode: 'light', from: '#aaaabb', to: '#112233' }), e => e.kind === 'conflict');
+  assert.equal(read('code/src/index.css'), css);
+});
+
+test('undo preserves literal spelling, short hex values and spaces in the project', async t => {
+  const { w, read, put } = make(t), id = 'kiste-app';
+  const css = read('code/src/index.css').replace('#f2f3f5;', '#AbC  ;');
+  const de = read('code/src/de.ts').replace("'Regal'", '"Regal"');
+  const md = read('kiste-app.md').replace('#f2f3f5', '#ABC');
+  put('code/src/index.css', css); put('code/src/de.ts', de); put('kiste-app.md', md);
+  await w.setColor({ id, name: 'ground', mode: 'light', from: '#abc', to: '#123456' });
+  assert.equal(read('code/src/index.css'), css.replace('#AbC', '#123456'));
+  await w.setText({ id, key: 'Shelf', from: 'Regal', to: 'Brett' });
+  await w.undo({ id }); await w.undo({ id });
+  assert.equal(read('code/src/de.ts'), de); assert.equal(read('code/src/index.css'), css); assert.equal(read('kiste-app.md'), md);
+});
+
+test('description and history failures undo only the files of the current attempt', async t => {
+  const { w, read, at } = make(t), css = read('code/src/index.css'), md = read('kiste-app.md');
+  const paint = () => w.setColor({ id: 'kiste-app', name: 'ground', mode: 'dark', from: '#08090a', to: '#102234' });
+  const io = fs.promises;
+  w.io = { ...io, rename: (a, b) => b === at('kiste-app.md') ? Promise.reject(new Error('busy')) : io.rename(a, b) };
+  await assert.rejects(paint());
+  assert.equal(read('code/src/index.css'), css); assert.equal(read('kiste-app.md'), md);
+  w.io = { ...io, link: async () => { throw new Error('full'); } };
+  await assert.rejects(paint());
+  assert.equal(read('code/src/index.css'), css); assert.equal(read('kiste-app.md'), md);
+  w.io = io; await paint();
+  const after = read('code/src/index.css'), desc = read('kiste-app.md');
+  w.io = { ...io, rename: (a, b) => b === at('.werkstatt/verlauf.json') ? Promise.reject(new Error('busy')) : io.rename(a, b) };
+  await assert.rejects(w.undo({ id: 'kiste-app' }));
+  assert.equal(read('code/src/index.css'), after); assert.equal(read('kiste-app.md'), desc);
+  w.io = io; await w.undo({ id: 'kiste-app' });
+  assert.equal(read('code/src/index.css'), css); assert.equal(read('kiste-app.md'), md);
+});
+
+test('unreadable history and linked backup directories stop the write', async t => {
+  const { w, read, put, at, top } = make(t), before = read('code/src/de.ts');
+  const edit = () => w.setText({ id: 'kiste-app', key: 'Shelf', from: 'Regal', to: 'Brett' });
+  fs.mkdirSync(at('.werkstatt')); put('.werkstatt/verlauf.json', '{');
+  await assert.rejects(edit(), /Verlauf/);
+  assert.equal(read('.werkstatt/verlauf.json'), '{');
+  fs.symlinkSync(top, at('.werkstatt/original'));
+  await assert.rejects(edit(), /Verknüpfung/);
+  assert.equal(read('code/src/de.ts'), before);
+});

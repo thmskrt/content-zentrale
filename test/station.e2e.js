@@ -151,7 +151,9 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   // changes from outside are there on coming back to the window
   fs.writeFileSync(path.join(root, 'environment/werkstatt/orders/2026-02-01-c.md'), '# Auftrag: Von außen\n\nStatus: 1 Planen\n'); await p.evaluate(() => dispatchEvent(new Event('focus'))); await w();
   ok('read anew', await T('.st-tile').filter({ hasText: 'Werkstatt' }).locator('.st-count').innerText() === '1');
-  await p.evaluate(() => { location.hash = '#station/gibt-es-nicht'; }); await w(); ok('an unknown address leads home', (await at()).hash === '#station' && await p.locator('.st-home').count() === 1);
+  await p.evaluate(() => { location.hash = '#station/gibt-es-nicht'; });
+  await p.waitForFunction(() => location.hash === '#station' && document.querySelector('.st-home'));
+  ok('an unknown address leads home', (await at()).world === 'home' && await p.locator('.st-home').count() === 1);
   await p.setViewportSize({ width: 820, height: 600 }); await w(); await shot('6-schmal'); ok('no sideways scroll', await p.evaluate(() => { const m = document.getElementById('main'); return m.scrollWidth <= m.clientWidth; }));
   await p.evaluate(() => { const a = areaOf('werkstatt'); a.name = 'W'.repeat(80); a.says = 'W'.repeat(2000); areaOf(APPS_AREA).projects[0].name = a.name; draw(); });
   const fits = () => p.evaluate(() => [...document.querySelectorAll('#main, .st-area')].every(el => el.scrollWidth <= el.clientWidth));

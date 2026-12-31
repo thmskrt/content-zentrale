@@ -84,7 +84,7 @@ async function werkSaveText() {
 async function werkSaveColor(name, mode, to) {
   if (W.saving) return; W.saving = true; draw();
   try {
-    const c = await werkAsk('setColor', { name, mode, to });
+    const c = await werkAsk('setColor', { name, mode, from: W.look.colors.find(x => x.name === name)[mode], to });
     toast('Im Code gespeichert · src/index.css', () => werkUndo(c.id));
     W.live = null; await werkLoad(); werkReload(); werkSource({ color: name, dark: mode === 'dark' });
   } catch (e) { W.live = null; werkPost({ type: 'colors', list: [] }); toast(saidBy(e)); }
@@ -202,7 +202,7 @@ function WerkColors() {
       <button class="wk-color" aria-expanded=${open} onClick=${() => { W.color = open ? null : c.name; if (!open) { W.tab = 'code'; werkSource({ color: c.name, dark: W.theme === 'dark' && !!c.dark }); } draw(); }}>
         <span class="wk-pair">${werkSwatch(c, 'light')}${c.dark && werkSwatch(c, 'dark')}</span><span class="wk-name">${label}</span><code>${(W.theme === 'dark' && c.dark) || c.light}</code></button>
       ${open && html`<div class="wk-pick">${[['light', 'Hell'], ['dark', 'Dunkel']].filter(([m]) => c[m]).map(([m, t]) => html`<label key=${m}>
-        <input type="color" value=${c[m]} disabled=${W.saving} onInput=${e => live(m, e.currentTarget.value)} onChange=${e => werkSaveColor(c.name, m, e.currentTarget.value)} />
+        <input type="color" value=${c[m].length === 4 ? '#' + [...c[m].slice(1)].map(h => h + h).join('') : c[m]} disabled=${W.saving} onInput=${e => live(m, e.currentTarget.value)} onChange=${e => werkSaveColor(c.name, m, e.currentTarget.value)} />
         <span>${t}</span><code>${c[m]}</code></label>`)}
         <p class="wk-none">Gilt überall in der App, wo diese Farbe benutzt wird${c.what ? ', und steht so auch in der Beschreibung' : ''}.</p></div>`}
     </li>`;

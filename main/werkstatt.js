@@ -120,7 +120,7 @@ function colors(css) {
     const body = css.slice(b[0], b[1]);
     for (const m of body.replace(/\/\*[\s\S]*?\*\//g, c => ' '.repeat(c.length)).matchAll(/(^|[;\s{])--([\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\s*(?=;|$)/g)) {
       if (!HEX.test(m[3])) continue;
-      const name = m[2], at = b[0] + m.index + m[0].length - m[3].length;
+      const name = m[2], at = b[0] + m.index + m[0].indexOf('#');
       if (!out.has(name)) out.set(name, { name });
       out.get(name)[mode] = { value: m[3].toLowerCase(), at: [at, at + m[3].length] };
     }
@@ -162,6 +162,12 @@ class Werkstatt {
   async app(id) {
     const dir = typeof id === 'string' && await this.station.where('app', id);
     if (!dir) throw fail('Diese App gibt es nicht mehr im Ordner der Central Station.');
+    const root = await this.io.realpath(this.station.env);
+    if (dir !== path.join(root, 'app-creation-central', 'projects', id)) throw fail('Der Projektordner ist verknüpft. Öffne das Original.');
+    for (const rel of ['code', '.werkstatt', '.werkstatt/original']) {
+      const s = await this.io.lstat(path.join(dir, rel)).catch(e => { if (e.code !== 'ENOENT') throw e; });
+      if (s && !s.isDirectory()) throw fail('Der Projektordner enthält eine Verknüpfung oder eine unerwartete Datei.');
+    }
     return dir;
   }
   // A file inside the code of an app, really there and really inside, else null
@@ -169,8 +175,8 @@ class Werkstatt {
     const p = path.join(dir, rel);
     try {
       const real = await this.io.realpath(p), base = await this.io.realpath(dir);
-      if (!within(real, base)) return null;
-      const s = await this.io.stat(real); if (!s.isFile() || s.size > (big ? BIG : SRC)) return null;
+      if (real !== p || !within(real, base)) return null;
+      const s = await this.io.stat(real); if (!s.isFile() || s.nlink !== 1 || s.size > (big ? BIG : SRC)) return null;
       return { path: real, size: s.size, mtime: s.mtimeMs, ino: s.ino };
     } catch { return null; }
   }
@@ -310,8 +316,7 @@ class Werkstatt {
     return this.serial(id, async () => {
       const dir = await this.app(id), code = path.join(dir, 'code');
       const edit = { file: 'src/de.ts', key, from, to };
-      await this.apply(dir, code, [edit], false);
-      return this.remember(dir, { kind: 'text', key, from, to, edits: [edit] });
+      return this.record(dir, code, { kind: 'text', key, from, to, edits: [edit] });
     });
   }
 
@@ -323,6 +328,7 @@ class Werkstatt {
       const dir = await this.app(id), code = path.join(dir, 'code'), css = await this.file(code, 'src/index.css');
       const list = css ? colors(await this.read(css)) : [], c = list.find(v => v.name === name), was = c?.[dark ? 'dark' : 'light'];
       if (!was) throw fail('Diese Farbe steht nicht mehr in src/index.css.', 'conflict');
+      if (x.from != null && x.from !== was.value) throw fail('Diese Farbe wurde inzwischen geändert. Lade die Vorschau neu.', 'conflict');
       if (was.value === to) throw fail('Die Farbe ist schon so.');
       const edits = [{ file: 'src/index.css', color: name, mode: dark ? 'dark' : 'light', from: was.value, to }];
       // the table of colours in the description says the same as the code. A row only of this colour, in this column
@@ -331,8 +337,7 @@ class Werkstatt {
       if (row && (dark ? row.dark : row.light) === was.value) edits.push({ file: id + '.md', row: row.what, mode: edits[0].mode, from: was.value, to });
       // without a dark value of its own the colour is the same in dark, so the dark column says the same
       if (row && !dark && !c.dark && row.dark === was.value) edits.push({ file: id + '.md', row: row.what, mode: 'dark', from: was.value, to });
-      await this.apply(dir, code, edits, false);
-      return this.remember(dir, { kind: 'color', name, mode: edits[0].mode, from: was.value, to, what: row?.what || null, edits });
+      return this.record(dir, code, { kind: 'color', name, mode: edits[0].mode, from: was.value, to, what: row?.what || null, edits });
     });
   }
 
@@ -343,16 +348,19 @@ class Werkstatt {
       const c = x?.change ? h.changes.find(v => v.id === x.change) : h.changes.findLast(v => !v.undone);
       if (!c) throw fail('Es gibt nichts zurückzunehmen.');
       if (c.undone) throw fail('Diese Änderung ist schon zurückgenommen.');
-      await this.apply(dir, code, c.edits, true);
-      c.undone = this.now().toISOString(); await this.save(dir, h);
+      c.undone = this.now().toISOString();
+      await this.apply(dir, code, c.edits, true, h);
       return c;
     });
   }
 
   // Every edit is checked against the file before anything is written. One that no longer fits stops all of them
-  async apply(dir, code, edits, back) {
+  async apply(dir, code, edits, back, history) {
     const plan = [];
     for (const e of edits) {
+      const expected = e.key != null ? 'src/de.ts' : e.color ? 'src/index.css' : e.row != null ? path.basename(dir) + '.md' : null;
+      if (!expected || e.file !== expected || typeof e.from !== 'string' || typeof e.to !== 'string' ||
+          (e.key == null && ![e.from, e.to].every(v => HEX.test(v)))) throw fail('Der Verlauf passt nicht mehr zum Projekt.');
       const [from, to] = back ? [e.to, e.from] : [e.from, e.to], md = !e.file.startsWith('src/');
       const f = md ? await this.file(dir, e.file) : await this.file(code, e.file);
       if (!f) throw fail(`${e.file} fehlt oder liegt nicht mehr im Projekt.`, 'conflict');
@@ -361,25 +369,54 @@ class Werkstatt {
         const t = texts(text), v = t?.entries.find(x => x.key === e.key);
         if (!v) throw fail(`Der Text „${e.key}“ steht nicht mehr in ${e.file}.`, 'conflict');
         if (v.value !== from) throw fail(`Dieser Text wurde inzwischen geändert. In ${e.file} steht jetzt „${v.value}“.`, 'conflict');
-        next = text.slice(0, v.at[0]) + quote(to) + text.slice(v.at[1]);
+        if (!back) e.raw = text.slice(...v.at);
+        const saved = back && typeof e.raw === 'string' && literal(e.raw, 0);
+        const value = saved && saved[1] === e.raw.length && saved[0] === to ? e.raw : quote(to);
+        next = text.slice(0, v.at[0]) + value + text.slice(v.at[1]);
         if (texts(next)?.entries.find(x => x.key === e.key)?.value !== to) throw fail('Der Text ließ sich nicht sicher schreiben.');
       } else if (e.color) {
         const c = colors(text).find(x => x.name === e.color), p = c?.[e.mode];
         if (!p || p.value !== from.toLowerCase()) throw fail(`Diese Farbe wurde inzwischen geändert. In ${e.file} steht jetzt ${p?.value || 'nichts mehr'}.`, 'conflict');
-        next = text.slice(0, p.at[0]) + to + text.slice(p.at[1]);
+        if (!back) e.raw = text.slice(...p.at);
+        const value = back && typeof e.raw === 'string' && e.raw.toLowerCase() === to ? e.raw : to;
+        next = text.slice(0, p.at[0]) + value + text.slice(p.at[1]);
       } else if (e.row != null) {
         const base = plan.findLast(x => x.rel === e.file)?.next ?? text;
         const r = paletteRows(base).find(x => x.what === e.row && x[e.mode] === from.toLowerCase());
         if (!r) continue; // somebody has written the description anew, it is not ours to force
         const cells = r.line.split('|'), k = e.mode === 'light' ? 2 : 3;
-        cells[k] = cells[k].replace(new RegExp('`' + from + '`', 'i'), '`' + to + '`');
-        next = base.replace(r.line, cells.join('|'));
+        cells[k] = cells[k].replace(new RegExp('`' + from + '`', 'i'), hit => {
+          if (!back) e.raw = hit.slice(1, -1);
+          const value = back && typeof e.raw === 'string' && e.raw.toLowerCase() === to ? e.raw : to;
+          return '`' + value + '`';
+        });
+        next = base.replace(r.line, () => cells.join('|'));
         const same = plan.find(x => x.rel === e.file); if (same) { same.next = next; continue; }
       }
       plan.push({ f, text, next, rel: e.file });
     }
     for (const p of plan) await this.original(dir, p);
-    for (const p of plan) await this.swap(p.f, p.text, p.next);
+    const written = [];
+    try {
+      for (const p of plan) {
+        await this.swap(p.f, p.text, p.next);
+        written.push(p);
+      }
+      await this.save(dir, history);
+    } catch (error) {
+      // Saving the description or the history can fail after a source file was replaced.
+      // Roll back our own bytes only, leaving later edits by somebody else alone.
+      let conflict = false;
+      for (const p of written.reverse()) {
+        try {
+          const current = await this.file(dir, path.relative(dir, p.f.path));
+          if (!current) throw error;
+          await this.swap(current, p.next, p.text);
+        } catch { conflict = true; }
+      }
+      if (conflict) throw fail('Ein Teil der Änderung blieb bestehen. Prüfe den Code und die Sicherung im Projekt.', 'conflict');
+      throw error;
+    }
   }
 
   // A file of its own beside it, then renamed over it, only while it is still exactly what was read
@@ -411,17 +448,32 @@ class Werkstatt {
     await this.io.writeFile(path.join(r, 'original', name), p.text, { flag: 'wx' }).catch(e => { if (e.code !== 'EEXIST') throw fail('Das Original ließ sich nicht sichern. Es wurde nichts geändert.'); });
   }
   async history(dir) {
-    try { const h = JSON.parse(await this.io.readFile(path.join(dir, '.werkstatt', 'verlauf.json'), 'utf8')); if (Array.isArray(h.changes)) return h; } catch { /* nothing yet */ }
-    return { v: 1, changes: [] };
+    const file = path.join(dir, '.werkstatt', 'verlauf.json');
+    try {
+      const s = await this.io.lstat(file);
+      if (s.isFile() && s.nlink === 1 && s.size <= BIG) {
+        const raw = await this.io.readFile(file, 'utf8'), h = JSON.parse(raw);
+        if (h.v === 1 && Array.isArray(h.changes)) {
+          Object.defineProperty(h, 'previous', { value: { raw, ino: s.ino } });
+          return h;
+        }
+      }
+    } catch (e) { if (e.code === 'ENOENT') return { v: 1, changes: [] }; }
+    throw fail('Der Verlauf ist nicht lesbar. Die Dateien bleiben unverändert.');
   }
   async save(dir, h) {
     const r = await this.room(dir), file = path.join(r, 'verlauf.json'), tmp = file + '.' + crypto.randomUUID() + '.neu';
     h.changes = h.changes.slice(-KEEP);
-    await this.io.writeFile(tmp, JSON.stringify(h, null, 1) + '\n', { flag: 'wx' }); await this.io.rename(tmp, file);
+    const text = JSON.stringify(h, null, 1) + '\n';
+    if (h.previous) return this.swap({ path: file, ino: h.previous.ino }, h.previous.raw, text);
+    await this.io.writeFile(tmp, text, { flag: 'wx', mode: 0o600 });
+    try { await this.io.link(tmp, file); }
+    catch { throw fail('Der Verlauf ließ sich nicht anlegen. Die Änderung wurde zurückgenommen.'); }
+    finally { await this.io.unlink(tmp).catch(() => {}); }
   }
-  async remember(dir, c) {
+  async record(dir, code, c) {
     const h = await this.history(dir), change = { id: crypto.randomUUID(), at: this.now().toISOString(), ...c };
-    h.changes.push(change); await this.save(dir, h); return change;
+    h.changes.push(change); await this.apply(dir, code, c.edits, false, h); return change;
   }
 }
 
