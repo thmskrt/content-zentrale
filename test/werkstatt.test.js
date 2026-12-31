@@ -39,7 +39,7 @@ const FILES = {
   [APP + 'code/src/store.ts']: "type S = { lang: 'en' | 'de'; theme: 'system' | 'light' | 'dark' };\nconst KEY = 'kiste-v1';\n",
   [APP + 'code/src/shelf.tsx']: "export const Shelf = () => <h1>{t('Shelf')}</h1>;\nconst b = <button aria-label={t('Back')} />;\nconst c = t('Shelf');\n",
   [APP + 'code/dist/index.html']: '<!DOCTYPE html>\n<html><head>\n<meta charset="utf-8">\n<script type="module" crossorigin src="./assets/app.js"></script>\n</head><body><div id="root"></div></body></html>\n',
-  [APP + 'code/dist/assets/app.js']: 'import"./main.js";',
+  [APP + 'code/dist/assets/app.js']: 'import(`./main.js`);',
   [APP + 'code/dist/assets/main.js']: BUNDLE,
   [APP + 'code/dist/assets/main.css']: ':root{--ground:#f2f3f5;--blue:#19a0e3}.dark{--ground:#08090a}',
   'environment/app-creation-central/projects/leer-app/leer-app.md': '# Leer\n',
@@ -183,4 +183,16 @@ test('an order from the workshop says where it points to', async t => {
   const { s, root } = make(t);
   const { file } = await s.writeOrder({ kind: 'app', id: 'kiste-app', name: 'Größer', goal: '', where: 'Bildschirm: Regal\nAusgewählt: Knopf „Regal“' });
   assert.equal(fs.readFileSync(path.join(root, APP, 'orders', file), 'utf8'), '# Auftrag: Größer\n\nStatus: 1 Planen\n\n## Ziel\nGrößer\n\n## Stelle in der App\nBildschirm: Regal\nAusgewählt: Knopf „Regal“\n');
+});
+
+test('colours with the same values share one row, it belongs to the first; a colour without dark carries the dark column along', async t => {
+  const md = MD + '| Text | `#0b0d0f` | `#f4f6f7` |\n', css = CSS.replace('--ink: #0b0d0f;', '--ink: #0b0d0f; --primary: #0b0d0f;').replace('--ink: #f4f6f7;', '--ink: #f4f6f7; --primary: #f4f6f7;');
+  const { w, read } = make(t, { [APP + 'kiste-app.md']: md, [APP + 'code/src/index.css']: css });
+  assert.deepEqual((await w.look('kiste-app')).colors.filter(c => ['ink', 'primary'].includes(c.name)).map(c => [c.name, c.what]), [['ink', 'Text'], ['primary', null]]);
+  const p = await w.setColor({ id: 'kiste-app', name: 'primary', mode: 'light', to: '#333333' });
+  assert.equal(p.edits.length, 1); assert.equal(read('kiste-app.md'), md, 'the row of ink stays as it is');
+  const b = await w.setColor({ id: 'kiste-app', name: 'blue', mode: 'light', to: '#2266ff' });
+  assert.equal(read('kiste-app.md'), md.replace('| `#19a0e3` | `#19a0e3` |', '| `#2266ff` | `#2266ff` |'));
+  await w.undo({ id: 'kiste-app', change: b.id });
+  assert.equal(read('kiste-app.md'), md);
 });

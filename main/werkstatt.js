@@ -127,6 +127,17 @@ function colors(css) {
   }
   return [...out.values()].filter(c => c.light);
 }
+// The row of the description that names a colour. Two colours with the same values (text and main button, say) share a row,
+// it belongs to the first of them, so that changing the second never rewrites the first one's line
+function rowOf(list, name, rows) {
+  const claimed = new Set();
+  for (const c of list) {
+    const r = rows.find(r => !claimed.has(r) && r.light === c.light.value && (!r.dark || (c.dark ? r.dark === c.dark.value : r.dark === c.light.value)));
+    if (r) claimed.add(r);
+    if (c.name === name) return r || null;
+  }
+  return null;
+}
 // Laid over the built CSS, in the same order as the source, so that .dark still wins where it says something
 const layer = list => {
   const part = mode => list.filter(c => c[mode]).map(c => `--${c.name}:${c[mode].value}`).join(';');
@@ -185,7 +196,7 @@ class Werkstatt {
     }
     if (css) {
       const list = colors(await this.read(css)), rows = paletteRows(await this.read(md));
-      out.colors = list.map(c => ({ name: c.name, light: c.light.value, dark: c.dark?.value || null, what: rows.find(r => r.light === c.light.value && (!r.dark || !c.dark || r.dark === c.dark.value))?.what || null }));
+      out.colors = list.map(c => ({ name: c.name, light: c.light.value, dark: c.dark?.value || null, what: rowOf(list, c.name, rows)?.what || null }));
     }
     return out;
   }
@@ -203,7 +214,8 @@ class Werkstatt {
       const js = hit?.js ?? await this.read(f);
       const b = bundled(js, t);
       if (b) { this.cache.set(key, { js }); return { ...b, file: f, rel }; }
-      for (const m of js.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.\/[\w./-]+\.js)["']/g)) queue.push(path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])));
+      // every relative script it names: static and dynamic imports, also the list of chunks Vite keeps for preloading
+      for (const m of js.matchAll(/["'`](\.{1,2}\/[\w./-]+\.m?js)["'`]/g)) { const next = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])); if (!next.startsWith('..')) queue.push(next); }
     }
     return null;
   }
@@ -309,14 +321,16 @@ class Werkstatt {
     if (!/^#[0-9a-f]{6}$/.test(to)) throw fail('Das ist keine Farbe, die die App lesen kann.');
     return this.serial(id, async () => {
       const dir = await this.app(id), code = path.join(dir, 'code'), css = await this.file(code, 'src/index.css');
-      const c = css && colors(await this.read(css)).find(v => v.name === name), was = c?.[dark ? 'dark' : 'light'];
+      const list = css ? colors(await this.read(css)) : [], c = list.find(v => v.name === name), was = c?.[dark ? 'dark' : 'light'];
       if (!was) throw fail('Diese Farbe steht nicht mehr in src/index.css.', 'conflict');
       if (was.value === to) throw fail('Die Farbe ist schon so.');
       const edits = [{ file: 'src/index.css', color: name, mode: dark ? 'dark' : 'light', from: was.value, to }];
       // the table of colours in the description says the same as the code. A row only of this colour, in this column
       const md = await this.file(dir, id + '.md'), rows = md ? paletteRows(await this.read(md)) : [];
-      const row = rows.find(r => r.light === c.light.value && (!r.dark || !c.dark || r.dark === c.dark.value));
+      const row = rowOf(list, name, rows);
       if (row && (dark ? row.dark : row.light) === was.value) edits.push({ file: id + '.md', row: row.what, mode: edits[0].mode, from: was.value, to });
+      // without a dark value of its own the colour is the same in dark, so the dark column says the same
+      if (row && !dark && !c.dark && row.dark === was.value) edits.push({ file: id + '.md', row: row.what, mode: 'dark', from: was.value, to });
       await this.apply(dir, code, edits, false);
       return this.remember(dir, { kind: 'color', name, mode: edits[0].mode, from: was.value, to, what: row?.what || null, edits });
     });
@@ -354,11 +368,13 @@ class Werkstatt {
         if (!p || p.value !== from.toLowerCase()) throw fail(`Diese Farbe wurde inzwischen geändert. In ${e.file} steht jetzt ${p?.value || 'nichts mehr'}.`, 'conflict');
         next = text.slice(0, p.at[0]) + to + text.slice(p.at[1]);
       } else if (e.row != null) {
-        const r = paletteRows(text).find(x => x.what === e.row && x[e.mode] === from.toLowerCase());
+        const base = plan.findLast(x => x.rel === e.file)?.next ?? text;
+        const r = paletteRows(base).find(x => x.what === e.row && x[e.mode] === from.toLowerCase());
         if (!r) continue; // somebody has written the description anew, it is not ours to force
         const cells = r.line.split('|'), k = e.mode === 'light' ? 2 : 3;
         cells[k] = cells[k].replace(new RegExp('`' + from + '`', 'i'), '`' + to + '`');
-        next = text.replace(r.line, cells.join('|'));
+        next = base.replace(r.line, cells.join('|'));
+        const same = plan.find(x => x.rel === e.file); if (same) { same.next = next; continue; }
       }
       plan.push({ f, text, next, rel: e.file });
     }

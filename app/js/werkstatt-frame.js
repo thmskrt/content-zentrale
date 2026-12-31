@@ -51,7 +51,7 @@
     const s = getComputedStyle(el), out = [], list = resolved();
     for (const [role, v] of [['Schrift', s.color], ['Fläche', s.backgroundColor], ['Rand', s.borderTopWidth !== '0px' ? s.borderTopColor : '']]) {
       if (!v || v === 'rgba(0, 0, 0, 0)') continue;
-      const hit = list.find(([, c]) => c === v); if (hit) out.push({ role, name: hit[0] });
+      for (const [n, c] of list) if (c === v) out.push({ role, name: n });
     }
     return out;
   }
@@ -149,7 +149,7 @@
     else if (m.type === 'layer') { const el = m.from === 'chain' ? path[m.index] : children[m.index]; if (el) choose(el, 'layer'); }
     else if (m.type === 'go') { const b = screens[m.index]; if (b) { const was = picking; picking = false; b.click(); picking = was; chosen = null; redraw(); later(); } }
     // while typing: the chosen element shows the new words at once. The file decides after the next reload
-    else if (m.type === 'text' && chosen) {
+    else if (m.type === 'text' && chosen && clean(m.from) && clean(m.to)) {
       for (const n of [chosen, ...chosen.querySelectorAll('*')]) {
         for (const t of n.childNodes) if (t.nodeType === 3 && clean(t.textContent) === m.from) t.textContent = t.textContent.replace(m.from, m.to);
         for (const a of ['aria-label', 'placeholder', 'title']) if (clean(n.getAttribute(a)) === m.from) n.setAttribute(a, m.to);
@@ -165,7 +165,8 @@
     // after a reload: the element that shows these words again
     else if (m.type === 'find') {
       const want = clean(m.text);
-      const all = [...document.querySelectorAll('body *')].filter(el => !ours(el) && visible(el) && (own(el) === want || clean(el.getAttribute('aria-label')) === want));
+      const seen = el => { const r = el.getBoundingClientRect(), x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)), top = document.elementFromPoint(x, y); return !!top && (el === top || el.contains(top) || top.contains(el)); };
+      const all = [...document.querySelectorAll('body *')].filter(el => !ours(el) && visible(el) && (own(el) === want || clean(el.getAttribute('aria-label')) === want) && seen(el));
       if (all.length) choose(all.at(-1), 'find');
     }
   });

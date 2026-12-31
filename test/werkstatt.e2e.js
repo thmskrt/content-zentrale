@@ -11,7 +11,7 @@ const MAIN = `var tn={Shelf:\`Regal\`,Boxes:\`Kisten\`,Back:\`Zurück\`,"{n} box
 const KEY='kiste-v1';let st={};try{st=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const t=(k,v)=>{const s=st.lang==='de'?tn[k]??k:k;return v?s.replace(/\\{(\\w+)\\}/g,(_,x)=>String(v[x])):s};
 document.documentElement.classList.toggle('dark',st.theme==='dark');
-document.body.dataset.bridge=typeof window.zentrale;
+document.body.dataset.bridge=typeof window.zentrale;document.addEventListener('securitypolicyviolation',e=>{document.body.dataset.csp=(document.body.dataset.csp||'')+e.effectiveDirective+':'+e.blockedURI+' '});
 let at='shelf';const root=document.getElementById('root'),el=(tag,o={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(o))k==='text'?e.textContent=v:k==='on'?e.addEventListener('click',v):e.setAttribute(k,v);e.append(...kids);return e};
 function paint(){root.replaceChildren(el('main',{},el('button',{'aria-label':t('Back'),class:'back',on:()=>{}},'‹'),el('h1',{text:t(at==='shelf'?'Shelf':'Boxes')}),el('p',{text:t('{n} boxes',{n:3})}),el('a',{href:'https://example.com/',class:'out'},'Außen')),
 el('nav',{},...[['shelf','Shelf'],['boxes','Boxes']].map(([k,l])=>el('button',{'aria-label':t(l),...(k===at&&{'aria-current':'page'}),on:()=>{at=k;paint()}},'•'))))}
@@ -25,7 +25,7 @@ const FILES = {
   [APP + 'code/src/store.ts']: "type S = { lang: 'en' | 'de'; theme: 'system' | 'light' | 'dark' };\nconst KEY = 'kiste-v1';\n",
   [APP + 'code/src/shelf.tsx']: "export const Shelf = () => <h1>{t('Shelf')}</h1>;\n",
   [APP + 'code/dist/index.html']: '<!DOCTYPE html>\n<html><head>\n<meta charset="utf-8">\n<link rel="stylesheet" href="./assets/main.css">\n<script type="module" crossorigin src="./assets/app.js"></script>\n</head><body><div id="root"></div></body></html>\n',
-  [APP + 'code/dist/assets/app.js']: 'import"./main.js";',
+  [APP + 'code/dist/assets/app.js']: 'import(`./main.js`);',
   [APP + 'code/dist/assets/main.js']: MAIN,
   [APP + 'code/dist/assets/main.css']: ':root{--ground:#f2f3f5;--ink:#0b0d0f;--blue:#19a0e3}.dark{--ground:#08090a;--ink:#f4f6f7}body{margin:0;background:var(--ground);color:var(--ink);font:16px system-ui}main{padding:24px}h1{font-size:34px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px}nav button{flex:1;height:54px;border:0;border-radius:14px;background:var(--blue);color:#fff}',
   'environment/app-creation-central/projects/leer-app/leer-app.md': '# Leer\n\nNoch nichts.\n',
@@ -52,12 +52,14 @@ const FILES = {
   await p.locator('.st-unit[data-id="kiste-app"]').getByRole('button', { name: 'Werkstatt öffnen' }).click();
   await ready(); await w(400);
   ok('the address names the app', await p.evaluate(() => location.hash === '#werkstatt/kiste-app'));
-  ok('the app runs in the device and says so', /zeigt den aktuellen Code/.test(await p.locator('.wk-state').innerText()));
+  ok('the app runs in the device and says so', /Texte und Farben aus dem Code/.test(await p.locator('.wk-state').innerText()));
   ok('German, as the source says', await frame().locator('h1').innerText() === 'Regal');
   ok('the preview has no door to the Mac', await F().evaluate(() => document.body.dataset.bridge) === 'undefined' && await F().evaluate(() => typeof window.zentrale) === 'undefined');
   await w(600);
-  ok('the preview reaches nothing outside', await F().evaluate(() => document.body.dataset.net) === 'closed');
-  ok('nor the pictures of the station', await F().evaluate(() => fetch('zentrale://bild/x.jpg').then(() => false, () => true)));
+  // not CORS but the policy of the preview stops it: the browser says so itself
+  ok('the preview reaches nothing outside', await F().evaluate(() => document.body.dataset.net) === 'closed' && /connect-src:https:\/\/example\.com/.test(await F().evaluate(() => document.body.dataset.csp || '')));
+  await F().evaluate(() => fetch('zentrale://bild/x.jpg').catch(() => {})); await w(200);
+  ok('nor the pictures of the station', /connect-src:zentrale:\/\/bild/.test(await F().evaluate(() => document.body.dataset.csp || '')));
   ok('a link out of the app goes nowhere', await (async () => { await frame().locator('a.out').click(); await w(400); return F()?.url().includes('kiste-app.vorschau'); })());
   ok('its two screens are listed', (await p.locator('.wk-screens button').allInnerTexts()).join() === 'Regal,Kisten');
   await shot('1-offen');

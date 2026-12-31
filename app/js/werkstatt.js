@@ -20,7 +20,7 @@ async function werkLoad() {
   draw();
 }
 // The preview is loaded anew: after a change of its own, after a change from outside, or when asked
-function werkReload() { W.reloads++; W.ready = false; W.screens = W.screens || []; W.errors = []; draw(); }
+function werkReload() { W.back = W.screens.find(s => s.current)?.name || null; W.reloads++; W.ready = false; W.errors = []; draw(); }
 
 /* ---------- talking with the app in the device ---------- */
 
@@ -31,8 +31,10 @@ addEventListener('message', e => {
   if (m.type === 'ready') {
     W.ready = true; werkPost({ type: 'palette', names: (W.look?.colors || []).map(c => c.name) }); werkPost({ type: 'pick', on: W.pick });
     if (W.live) werkPost({ type: 'colors', list: W.live });
-    if (W.find) { werkPost({ type: 'find', text: W.find }); W.find = null; }
-  } else if (m.type === 'screens') { W.screens = Array.isArray(m.screens) ? m.screens.slice(0, 8) : []; W.ground = typeof m.ground === 'string' ? m.ground : W.ground; }
+    const back = W.back && W.screens.findIndex(s => s.name === W.back), find = W.find; W.back = null; W.find = null;
+    if (back >= 0 && !W.screens[back].current) werkPost({ type: 'go', index: back });
+    if (find) setTimeout(() => werkPost({ type: 'find', text: find }), back >= 0 ? 260 : 0);
+  } else if (m.type === 'screens') { W.screens = Array.isArray(m.screens) ? m.screens.slice(0, 8) : []; W.ground = typeof m.ground === 'string' && /^rgba?\([\d.,\s/%]+\)$/.test(m.ground) ? m.ground : W.ground; }
   else if (m.type === 'picked') werkPicked(m.info, m.why);
   else if (m.type === 'lost') { if (W.picked) { W.picked = null; W.match = null; W.key = null; } }
   else if (m.type === 'escape') { werkClear(); W.frame?.focus(); }
@@ -116,11 +118,11 @@ const werkState = l => {
   if (!l.preview) return ['off', 'Keine Vorschau'];
   if (l.texts.state === 'stale') return ['warn', 'Läuft · Build älter als der Code'];
   if (l.texts.state === 'unbuilt' || l.texts.state === 'unreadable') return ['warn', 'Läuft · Texte nur als Auftrag'];
-  return ['good', 'Läuft · zeigt den aktuellen Code'];
+  return ['good', 'Läuft · Texte und Farben aus dem Code'];
 };
 
 function WerkBar({ p }) {
-  const l = W.look, [tone, said] = werkState(l), seg = (label, list, now, set) => html`<div class="seg-ctl" role="group" aria-label=${label}>${list.map(([v, t, ic, key]) =>
+  const l = W.look, [tone, said] = werkState(l), seg = (label, list, now, set) => html`<div class="seg-ctl" role="group" aria-label=${label}><${Lens} at=${String(now)} />${list.map(([v, t, ic, key]) =>
     html`<button key=${v} aria-pressed=${now === v} title=${key ? `${t} ( ${key} )` : t} onClick=${() => set(v)}>${ic && html`<${Icon} n=${ic} s=${16} />`}${t}</button>`)}</div>`;
   return html`<header class="wk-bar">
     <button class="wk-back" onClick=${() => toWorld('area', APPS_AREA)}><${Icon} n="caret-left" s=${16} />Apps</button>
