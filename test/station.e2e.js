@@ -28,6 +28,11 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
     ipcMain._invokeHandlers.set('load', async (...a) => { await gate; return real(...a); });
   });
   await p.addInitScript(() => { window.SEEN = []; new MutationObserver(() => { if (document.querySelector('.guide, .tabs')) SEEN.push('content'); }).observe(document, { childList: true, subtree: true }); });
+  await p.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) { super(...args); window.benchAudio = this; }
+    };
+  });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(x => x.isVisible()).loadURL('zentrale://app/?station')); await p.waitForSelector('.st-home'); await w(300);
   ok('home page before the entries are there', await p.evaluate(() => S.own.state === 'load' && !!document.querySelector('.st-content')));
   await app.evaluate(() => globalThis.releaseEntries()); await p.waitForFunction(() => S.own.state === 'ok'); await w();
@@ -57,11 +62,13 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   await p.setViewportSize({ width: 1360, height: 860 });
   await p.emulateMedia({ reducedMotion: 'no-preference' });
   await device(830, 778); await w(340);
+  ok('the bench prepares sound in silence', await p.evaluate(() => window.benchAudio?.state === 'suspended'));
   const surface = () => p.locator('.st-machine').evaluate(c => {
     const q = c.getContext('2d');
     return [q.getImageData(790, 746, 1, 1).data[0], q.getImageData(703, 746, 1, 1).data[0]];
   });
   const up = await surface(); await shot('1-ready'); await p.mouse.down(); await w(350); const down = await surface(); await shot('1-pressed');
+  ok('the first press starts audio', await p.evaluate(() => window.benchAudio?.state === 'running'));
   ok('holding the key moves the cap, not the plate or the route', up[0] > down[0] + 45 && Math.abs(up[1]-down[1]) < 22 && !(await at()).sheet);
   await device(1490, 856); await p.mouse.up(); await w(620);
   ok('dragging away cancels creation', !(await at()).sheet);

@@ -136,6 +136,7 @@ function stationBench(host, open, fallback) {
   on(sound, 'click', () => {
     let enabled = sound.getAttribute('aria-pressed') !== 'true';
     sound.setAttribute('aria-pressed', String(enabled));
+    if (enabled && !context) warmup = requestIdleCallback(prepareSound);
     if (!enabled && context) {
       context.close().catch(() => {});
       context = null;
@@ -866,7 +867,17 @@ function stationBench(host, open, fallback) {
       glow(ex, ey - 141, 657, 382, i === 1 ? '#47bcff' : '#ff9c34', .124 * gleam);
     }
   }
-  let context;
+  let context, warmup;
+
+  // The first Core Audio connection can block the renderer for over 100 ms.
+  // Prepare it between interactions and keep it silent until a real press.
+  function prepareSound() {
+    if (signal.aborted || context || held >= 0 || active >= 0 || sound.getAttribute('aria-pressed') !== 'true') return;
+    try {
+      context = new AudioContext();
+      context.suspend().catch(() => {});
+    } catch { /* fx can try again on the first gesture */ }
+  }
 
   function mechanism(ctx, key, time) {
     const out = ctx.createGain(),
@@ -935,7 +946,7 @@ function stationBench(host, open, fallback) {
     if (sound.getAttribute('aria-pressed') !== 'true') return;
     try {
       context ??= new AudioContext();
-      if (context.state === 'suspended') context.resume();
+      context.resume().catch(() => {});
       mechanism(context, key, context.currentTime + .006);
     } catch {}
   }
@@ -1169,11 +1180,13 @@ function stationBench(host, open, fallback) {
     last = now();
     step();
     host.dataset.ready = 'true';
+    warmup = requestIdleCallback(prepareSound);
   }).catch(() => {
     if (!signal.aborted) fallback();
   });
   return () => {
     life.abort();
+    if (warmup != null) cancelIdleCallback(warmup);
     cancelAnimationFrame(raf);
     context?.close().catch(() => {});
   };
