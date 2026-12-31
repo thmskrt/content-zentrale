@@ -139,11 +139,11 @@ class Station {
     return false;
   }
   async writeOrder(x) {
-    const name = String(x.name ?? '').replace(/\s+/g, ' ').trim(), goal = String(x.goal ?? '').replace(/\r\n?/g, '\n').trim();
+    const name = String(x.name ?? '').replace(/\s+/g, ' ').trim(), goal = String(x.goal ?? '').replace(/\r\n?/g, '\n').trim(), where = String(x.where ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 1200);
     if (!name || name.length > 100 || goal.length > 8000) throw new Error('Gib einen Titel mit bis zu 100 Zeichen und höchstens 8000 Zeichen für das Ziel ein.');
     const dir = await this.orderDir(x, true), now = this.today();
     const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-    const base = date + '-' + (slug(name) || 'auftrag'), body = `# Auftrag: ${name}\n\nStatus: 1 Planen\n\n## Ziel\n${goal || name}\n`;
+    const base = date + '-' + (slug(name) || 'auftrag'), body = `# Auftrag: ${name}\n\nStatus: 1 Planen\n\n## Ziel\n${goal || name}\n${where ? `\n## Stelle in der App\n${where}\n` : ''}`;
     // Publish a complete file exclusively. A simultaneous save or another writer can never lose an order.
     const tmp = path.join(dir, '.' + crypto.randomUUID() + '.neu');
     let handle;

@@ -9,11 +9,11 @@ async function loadStation() {
   try { x = await zentrale.station('look'); } catch { x = { ok: false, areas: [] }; }
   if (n !== stationAsked) return; S.station = x;
   // an address that leads nowhere leads home
-  if (S.world.kind === 'area' && !areaOf(S.world.id)) { S.world = { kind: 'home' }; setHash(); }
+  if ((S.world.kind === 'area' && !areaOf(S.world.id)) || (S.world.kind === 'werk' && !werkProject(S.world.id))) { S.world = { kind: 'home' }; setHash(); }
   draw();
 }
 const areaOf = id => S.station?.areas.find(a => a.id === id);
-const stationName = () => S.world.kind === 'area' ? areaOf(S.world.id)?.name || S.world.id : 'Central Station';
+const stationName = () => S.world.kind === 'area' ? areaOf(S.world.id)?.name || S.world.id : S.world.kind === 'werk' ? 'Werkstatt' : 'Central Station';
 const stationFails = e => toast(saidBy(e));
 addEventListener('focus', () => { if (STATION && !inContent()) loadStation(); });
 
@@ -135,7 +135,7 @@ function StationOrderForm() {
     e.preventDefault(); if (!s.name?.trim() || s.busy) return;
     s.busy = true; s.error = null; draw();
     try {
-      const { file } = await zentrale.station('writeOrder', { kind: s.kind, id: s.id, name: s.name, goal: s.goal });
+      const { file } = await zentrale.station('writeOrder', { kind: s.kind, id: s.id, name: s.name, goal: s.goal, where: s.where });
       s.saved?.(file);
       await loadStation();
       if (s === S.sheet) { closeSheet(); toast('Auftrag in „' + s.project + '“ gespeichert'); }
@@ -143,6 +143,7 @@ function StationOrderForm() {
   };
   return html`<${Sheet} label="Neuer Auftrag" cls="st-sheet"><form onSubmit=${save}>
     <h2>Neuer Auftrag</h2><p class="st-none">${s.project} · Bleibt auf diesem Mac</p>
+    ${s.where && html`<p class="st-where"><${Icon} n="target" s=${15} /><span>${s.where.split('\n').join(' · ')}</span></p>`}
     <label for="st-order-name">Was soll sich ändern?</label>
     <input id="st-order-name" required data-focus maxlength="100" autocomplete="off" disabled=${s.busy}
       value=${s.name || ''} onInput=${e => { s.name = e.currentTarget.value; draw(); }} />
@@ -199,6 +200,7 @@ function Unit({ u, kind, head }) {
       : html`<div class="st-start"><${Icon} n="list-checks" s=${34} /><h2>Was möchtest du hier machen?</h2>
         <p class="st-none">Halte deine erste Idee als Auftrag fest. Sobald sich etwas tut, siehst du hier den Stand.</p></div>`}</div>`}
     <footer>${at && !isNaN(at) && html`<p class="st-commit">Letzte Änderung am Code · ${fDate(at)}, ${fTime(at)} · ${u.last.text}</p>`}
+      ${app && html`<button class="pill small" onClick=${() => toWerk(u.id)}><${Icon} n="device-mobile" s=${16} />Werkstatt öffnen</button>`}
       ${app && html`<button class="quiet" onClick=${create}><${Icon} n="plus" s=${16} />Neuer Auftrag</button>`}
       <button class="pill small ghost" onClick=${() => zentrale.station('show', { kind, id: u.id }).catch(stationFails)}>Im Finder zeigen</button></footer>
   </article>`;
@@ -245,8 +247,8 @@ function MissingSheet() {
 
 function StationPage() {
   useEffect(() => { loadStation(); }, [S.world.kind, S.world.id]);
-  const a = S.world.kind === 'area' && areaOf(S.world.id);
-  return html`<main id="main" class="station" tabindex="-1">${S.world.kind === 'home' ? html`<${StationHome} />` : a && html`<${StationArea} key=${a.id} a=${a} />`}</main>
+  const a = S.world.kind === 'area' && areaOf(S.world.id), w = S.world.kind === 'werk' && werkProject(S.world.id);
+  return html`<main id="main" class="station" tabindex="-1">${S.world.kind === 'home' ? html`<${StationHome} />` : w ? html`<${WerkPage} key=${w.id} p=${w} />` : a && html`<${StationArea} key=${a.id} a=${a} />`}</main>
     ${S.sheet?.type === 'order' && (S.sheet.file ? html`<${StationOrderSheet} />` : html`<${StationOrderForm} />`)}
     ${S.sheet?.type === 'new' && html`<${NewSheet} />`}${S.sheet?.type === 'missing' && html`<${MissingSheet} />`}`;
 }

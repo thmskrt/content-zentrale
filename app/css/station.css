@@ -189,3 +189,7 @@ main:has(.st-tour) .st-bench { width: min(100cqw, (100cqh - var(--rail)) * 1.776
   .st-tour-copy { animation: st-arrive .36s var(--spring); }
   @keyframes st-arrive { from { opacity: 0; translate: 0 6px; } }
 }
+
+/* An order made in the workshop says where it points to. */
+.st-where { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 6px; padding: 9px 12px; border-radius: 11px; background: var(--fill); font-size: 13px; color: var(--soft); }
+.st-where .ic { flex: none; margin-top: 2px; color: #ff8248; }

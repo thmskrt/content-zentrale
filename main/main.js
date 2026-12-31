@@ -1,6 +1,6 @@
 const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url'), { Readable } = require('node:stream');
-const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js'), { Station, lastCommit } = require('./station.js'), { WATCH, FACE, dueOf, restOf, faceOf } = require('./pace.js');
+const { Data, Pen } = require('./data.js'), { Google } = require('./google.js'), { YouTube } = require('./youtube.js'), { TikTok, Instagram, grow, rowsOf } = require('./clips.js'), { Update } = require('./update.js'), { Phone } = require('./phone.js'), { Images } = require('./images.js'), { Scout } = require('./radar.js'), { addViews } = require('./trail.js'), { Engine } = require('./engine/index.js'), { Station, lastCommit } = require('./station.js'), { Werkstatt } = require('./werkstatt.js'), { WATCH, FACE, dueOf, restOf, faceOf } = require('./pace.js');
 
 const MAC = process.platform === 'darwin', PAGE = path.join(__dirname, '..', 'app'), HOUR = 36e5;
 const Z = globalThis.ZENTRALE, TEST = Z.TEST; // from boot.js. TEST: another data folder and stand-ins, only in the unpacked development version
@@ -210,7 +210,9 @@ function aos() {
   return typeof chosen === 'string' && Station.fits(chosen) ? chosen : path.join(app.getPath('home'), 'Central Station (AOS)', 'Central Station');
 }
 let station; const gitLast = lastCommit();
-const theStation = () => { const root = aos(); if (station?.root !== root) station = new Station(root, { last: gitLast }); return station; };
+const theStation = () => { const root = aos(); if (station?.root !== root) { station = new Station(root, { last: gitLast }); werk = null; } return station; };
+// The workshop of the apps works on the folders the station has found, never on a path the page names
+let werk; const theWerk = () => { const s = theStation(); return werk ||= new Werkstatt(s); };
 // Choosing the folder, also one that holds the folder
 async function chooseStation() {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], message: 'Wähle den Ordner „Central Station“' }); if (r.canceled) return null;
@@ -225,9 +227,54 @@ async function stationSays(what, x) {
   if (what === 'writeOrder') return theStation().writeOrder(x);
   if (what === 'readOrder') return theStation().readOrder(x);
   if (what !== 'show') throw new Error('Unbekannte Anfrage');
-  const folder = await theStation().where(x?.kind, x?.id); if (!folder) throw new Error('Diesen Ordner gibt es nicht mehr.');
+  const folder = x?.kind === 'code' ? await theStation().where('app', x?.id).then(d => d && theStation().folder(path.join(d, 'code'))) : await theStation().where(x?.kind, x?.id); if (!folder) throw new Error('Diesen Ordner gibt es nicht mehr.');
   if (TEST) { globalThis.SHOWN = folder; return; }
   const failed = await shell.openPath(folder); if (failed) throw new Error('Der Finder ließ sich nicht öffnen.');
+}
+
+// What the page may ask the workshop. Only ids and values, never paths
+async function werkSays(what, x) {
+  if (!aos()) throw new Error('Der Ordner der Central Station wurde nicht gefunden.');
+  const w = theWerk(), id = x?.id;
+  if (what === 'look') return w.look(id);
+  if (what === 'match') return w.match(id, x?.seen);
+  if (what === 'source') return w.source(id, x);
+  if (what === 'setText') { quiet(id); return w.setText(x); }
+  if (what === 'setColor') { quiet(id); return w.setColor(x); }
+  if (what === 'undo') { quiet(id); return w.undo(x); }
+  if (what === 'watch') return watchApp(id);
+  if (what === 'unwatch') return watchApp(null);
+  throw new Error('Unbekannte Anfrage');
+}
+// While a workshop is open, a change made outside (Claude Code, Codex, an editor, a new build) reaches it by itself
+let watched = { id: null, list: [] }, still = 0;
+const quiet = id => { if (watched.id === id) still = Date.now() + 900; }; // its own writes are shown by the page already
+async function watchApp(id) {
+  for (const w of watched.list) try { w.close(); } catch { /* gone */ }
+  watched = { id, list: [] }; if (!id) return;
+  const dir = await theStation().where('app', id); if (!dir) return;
+  let timer; const tell = () => { clearTimeout(timer); timer = setTimeout(() => { if (watched.id === id && Date.now() > still) say('werkstatt', { id, changed: Date.now() }); }, 300); };
+  for (const p of [dir, path.join(dir, 'code', 'src'), path.join(dir, 'code', 'dist'), path.join(dir, 'code', 'dist', 'assets')]) {
+    try { const w = fs.watch(p, { persistent: false }, (_, name) => { if (!String(name || '').startsWith('.')) tell(); }); w.on('error', () => {}); watched.list.push(w); } catch { /* not there, nothing to watch */ }
+  }
+}
+// zentrale://<app>.vorschau/…: the build of an app, served by the workshop. Its own origin, no preload, nothing from outside
+const PREVIEW_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'";
+const SHAPES = { ...KNOWN, '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff': 'font/woff', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
+async function preview(u) {
+  const id = u.host.slice(0, -'.vorschau'.length), head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) return new Response('', { status: 404 });
+  if (u.pathname === '/__station__/frame.js') return fs.promises.readFile(path.join(PAGE, 'js', 'werkstatt-frame.js')).then(b => new Response(b, { headers: { ...head, 'content-type': KNOWN['.js'] } }));
+  const q = u.searchParams, frame = {};
+  if (['de', 'en'].includes(q.get('lang'))) frame.lang = q.get('lang');
+  if (['light', 'dark', 'system'].includes(q.get('theme'))) frame.theme = q.get('theme');
+  if (/^[\w.:-]{1,60}$/.test(q.get('key') || '')) frame.key = q.get('key');
+  const r = await theWerk().serve(id, u.pathname, frame).catch(() => ({ status: 500 }));
+  if (r.status) return new Response('', { status: r.status, headers: head });
+  const type = r.type || SHAPES[path.extname(r.file || '').toLowerCase()] || 'application/octet-stream';
+  const headers = { ...head, 'content-type': type, ...(/^text\/html/.test(type) && { 'content-security-policy': PREVIEW_CSP }) };
+  if (r.body != null) return new Response(r.body, { headers });
+  const file = await net.fetch(pathToFileURL(r.file).toString()); return new Response(file.body, { status: file.status, headers });
 }
 
 /* ---------- start ---------- */
@@ -250,7 +297,7 @@ function begin() {
   { const i = nativeImage.createFromPath(path.join(PAGE, 'img/icon.png')); if (!i.isEmpty()) app.dock?.setIcon(i); } // so an update can bring a new icon too
 
   protocol.handle('zentrale', q => {
-    const u = new URL(q.url); if (u.host === 'werk') return piece(q, u); const rel = decodeURIComponent(u.pathname), [root, name] = u.host === 'bild' ? [data.pictures, rel] : [PAGE, rel === '/' ? '/index.html' : rel];
+    const u = new URL(q.url); if (u.host === 'werk') return piece(q, u); if (u.host.endsWith('.vorschau')) return preview(u); const rel = decodeURIComponent(u.pathname), [root, name] = u.host === 'bild' ? [data.pictures, rel] : [PAGE, rel === '/' ? '/index.html' : rel];
     const file = path.join(root, name);
     if (!['app', 'bild'].includes(u.host) || !file.startsWith(root + path.sep)) return new Response('', { status: 404 });
     if (u.host === 'app' && KNOWN[path.extname(file)]) return fs.promises.readFile(file).then(b => new Response(b, { headers: { 'content-type': KNOWN[path.extname(file)] } }), () => new Response('', { status: 404 }));
@@ -284,6 +331,7 @@ function begin() {
   answer('retention', retention); answer('detail', detail);
   answer('open', url => openOutside(url));
   answer('station', stationSays);
+  answer('werkstatt', werkSays);
 
   menu(); window(); data.backup(); engine.start();
   if (data.restored) dialog.showMessageBox(win, { type: 'info', message: 'Deine Einträge wurden wiederhergestellt', detail: `Die gespeicherte Datei war nicht lesbar. Die Zentrale zeigt jetzt den Stand vom ${data.restored.split('-').reverse().join('.')}. Die alte Datei liegt noch im Datenordner.` });
@@ -321,8 +369,10 @@ function window() {
     titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 25 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
-  win.webContents.setWindowOpenHandler(({ url }) => { try { openOutside(url); } catch { /* stays closed */ } return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url, referrer }) => { if (/\.vorschau\//.test(referrer?.url || '')) return { action: 'deny' }; try { openOutside(url); } catch { /* stays closed */ } return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('zentrale://app/')) e.preventDefault(); });
+  // the preview of an app stays a preview: its frame never goes anywhere else, and opens nothing
+  win.webContents.on('will-frame-navigate', e => { if (!e.isMainFrame && !/^zentrale:\/\/[a-z0-9-]+\.vorschau\//.test(e.url)) e.preventDefault(); });
   win.on('enter-full-screen', () => say('full', true)); win.on('leave-full-screen', () => say('full', false));
   if (!MAC) win.on('closed', () => app.quit()); // the studio's hidden windows do not keep it alive
   win.on('close', () => { try { fs.writeFileSync(spot, JSON.stringify(win.getNormalBounds())); } catch { /* next time in the middle */ } });

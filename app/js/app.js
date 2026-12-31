@@ -36,7 +36,7 @@ const MENU = {
   phone: () => MENU.connect('phone'), agent: () => Agent.flip(),
   tab: () => go({}, 'neu', () => document.getElementById('new-handle')?.focus()), demo: () => setMode(S.mode === 'demo' ? 'own' : 'demo'),
   // ⌘W: a sheet first, then out of an area to the home page, then the window. A tab is only closed where it can be seen
-  close: () => inContent() ? closeCurrent() : S.sheet ? closeSheet() : S.world.kind === 'area' ? toHome() : window.close(),
+  close: () => inContent() ? closeCurrent() : S.sheet ? closeSheet() : S.world.kind === 'werk' ? toWorld('area', APPS_AREA) : S.world.kind === 'area' ? toHome() : window.close(),
 };
 // A command of the menu or its keys leads to Content from everywhere, whoever chooses it wants to be there. ⌘J then opens Claude instead of switching
 function command(what) {
