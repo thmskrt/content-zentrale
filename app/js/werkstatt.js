@@ -10,7 +10,7 @@ const toWerk = id => toWorld('werk', id);
 
 function werkReset(id) {
   Object.assign(W, { id, look: null, failed: null, ready: false, screens: [], ground: null, picked: null, match: null, key: null, draft: null, saving: false,
-    errors: [], tab: 'verlauf', pick: false, color: null, live: null, source: null, lang: 'de', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' });
+    errors: [], tab: null, back: null, find: null, pick: false, color: null, live: null, source: null, lang: 'de', theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' });
   try { const t = localStorage['werkTheme:' + id]; if (t === 'dark' || t === 'light') W.theme = t; } catch { /* first visit */ }
 }
 async function werkLoad() {
@@ -31,14 +31,14 @@ addEventListener('message', e => {
   if (m.type === 'ready') {
     W.ready = true; werkPost({ type: 'palette', names: (W.look?.colors || []).map(c => c.name) }); werkPost({ type: 'pick', on: W.pick });
     if (W.live) werkPost({ type: 'colors', list: W.live });
-    const back = W.back && W.screens.findIndex(s => s.name === W.back), find = W.find; W.back = null; W.find = null;
+    const back = W.back ? W.screens.findIndex(s => s.name === W.back) : -1, find = W.find; W.back = null; W.find = null;
     if (back >= 0 && !W.screens[back].current) werkPost({ type: 'go', index: back });
     if (find) setTimeout(() => werkPost({ type: 'find', text: find }), back >= 0 ? 260 : 0);
   } else if (m.type === 'screens') { W.screens = Array.isArray(m.screens) ? m.screens.slice(0, 8) : []; W.ground = typeof m.ground === 'string' && /^rgba?\([\d.,\s/%]+\)$/.test(m.ground) ? m.ground : W.ground; }
   else if (m.type === 'picked') werkPicked(m.info, m.why);
   else if (m.type === 'lost') { if (W.picked) { W.picked = null; W.match = null; W.key = null; } }
   else if (m.type === 'escape') { werkClear(); W.frame?.focus(); }
-  else if (m.type === 'key') { if (m.key === 'v') werkTool(true); else if (m.key === 'b') werkTool(false); else if (m.key === 'undo') werkUndo(); }
+  else if (m.type === 'key') { if (m.key === 'v') werkTool(true); else if (m.key === 'b') werkTool(false); }
   else if (m.type === 'error') { if (W.errors.length < 40) W.errors.push({ at: new Date(), text: String(m.message || '').slice(0, 400) }); }
   draw();
 });
@@ -47,7 +47,7 @@ if (STATION) zentrale.on('werkstatt', x => { if (x?.id !== W.id || W.saving) ret
 async function werkPicked(info, why) {
   if (!info || typeof info !== 'object') return;
   W.picked = info; W.match = null; W.key = null; W.draft = null; W.color = null; draw();
-  if (why === 'key' || why === 'layer') requestAnimationFrame(() => document.querySelector('.wk-inspect h2')?.focus({ preventScroll: true }));
+  if (why !== 'find') requestAnimationFrame(() => document.querySelector('.wk-inspect h2')?.focus({ preventScroll: true }));
   if (W.lang !== 'de' || !W.look?.texts || W.look.texts.state === 'none') return;
   const asked = info;
   try {
@@ -188,7 +188,6 @@ function WerkStage({ p }) {
       </div>
     </div>
     ${!W.ready && html`<p class="wk-loading" role="status">Die App startet …</p>`}
-    ${W.pick && W.ready && !W.picked && html`<p class="wk-hint" role="status">Klick auf etwas in der App. Mit Tab und Return geht es auch.</p>`}
   </section>`;
 }
 
@@ -257,9 +256,9 @@ function WerkDock({ p }) {
   const s = W.source, f = W.match?.found.find(x => x.key === W.key);
   const say = c => c.kind === 'text' ? html`Text <b>„${c.from}“</b> → <b>„${c.to}“</b>` : html`Farbe <b>${c.what || c.name}</b> (${c.mode === 'dark' ? 'dunkel' : 'hell'}) <code>${c.from}</code> → <code>${c.to}</code>`;
   return html`<section class="wk-dock" aria-label="Code, Verlauf und Fehler">
-    <div class="wk-tabs" role="tablist">${tabs.map(([k, t, ic]) => html`<button key=${k} role="tab" aria-selected=${W.tab === k} onClick=${() => { W.tab = k; draw(); }}><${Icon} n=${ic} s=${15} />${t}</button>`)}
+    <div class="wk-tabs" role="tablist">${tabs.map(([k, t, ic]) => html`<button key=${k} role="tab" aria-selected=${W.tab === k} onClick=${() => { W.tab = W.tab === k ? null : k; draw(); }}><${Icon} n=${ic} s=${15} />${t}</button>`)}
       <button class="wk-finder quiet" onClick=${() => zentrale.station('show', { kind: 'code', id: p.id }).catch(stationFails)}>Code im Finder</button></div>
-    <div class="wk-panel" role="tabpanel">
+    ${W.tab && html`<div class="wk-panel" role="tabpanel">
       ${W.tab === 'code' && (s?.lines?.length ? html`<div class="wk-code"><p class="wk-file">${s.file} · Zeile ${s.at}</p><pre>${s.lines.map(x => html`<span key=${x.n} class=${x.n === s.at ? 'at' : ''}><i>${x.n}</i>${x.text}\n</span>`)}</pre>
           ${f?.uses.length > 0 && html`<p class="wk-file">Benutzt in ${f.uses.slice(0, 6).map(u => `${u.file} · Zeile ${u.line}`).join(', ')}${f.uses.length > 6 ? ' …' : ''}</p>`}</div>`
         : html`<p class="wk-none">Wähle einen Text oder eine Farbe, dann steht hier die Stelle im Code, die du gerade änderst.</p>`)}
@@ -268,16 +267,16 @@ function WerkDock({ p }) {
         : html`<p class="wk-none">Noch keine Änderungen. Was du hier änderst, steht danach in dieser Liste und lässt sich zurücknehmen, auch nach einem Neustart.</p>`)}
       ${W.tab === 'fehler' && (W.errors.length ? html`<ul class="wk-errors">${W.errors.map((x, i) => html`<li key=${i}><time>${fTime(x.at)}</time><span>${x.text}</span></li>`)}</ul>`
         : html`<p class="wk-none">${W.look?.preview ? 'Keine Fehler seit dem letzten Laden.' : 'Erscheinen, sobald die App läuft.'}</p>`)}
-    </div>
+    </div>`}
   </section>`;
 }
 
 function WerkPage({ p }) {
   useEffect(() => {
-    werkReset(p.id); draw(); werkLoad(); zentrale.werkstatt('watch', { id: p.id }).catch(() => {});
+    werkReset(p.id); werkLoad(); zentrale.werkstatt('watch', { id: p.id }).catch(() => {});
     return () => { zentrale.werkstatt('unwatch', {}).catch(() => {}); W.id = null; W.frame = null; };
   }, [p.id]);
-  if (W.id !== p.id) return null;
+  if (W.id !== p.id) return html`<p class="wk-none" role="status">Die Werkstatt wird geöffnet …</p>`;
   return html`<div class=${'wk' + (W.pick ? ' picking' : '')}>
     <${WerkBar} p=${p} /><${WerkLeft} p=${p} /><${WerkStage} p=${p} /><${WerkInspect} p=${p} /><${WerkDock} p=${p} />
   </div>`;

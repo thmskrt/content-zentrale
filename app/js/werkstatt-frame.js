@@ -4,6 +4,11 @@
   if (window.parent === window) return;
   const HOME = 'zentrale://app', tell = x => parent.postMessage({ werkstatt: 1, ...x }, HOME);
   const q = new URL(document.currentScript.src).searchParams;
+  // Keep the app in place: a denied navigation would otherwise replace it with an error page.
+  addEventListener('click', e => {
+    const link = e.target.closest?.('a[href]');
+    if (link && !link.getAttribute('href').startsWith('#')) e.preventDefault();
+  }, true);
 
   // What the app remembers and the preview may set, before it starts: its language and its look
   try {
@@ -40,7 +45,10 @@
   }
   const visible = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const name = el => clean(el.getAttribute('aria-label')) || clean(el.innerText).slice(0, 60) || clean(el.getAttribute('alt')) || clean(el.getAttribute('placeholder')) || '';
-  const item = el => ({ kind: kind(el), name: name(el) });
+  const item = el => {
+    const type = kind(el);
+    return { kind: type, name: type === 'Bereich' ? clean(el.getAttribute('aria-label')) || own(el).slice(0, 60) : name(el) };
+  };
 
   // The colours of the app as they are right now, to say which of them an element uses
   let palette = [];
@@ -68,7 +76,7 @@
       ...item(el), seen, uses: uses(el),
       size: { w: Math.round(r.width), h: Math.round(r.height) },
       font: own(el) ? { size: parseFloat(s.fontSize), weight: +s.fontWeight || 400 } : null,
-      radius: parseFloat(s.borderTopLeftRadius) || 0,
+      radius: Math.min(r.width / 2, r.height / 2, parseFloat(s.borderTopLeftRadius) || 0),
       chain: chain.map(item), kids: kids.map(item)
     };
   }
@@ -109,7 +117,6 @@
     const typing = e.target.closest?.('input,textarea,select,[contenteditable]');
     if (!typing && !e.altKey && !e.shiftKey) {
       const k = e.key.toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); e.stopImmediatePropagation(); tell({ type: 'key', key: 'undo' }); return; }
       if (!e.metaKey && !e.ctrlKey && (k === 'v' || k === 'b')) { e.preventDefault(); e.stopImmediatePropagation(); tell({ type: 'key', key: k }); return; }
     }
     if (!picking) return;

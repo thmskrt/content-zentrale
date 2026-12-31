@@ -262,7 +262,7 @@ async function watchApp(id) {
 const PREVIEW_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'";
 const SHAPES = { ...KNOWN, '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff': 'font/woff', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
 async function preview(u) {
-  const id = u.host.slice(0, -'.vorschau'.length), head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+  const id = u.host.slice(0, -'.vorschau'.length), head = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': PREVIEW_CSP };
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) return new Response('', { status: 404 });
   if (u.pathname === '/__station__/frame.js') return fs.promises.readFile(path.join(PAGE, 'js', 'werkstatt-frame.js')).then(b => new Response(b, { headers: { ...head, 'content-type': KNOWN['.js'] } }));
   const q = u.searchParams, frame = {};
@@ -272,7 +272,7 @@ async function preview(u) {
   const r = await theWerk().serve(id, u.pathname, frame).catch(() => ({ status: 500 }));
   if (r.status) return new Response('', { status: r.status, headers: head });
   const type = r.type || SHAPES[path.extname(r.file || '').toLowerCase()] || 'application/octet-stream';
-  const headers = { ...head, 'content-type': type, ...(/^text\/html/.test(type) && { 'content-security-policy': PREVIEW_CSP }) };
+  const headers = { ...head, 'content-type': type };
   if (r.body != null) return new Response(r.body, { headers });
   const file = await net.fetch(pathToFileURL(r.file).toString()); return new Response(file.body, { status: file.status, headers });
 }
@@ -308,7 +308,7 @@ function begin() {
   session.defaultSession.setPermissionRequestHandler((_, what, ok) => ok(what === 'fullscreen')); // the big picture of a finished video, nothing else
 
   const answer = (name, f) => ipcMain.handle(name, async (e, ...a) => {
-    if (!e.senderFrame?.url.startsWith('zentrale://app/')) return { ok: false, message: 'Nicht erlaubt' };
+    if (e.senderFrame !== e.sender.mainFrame || !e.senderFrame?.url.startsWith('zentrale://app/')) return { ok: false, message: 'Nicht erlaubt' };
     try { return { ok: true, v: await f(...a) }; } catch (x) { return { ok: false, message: x.message, kind: x.kind }; }
   });
   answer('update', async () => { try { const state = await update.look(); return { state, version: state === 'new' ? update.ready : Z.version }; } catch (e) { throw new Error(unlucky(e)); } });

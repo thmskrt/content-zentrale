@@ -118,13 +118,13 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   // an app: its orders, its folder, a new one
   await T('.st-tile').filter({ hasText: 'Apps' }).click(); await w(); ok('the area of the apps', (await at()).hash === '#station/app-creation-central' && /Zweiter Test/.test(await p.locator('.st-unit').innerText()) && /Offene Frage/.test(await p.locator('.st-unit').innerText()));
   ok('text from files stays text', /<b>erfundene<\/b>/.test(await p.locator('.st-says').innerText()) && await p.locator('.st-unit b').count() === 0); await shot('2-apps');
-  await T('.st-unit .pill').click(); await w(300); ok('shows the folder', (await app.evaluate(() => globalThis.SHOWN)).endsWith('alpha-app'));
+  await T('.st-unit').getByRole('button', { name: 'Im Finder zeigen' }).click(); await w(300); ok('shows the folder', (await app.evaluate(() => globalThis.SHOWN)).endsWith('alpha-app'));
   await T('.st-new').click(); await w(); await p.locator('#st-name').fill('Alpha App'); await T('.st-sheet .pill').click(); await w(); ok('a taken name is said', /gibt es schon/.test(await p.locator('.st-error').innerText()));
   await menu('Tab schließen'); await w(); now = await at(); ok('⌘W closes the sheet first', now.world === 'area' && !now.sheet);
   await T('.st-new').click(); await w(); await p.locator('#st-name').fill('Zähler'); await p.locator('#st-purpose').fill('Zählt Schritte.'); await T('.st-sheet .pill').dblclick(); await p.waitForSelector('.st-unit[data-id=zaehler]'); await w();
   ok('a new app as folder, tile and line, once', fs.existsSync(path.join(root, 'environment/app-creation-central/projects/zaehler/orders')) && await p.locator('.st-unit').count() === 2 && fs.readFileSync(path.join(root, 'playbook.md'), 'utf8').split('zaehler/').length === 2);
   ok('its tile is in front', await p.evaluate(() => document.activeElement?.dataset.id === 'zaehler' && !S.sheet)); await shot('3-neue-app');
-  await T('.st-unit[data-id=zaehler] .quiet').click(); await T('#st-order-name').fill('Tagesziel'); await p.keyboard.press('Enter');
+  await T('.st-unit[data-id=zaehler]').getByRole('button', { name: 'Neuer Auftrag' }).click(); await T('#st-order-name').fill('Tagesziel'); await p.keyboard.press('Enter');
   await T('.st-unit[data-id=zaehler] .st-orders button').click(); await T('.st-brief').waitFor();
   ok('an app has its own saved order', (await T('.st-brief').innerText()).includes('Tagesziel'));
   await p.keyboard.press('Escape'); await w();

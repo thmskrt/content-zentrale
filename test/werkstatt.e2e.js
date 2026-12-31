@@ -38,12 +38,21 @@ const FILES = {
   fs.mkdirSync(path.join(root, 'environment/app-creation-central/projects/leer-app/code'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'zentrale.json'), JSON.stringify({ channels: [], items: [], log: [], radar: [] }));
   const file = n => fs.readFileSync(path.join(root, APP, n), 'utf8');
-  const app = await _electron.launch({ executablePath: bin, args: ['--no-sandbox', path.join(__dirname, '..')], env: { ...process.env, ZENTRALE_TEST: JSON.stringify({ dir, api: 'http://127.0.0.1:1', aos: root }) } });
+  const app = await _electron.launch({ executablePath: bin, args: [path.join(__dirname, '..')], env: { ...process.env, ZENTRALE_TEST: JSON.stringify({ dir, api: 'http://127.0.0.1:1', aos: root }) } });
   const p = await app.firstWindow(); p.setDefaultTimeout(8000); await p.setViewportSize({ width: 1440, height: 900 });
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Testfehler|example\.com|net::ERR|Content Security Policy/.test(m.text())) errs.push('console ' + m.text()); });
   await p.waitForFunction(() => typeof S !== 'undefined' && S.own?.state === 'ok');
   const w = (ms = 500) => p.waitForTimeout(ms), shot = n => p.screenshot({ path: `${shots}/werkstatt-${n}.png` });
   const frame = () => p.frameLocator('.wk-screen iframe'), F = () => p.frames().find(f => f.url().includes('.vorschau/'));
+  // A locator in the child frame reports unscaled coordinates. Click the actual point on the device.
+  const touch = async selector => {
+    const box = await p.locator('.wk-screen iframe').boundingBox();
+    const [x,y] = await frame().locator(selector).evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight];
+    });
+    await p.mouse.click(box.x + x * box.width, box.y + y * box.height);
+  };
   const ready = () => p.waitForSelector('.wk-screen iframe.on');
   try { await p.evaluate(() => { localStorage.stationWalked = '1'; }); } catch { /* the tour is not part of this */ }
 
@@ -58,9 +67,13 @@ const FILES = {
   await w(600);
   // not CORS but the policy of the preview stops it: the browser says so itself
   ok('the preview reaches nothing outside', await F().evaluate(() => document.body.dataset.net) === 'closed' && /connect-src:https:\/\/example\.com/.test(await F().evaluate(() => document.body.dataset.csp || '')));
-  await F().evaluate(() => fetch('zentrale://bild/x.jpg').catch(() => {})); await w(200);
-  ok('nor the pictures of the station', /connect-src:zentrale:\/\/bild/.test(await F().evaluate(() => document.body.dataset.csp || '')));
-  ok('a link out of the app goes nowhere', await (async () => { await frame().locator('a.out').click(); await w(400); return F()?.url().includes('kiste-app.vorschau'); })());
+  const blocked = await F().evaluate(async () => {
+    const event = new Promise(resolve => document.addEventListener('securitypolicyviolation', e => resolve(e.effectiveDirective), { once: true }));
+    const failed = await fetch('zentrale://bild/x.jpg').then(() => false, () => true);
+    return failed && await Promise.race([event, new Promise(r => setTimeout(r, 800))]) === 'connect-src';
+  });
+  ok('nor the pictures of the station', blocked);
+  ok('a link out of the app goes nowhere', await (async () => { await touch('a.out'); await w(400); return F()?.url().includes('kiste-app.vorschau'); })());
   ok('its two screens are listed', (await p.locator('.wk-screens button').allInnerTexts()).join() === 'Regal,Kisten');
   await shot('1-offen');
 
@@ -70,7 +83,7 @@ const FILES = {
   await p.locator('.wk-screens button', { hasText: 'Regal' }).click(); await w(300);
   await p.keyboard.press('v'); await w(100);
   ok('V turns on choosing', await p.locator('.wk-tools [aria-pressed="true"]').first().innerText() === 'Auswählen');
-  await frame().locator('h1').click(); await w(500);
+  await touch('h1'); await w(500);
   ok('the click chooses, the app does not see it', await p.locator('.wk-head h2').innerText() === 'Regal' && await p.locator('#wk-text').inputValue() === 'Regal');
   ok('its layers are shown', (await p.locator('.wk-layer').count()) >= 2);
   ok('the code view shows the line', /src\/de\.ts · Zeile 2/.test(await p.locator('.wk-file').first().innerText()));
@@ -82,6 +95,8 @@ const FILES = {
   ok('the device shows the words while typing', await frame().locator('h1').innerText() === 'Mein Regal');
   await p.locator('#wk-text').press('Meta+Enter'); await ready(); await w(900);
   ok('the change is in de.ts and only there', file('code/src/de.ts') === before.replace("'Regal'", "'Mein Regal'"));
+  await F().evaluate(() => parent.postMessage({ werkstatt: 1, type: 'key', key: 'undo' }, 'zentrale://app'));
+  await w(250); ok('the preview cannot request a write through undo', file('code/src/de.ts') === before.replace("'Regal'", "'Mein Regal'"));
   ok('after the reload the device shows the file', await frame().locator('h1').innerText() === 'Mein Regal');
   ok('and the same element is chosen again', await p.locator('.wk-head h2').innerText() === 'Mein Regal');
   await p.getByRole('tab', { name: 'Verlauf' }).click();
@@ -98,7 +113,7 @@ const FILES = {
   fs.writeFileSync(path.join(root, APP, 'code/src/de.ts'), before); await w(1200); await ready();
 
   // a gap the app fills cannot be lost
-  await frame().locator('p').click(); await w(500);
+  await touch('p'); await w(500);
   await p.locator('#wk-text').fill('Kisten'); await w(100);
   ok('a text without its gap cannot be saved', await p.locator('.wk-right footer .pill').isDisabled() && /muss genau so bleiben/.test(await p.locator('.wk-slots').innerText()));
   await p.keyboard.press('Escape'); await w(100); await p.keyboard.press('Escape'); await w(200);
@@ -122,7 +137,7 @@ const FILES = {
   ok('⌘Z takes both back', file('code/src/index.css') === css && file('kiste-app.md') === md);
 
   // an order that knows where it points
-  await p.keyboard.press('v'); await frame().locator('h1').click(); await w(400);
+  await p.keyboard.press('v'); await touch('h1'); await w(400);
   await p.getByRole('button', { name: 'Als Auftrag festhalten' }).click();
   ok('the order form shows the place', /Regal/.test(await p.locator('.st-where').innerText()));
   await p.locator('#st-order-name').fill('Überschrift größer'); await p.getByRole('button', { name: 'Auftrag speichern' }).click(); await w(700);
@@ -139,7 +154,7 @@ const FILES = {
   ok('the app turns dark', await F().evaluate(() => document.documentElement.classList.contains('dark')));
   await p.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' }); await w(300); await shot('5-dunkel');
   await p.setViewportSize({ width: 820, height: 600 }); await w(500); await shot('6-schmal');
-  ok('everything fits in the smallest window', await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), d = r('.wk-device'), st = r('.wk-stage'); return d.width <= st.width + 1 && d.height <= st.height + 1 && r('.wk-right').right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth; }));
+  ok('everything fits in the smallest window', await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), d = r('.wk-device'), st = r('.wk-stage'); return d.left >= st.left - 1 && d.right <= st.right + 1 && d.top >= st.top - 1 && d.bottom <= st.bottom + 1 && r('.wk-right').right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth; }));
   await p.setViewportSize({ width: 1440, height: 900 }); await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
 
   // an app without code begins with its first order
