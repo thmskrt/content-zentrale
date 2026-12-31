@@ -20,22 +20,98 @@ addEventListener('focus', () => { if (STATION && !inContent()) loadStation(); })
 const firstSentence = t => (t || '').split(/(?<=[.!?])\s/)[0];
 const chooseFolder = () => zentrale.station('choose').then(x => { if (x) { S.station = x; draw(); } }, stationFails);
 
-function AreaTile({ name, says, names, open, onPick, cls = '' }) {
-  return html`<button class=${'st-tile ' + cls} onClick=${onPick}><span class="st-tile-top"><h2>${name}</h2>${open > 0 && html`<b class="st-count" title=${open === 1 ? 'Ein offener Auftrag' : `${open} offene Aufträge`}>${open}</b>`}</span>
-    ${says && html`<p>${firstSentence(says)}</p>`}${names?.length > 0 && html`<p class="st-names">${names.join(', ')}</p>`}</button>`;
+// The last open video is also the destination of the Content button.
+function ContentSummary() {
+  const view = S.at[S.tab], video = view?.v === 'video' && item(view.id);
+  if (video) return html`<span class="st-detail"><${Icon} n="play-fill" s=${15} /><span>Weiter mit „${video.title}“</span></span>`;
+  if (S.mode === 'own' && S.own.state !== 'ok') return S.own.state === 'lost' ? 'Einträge nicht verfügbar' : 'Einträge werden geladen …';
+  const ideas = D().items.filter(i => i.state === 'idea').length, work = D().items.filter(i => i.state === 'work').length;
+  return html`<span class="st-detail"><${Icon} n="film-strip" s=${18} />${work} in Arbeit</span>
+    <span class="st-detail"><${Icon} n="lightbulb" s=${18} />${ideas} ${ideas === 1 ? 'Idee' : 'Ideen'}</span>`;
+}
+
+function AreaTile({ a }) {
+  const content = a.id === CONTENT_AREA, apps = a.id === APPS_AREA;
+  const projects = apps && a.projects.map(p => p.name).join(' · ');
+  const icon = content ? 'content' : apps ? 'apps' : null;
+  const pending = a.open === 1 ? '1 offener Auftrag' : `${a.open} offene Aufträge`;
+  return html`<button class=${'st-tile st-area' + (icon ? ' st-' + icon : '')} onClick=${() => content ? enterContent() : toWorld('area', a.id)}>
+    <span class="st-symbol"><${Icon} n=${content ? 'film-strip' : apps ? 'squares-four' : 'folder-open'} s=${25} /></span>
+    <span class="st-text"><h2>${a.name}</h2>${a.says && html`<span class="st-desc">${firstSentence(a.says)}</span>`}</span>
+    <span class="st-details">
+      ${content ? html`<${ContentSummary} />` : apps ? html`<span class="st-detail"><${Icon} n="app-window" s=${18} /><span title=${projects}>${projects || 'Noch keine Apps'}</span></span>`
+        : html`<span class="st-detail"><${Icon} n="list-checks" s=${18} />${a.orders.length} ${a.orders.length === 1 ? 'Auftrag' : 'Aufträge'}</span>`}
+    </span>
+    <span class="st-go">
+      ${a.open > 0 && html`<span class="st-pending" title=${pending}><b class="st-count">${a.open}</b> ${a.open === 1 ? 'Auftrag offen' : 'Aufträge offen'}</span>`}
+      <span class="st-arrow"><${Icon} n="arrow-right" s=${20} /></span>
+    </span>
+  </button>`;
+}
+
+// The overview also works while a folder is missing, or when the artwork cannot load.
+function hasWorkbench() {
+  return !S.benchUnavailable && (!S.station || (S.station.ok && areaOf(APPS_AREA)));
+}
+
+function StationBench() {
+  const ref = useRef();
+  useLayoutEffect(() => {
+    const fallback = () => { S.benchUnavailable = true; draw(); };
+    return stationBench(ref.current, i => {
+      if (i === 0) enterContent();
+      else if (i === 1 && areaOf(APPS_AREA)) toWorld('area', APPS_AREA);
+      else if (i === 2 && S.station?.ok) openSheet({ type: 'new', kind: 'area' });
+      else { S.stationOverview = true; draw(); }
+    }, fallback);
+  }, []);
+  return html`<section class="st-home st-bench" aria-label="Werkbank" ref=${ref}>
+    <canvas class="st-machine" width="1672" height="941" aria-hidden="true" />
+    <button class="st-key st-content" data-work="content">Content</button>
+    <button class="st-key st-apps" data-work="apps">Apps</button>
+    <button class="st-key st-new" data-work="new">Neues Programm</button>
+    <button class="st-sound" aria-pressed="true" aria-label="Geräusche" title="Geräusche ein oder aus">
+      <${Icon} n="speaker-high" s=${17} />
+    </button>
+  </section>`;
+}
+
+function StationGreeting() {
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const update = () => setHour(new Date().getHours()), timer = setInterval(update, 60000);
+    addEventListener('focus', update);
+    return () => { clearInterval(timer); removeEventListener('focus', update); };
+  }, []);
+  return html`<header class="st-welcome">
+    <h1>${hour < 5 || hour >= 18 ? 'Guten Abend' : hour < 12 ? 'Guten Morgen' : 'Guten Tag'}</h1>
+    <p>${fFull(TODAY)} ${TODAY.getFullYear()}</p>
+  </header>`;
 }
 
 function StationHome() {
-  const x = S.station, content = areaOf(CONTENT_AREA);
+  const x = S.station, content = areaOf(CONTENT_AREA) || { id: CONTENT_AREA, name: 'Content', says: 'Videos planen, produzieren und auswerten' };
+  const [list, setList] = useState(() => { try { return localStorage.stationView === 'list'; } catch { return false; } });
+  const switchView = next => {
+    setList(next);
+    try { localStorage.stationView = next ? 'list' : 'grid'; } catch { /* still works for this visit */ }
+  };
+  if (!S.stationOverview && hasWorkbench()) return html`<${StationBench} />`;
   return html`<div class="st-home">
-    <${Zeichen} size=${180} big hold follow cls="st-z" />
-    <h1>Central Station</h1>
-    <div class="st-tiles">
-      <${AreaTile} cls="st-content" name="Content" says=${content?.says || 'Videos planen, produzieren und auswerten'} open=${content?.open} onPick=${() => enterContent()} />
-      ${x?.areas.filter(a => a.id !== CONTENT_AREA).map(a => html`<${AreaTile} key=${a.id} name=${a.name} says=${a.says} open=${a.open} names=${a.id === APPS_AREA && a.projects.map(p => p.name)} onPick=${() => toWorld('area', a.id)} />`)}
-      ${x?.ok && html`<button class="st-tile st-new" onClick=${() => openSheet({ type: 'new', kind: 'area' })}><${Icon} n="plus" s=${28} /><h2>Neues Programm</h2></button>`}
+    <${StationGreeting} />
+    <div class="st-tools">
+      <h2 id="st-areas">Arbeitsbereiche</h2>
+      <div class="st-switch" role="group" aria-label="Ansicht">
+        ${['Kachelansicht', 'Listenansicht'].map((name, i) => html`<button key=${name} aria-label=${name} title=${name} aria-pressed=${list === !!i} onClick=${() => switchView(!!i)}><${Icon} n=${i ? 'rows' : 'squares-four'} s=${19} /></button>`)}
+      </div>
+      ${x?.ok && html`<button class="st-new" onClick=${() => openSheet({ type: 'new', kind: 'area' })}><${Icon} n="plus" s=${17} />Neues Programm</button>`}
     </div>
-    ${x && !x.ok && html`<div class="st-lost"><p>Der Ordner „Central Station“ wurde nicht gefunden.</p><button class="pill ghost" onClick=${chooseFolder}>Central-Station-Ordner wählen</button></div>`}
+    <div class=${'st-tiles' + (list ? ' st-rows' : '')} role="group" aria-labelledby="st-areas">
+      <${AreaTile} a=${content} />
+      ${x?.areas.filter(a => a.id !== CONTENT_AREA).map(a => html`<${AreaTile} key=${a.id} a=${a} />`)}
+      ${!x && html`<div class="st-loading" role="status">Arbeitsbereiche werden geladen …</div>`}
+      ${x && !x.ok && html`<div class="st-lost" role="status"><${Icon} n="folder-open" s=${32} /><p>Der Ordner „Central Station“ wurde nicht gefunden.</p><button onClick=${chooseFolder}>Central-Station-Ordner wählen</button></div>`}
+    </div>
   </div>`;
 }
 
@@ -75,9 +151,9 @@ function NewSheet() {
   };
   return html`<${Sheet} label=${title} cls="st-sheet"><form onSubmit=${make}>
     <h2>${title}</h2>
-    <label for="st-name">Name</label><input id="st-name" data-focus autocomplete="off" maxlength="80" value=${s.name || ''} onInput=${e => { s.name = e.currentTarget.value; draw(); }} />
-    <label for="st-purpose">Zweck</label><textarea id="st-purpose" rows="3" maxlength="2000" value=${s.purpose || ''} onInput=${e => { s.purpose = e.currentTarget.value; }} />
-    ${!app && html`<p class="st-none">Ein neues Programm ist zuerst ein leerer Arbeitsbereich.</p>`}
+    ${!app && html`<p class="st-none">Du startest mit einem leeren Arbeitsbereich. Über Aufträge kannst du ihn ausbauen.</p>`}
+    <label for="st-name">Name</label><input id="st-name" required data-focus autocomplete="off" maxlength="80" value=${s.name || ''} onInput=${e => { s.name = e.currentTarget.value; draw(); }} />
+    <label for="st-purpose">Zweck <span>(optional)</span></label><textarea id="st-purpose" rows="3" maxlength="2000" value=${s.purpose || ''} onInput=${e => { s.purpose = e.currentTarget.value; }} />
     ${s.error && html`<p class="st-error" role="alert">${s.error}</p>`}
     <footer><button type="submit" class="pill" disabled=${s.busy || !s.name?.trim()}>${s.busy ? 'Wird angelegt …' : 'Anlegen'}</button></footer>
   </form></${Sheet}>`;

@@ -116,8 +116,27 @@ function TabBar() {
 function Strip() {
   if (S.tab !== 'neu') cameFrom = S.tab;
   const name = STATION ? 'Central Station' : 'Start';
+  const home = STATION && S.world.kind === 'home';
+  const logo = e => {
+    // On the start page the canvas already spins on release, including a throw.
+    if (!home || !e.detail) {
+      const z = e.currentTarget.querySelector('canvas').zeichen;
+      z.s.to(360 * (Math.round(z.spin / 360) + 1), { response: 1.1, damping: .74 });
+    }
+    if (home) {
+      document.getElementById('main').scrollTop = 0;
+      if (S.stationOverview) { S.stationOverview = false; draw(); }
+    }
+    else if (STATION) toHome();
+    else go({ v: 'start' }, 'alle');
+  };
   return html`<div class="strip">
-    <button class="g-logo" aria-label=${name} title=${name} onClick=${e => { const z = e.currentTarget.querySelector('canvas').zeichen; z.s.to(360 * (Math.round(z.spin / 360) + 1), { response: 1.1, damping: .74 }); if (STATION) toHome(); else go({ v: 'start' }, 'alle'); }}><${Zeichen} size=${64} follow /></button>
+    <button class="g-logo" aria-label=${name} title=${name} onClick=${logo}><${Zeichen} key=${home} size=${64} follow hold=${home} /></button>
     ${inContent() ? html`<${TabBar} />` : html`<div class="strip-name">${stationName()}</div>`}
+    ${home && hasWorkbench() && html`<button class="st-overview" aria-pressed=${!!S.stationOverview}
+      onClick=${() => { S.stationOverview = !S.stationOverview; draw(); document.getElementById('main').scrollTop = 0; }}>
+      <${Icon} n=${S.stationOverview ? 'caret-left' : 'rows'} s=${17} />${S.stationOverview ? 'Werkbank' : 'Alle Bereiche'}
+    </button>`}
+    ${home && html`<button class="st-search" onClick=${() => command('search')} aria-keyshortcuts="Meta+k"><${Icon} n="magnifying-glass" s=${17} />Content durchsuchen<kbd>⌘ K</kbd></button>`}
   </div>`;
 }

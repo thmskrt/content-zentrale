@@ -1,9 +1,10 @@
 {
-  "version": "1.24.0",
+  "version": "1.25.0",
   "gen": 1,
-  "sha256": "34cd43f2816ca5c41fcb54b85ff73e088e4c290bab44fa3a51e47b9588862382",
+  "sha256": "1fdda7e12c09b26d0ebb0645f63233748915ea9895cfb98c45e019af3b7fe757",
   "notes": [
-    "Central Station: Beim Öffnen erscheint jetzt eine Home Page, von der es zu Content, zu den Apps und zu neuen Programmen geht",
-    "Das Z oben links führt von überall dorthin zurück"
+    "Die Werkbank ist die neue Startseite. Das Filmgerät öffnet Content, der Prüfstand öffnet Apps.",
+    "Die Taste „+ NEU“ hat einen kurzen Druckweg und öffnet das Formular für ein neues Programm.",
+    "Über „Alle Bereiche“ erreichst du alle Programme, Kacheln und Listen. Mit Esc lässt sich die Kamerafahrt abbrechen."
   ]
 }

@@ -23,19 +23,63 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   const content = async () => { await T('.st-content').click(); await w(); };
 
   // the first thing seen is the home page, also while the entries are still on their way
-  await app.evaluate(({ ipcMain, BrowserWindow }) => { const real = ipcMain._invokeHandlers.get('load'); ipcMain._invokeHandlers.set('load', async (...a) => { await new Promise(r => setTimeout(r, 2000)); return real(...a); }); });
+  await app.evaluate(({ ipcMain }) => {
+    const real = ipcMain._invokeHandlers.get('load'), gate = new Promise(resolve => { globalThis.releaseEntries = resolve; });
+    ipcMain._invokeHandlers.set('load', async (...a) => { await gate; return real(...a); });
+  });
   await p.addInitScript(() => { window.SEEN = []; new MutationObserver(() => { if (document.querySelector('.guide, .tabs')) SEEN.push('content'); }).observe(document, { childList: true, subtree: true }); });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(x => x.isVisible()).loadURL('zentrale://app/?station')); await p.waitForSelector('.st-home'); await w(300);
-  ok('home page before the entries are there', await p.evaluate(() => S.own.state !== 'ok' && !!document.querySelector('.st-content'))); await p.waitForFunction(() => S.own.state === 'ok'); await w();
+  ok('home page before the entries are there', await p.evaluate(() => S.own.state === 'load' && !!document.querySelector('.st-content')));
+  await app.evaluate(() => globalThis.releaseEntries()); await p.waitForFunction(() => S.own.state === 'ok'); await w();
   ok('Content never showed first', await p.evaluate(() => SEEN.length === 0)); ok('the address says home', (await at()).hash === '#station'); await shot('1-home');
-  const names = await p.locator('.st-tile h2').allInnerTexts(); ok('Content, Apps, new program: ' + names, names.join() === 'Content,Apps,Neues Programm');
+  const device = async (x, y) => {
+    const b = await p.locator('.st-machine').boundingBox();
+    await p.mouse.move(b.x + x * b.width / 1672, b.y + y * b.height / 941);
+  };
+  const scene = () => p.waitForSelector('.st-bench[data-ready]');
+  const overview = async () => { await p.getByRole('button', { name: 'Alle Bereiche' }).click(); await p.waitForSelector('.st-tiles'); };
+  const bench = async () => { await p.getByRole('button', { name: 'Werkbank', exact: true }).click(); await scene(); };
+  await scene();
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await device(830, 778); await w(340);
+  const surface = () => p.locator('.st-machine').evaluate(c => {
+    const q = c.getContext('2d');
+    return [q.getImageData(790, 746, 1, 1).data[0], q.getImageData(703, 746, 1, 1).data[0]];
+  });
+  const up = await surface(); await shot('1-ready'); await p.mouse.down(); await w(350); const down = await surface(); await shot('1-pressed');
+  ok('holding the key moves the cap, not the plate or the route', up[0] > down[0] + 45 && Math.abs(up[1]-down[1]) < 22 && !(await at()).sheet);
+  await device(1490, 856); await p.mouse.up(); await w(620);
+  ok('dragging away cancels creation', !(await at()).sheet);
+  await device(835, 783); await p.mouse.down(); await p.mouse.up(); await p.waitForSelector('#st-name'); await shot('1-key');
+  ok('the bench key opens the real sheet', (await at()).sheet === 'new'); await p.keyboard.press('Escape'); await w(500);
+  await device(656, 514); await p.mouse.down(); await p.mouse.up(); await w(330); await p.keyboard.press('Escape'); await w(1230);
+  ok('escape interrupts a camera move', (await at()).world === 'home');
+  await device(250, 350); await p.mouse.down(); await p.mouse.up(); await p.waitForSelector('.guide'); await w();
+  ok('reel opens Content', (await at()).world === 'content'); await home(); await scene();
+  await device(1330, 440); await p.mouse.down(); await p.mouse.up(); await p.waitForSelector('.st-unit'); await w();
+  ok('screen opens Apps', (await at()).id === 'app-creation-central'); await home(); await scene();
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.locator('.st-key.st-apps').focus(); await p.keyboard.press('Enter'); await p.waitForSelector('.st-unit', { timeout: 950 });
+  ok('keyboard and reduced motion skip the flight', (await at()).id === 'app-creation-central'); await home(); await scene();
+  await p.emulateMedia({ reducedMotion: null });
+  await overview();
+  const names = await p.locator('.st-tile h2').allInnerTexts(); ok('Content and Apps, new program in toolbar', names.join() === 'Content,Apps' && await p.locator('.st-tools .st-new').innerText() === 'Neues Programm');
   ok('apps and open orders on the tiles', /Alpha/.test(await p.locator('.st-tile').nth(1).innerText()) && await p.locator('.st-content .st-count').innerText() === '1');
+  ok('counts work and ideas from Content', /1 in Arbeit/.test(await p.locator('.st-content').innerText()) && /0 Ideen/.test(await p.locator('.st-content').innerText()));
+  await p.getByRole('button', { name: 'Listenansicht' }).click();
+  ok('list view', await p.locator('.st-rows .st-area').count() === 2);
+  await p.locator('.st-search').click(); await p.waitForSelector('#find');
+  ok('search button opens Content search', (await at()).world === 'content' && (await at()).sheet === 'search');
+  await p.keyboard.press('Escape'); await w(300); await home();
+  ok('list persists across navigation', await p.getByRole('button', { name: 'Listenansicht' }).getAttribute('aria-pressed') === 'true');
+  await p.getByRole('button', { name: 'Kachelansicht' }).click();
 
   // into Content and out again: tab, view, open video and place on the page stay
   await content(); ok('Content begins on its start', (await at()).hash === '#alle-start');
   await p.evaluate(() => openVideo('a', 'skript')); await w(1200); await p.evaluate(() => { document.getElementById('main').scrollTop = 300; }); await w(200);
   const was = await at(); ok('a video is open and scrolled ' + was.top, was.v === 'video' && was.top > 100);
   await home(); ok('the Z leads home', (await at()).hash === '#station' && await p.locator('.tabs').count() === 0 && await p.locator('.strip-name').innerText() === 'Central Station'); ok('Claude is not there', await p.locator('#agent').isHidden());
+  ok('Content shows the video that will reopen', (await p.locator('.st-content').innerText()).includes('Your Life as a Pawn'));
   await content(); let now = await at(); ok('and back where one was: ' + JSON.stringify(now), now.hash === was.hash && now.step === 'skript' && Math.abs(now.top - was.top) < 3);
   await p.evaluate(() => history.back()); await w(); ok('back leads home', (await at()).world === 'home'); await p.evaluate(() => history.forward()); await w(); now = await at(); ok('forward into the video again ' + now.top, now.world === 'content' && now.v === 'video' && Math.abs(now.top - was.top) < 3);
   await p.evaluate(() => history.back()); await w(); ok('back again', (await at()).world === 'home');
@@ -68,6 +112,13 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   ok('read anew', await T('.st-tile').filter({ hasText: 'Werkstatt' }).locator('.st-count').innerText() === '1');
   await p.evaluate(() => { location.hash = '#station/gibt-es-nicht'; }); await w(); ok('an unknown address leads home', (await at()).hash === '#station' && await p.locator('.st-home').count() === 1);
   await p.setViewportSize({ width: 820, height: 600 }); await w(); await shot('6-schmal'); ok('no sideways scroll', await p.evaluate(() => { const m = document.getElementById('main'); return m.scrollWidth <= m.clientWidth; }));
+  await p.evaluate(() => { const a = areaOf('werkstatt'); a.name = 'W'.repeat(80); a.says = 'W'.repeat(2000); areaOf(APPS_AREA).projects[0].name = a.name; draw(); });
+  const fits = () => p.evaluate(() => [...document.querySelectorAll('#main, .st-area')].every(el => el.scrollWidth <= el.clientWidth));
+  ok('long names and purposes fit on cards', await fits());
+  await p.getByRole('button', { name: 'Listenansicht' }).click();
+  ok('long names and purposes fit in the list', await fits());
+  await bench(); await shot('6-schmal-werkbank');
+  ok('entire bench fits the smaller window', await p.locator('.st-machine').evaluate(c => c.getBoundingClientRect().bottom <= innerHeight+1));
   await app.close();
 
   // without the folder the app starts all the same and Content works
