@@ -121,12 +121,22 @@ class Station {
     const dir = await this.orderDir(x), file = x.file;
     if (typeof file === 'string' && file.endsWith('.md') && (await this.names(dir)).includes(file)) {
       const p = path.join(dir, file), stat = await this.io.lstat(p).catch(() => null);
-      if (stat?.isFile() && stat.nlink === 1 && await this.inside(p) === p) {
+      if (stat?.isFile() && await this.inside(p) === p && (stat.nlink === 1 || await this.unfinishedLink(dir, stat))) {
         const text = await this.text(p);
         if (text != null) return { text, clipped: stat.size > MAX };
       }
     }
     throw new Error('Der Auftrag lässt sich nicht mehr öffnen.');
+  }
+  // A crash between link and unlink can leave both names. Only accept that exact pair, never clean up unknown files.
+  async unfinishedLink(dir, stat) {
+    if (stat.nlink !== 2) return false;
+    for (const name of await this.io.readdir(dir)) {
+      if (!/^\.[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.neu$/.test(name)) continue;
+      const tmp = await this.io.lstat(path.join(dir, name)).catch(() => null);
+      if (tmp?.dev === stat.dev && tmp.ino === stat.ino) return true;
+    }
+    return false;
   }
   async writeOrder(x) {
     const name = String(x.name ?? '').replace(/\s+/g, ' ').trim(), goal = String(x.goal ?? '').replace(/\r\n?/g, '\n').trim();

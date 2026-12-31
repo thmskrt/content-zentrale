@@ -207,3 +207,12 @@ test('station: order destinations cannot be redirected, even to another local pr
   fs.symlinkSync(path.join(root, 'playbook.md'), path.join(dir, 'link.md'));
   await assert.rejects(s.readOrder({ ...a, file: 'link.md' }));
 });
+
+test('station: a crash during publication still leaves a readable order, unrelated links stay blocked', async t => {
+  const { root, s } = make(t, { 'environment/atelier/orders/z.md': order('Fertig') });
+  const dir = path.join(root, 'environment/atelier/orders'), req = { kind: 'area', id: 'atelier', file: 'z.md' };
+  fs.linkSync(path.join(dir, req.file), path.join(dir, '.00000000-0000-4000-8000-000000000000.neu'));
+  assert.equal((await s.readOrder(req)).text, order('Fertig'));
+  fs.linkSync(path.join(dir, req.file), path.join(root, 'other.md'));
+  await assert.rejects(s.readOrder(req));
+});

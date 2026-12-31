@@ -178,6 +178,13 @@ main:has(.st-tour) .st-bench { width: min(100cqw, (100cqh - var(--rail)) * 1.776
 .st-tour-nav .quiet { color: #c7c7cc; }
 .st-tour-nav .pill { color: black; background: var(--metal); box-shadow: var(--metal-edge); }
 .st-tour-nav button:focus-visible, .st-replay:focus-visible { outline-color: white; }
+.st-tour { max-height: 100%; overflow: auto; }
+@container (width < 700px) {
+  .st-tour { flex-direction: column; gap: 2px; padding: 4px 14px; align-items: flex-start; }
+  .st-tour h2 { font-size: 18px; }
+  .st-tour p { margin-top: 2px; font-size: 14px; }
+  .st-tour-nav { flex-wrap: wrap; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .st-tour-copy { animation: st-arrive .36s var(--spring); }
   @keyframes st-arrive { from { opacity: 0; translate: 0 6px; } }

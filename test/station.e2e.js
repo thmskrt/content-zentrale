@@ -42,7 +42,9 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   await scene();
   const tour = name => p.locator('.st-tour').getByRole('button', { name, exact: true });
   ok('first visit introduces the film device', await T('.st-tour h2').innerText() === 'Content');
+  const live = await p.locator('.st-tour [aria-live]').elementHandle();
   await tour('Weiter').press('Enter'); ok('the second step shows Apps', await T('.st-tour h2').innerText() === 'Apps');
+  ok('the same live region announces the new step', await live.evaluate(el => el.isConnected && el.textContent.includes('Apps')));
   await tour('Zurück').click(); await tour('Überspringen').click(); await T('.st-replay').waitFor();
   await p.setViewportSize({ width: 760, height: 600 }); await p.emulateMedia({ reducedMotion: 'reduce' });
   await T('.st-replay').press('Enter'); await tour('Weiter').press('Enter'); await w(250); await shot('1-rundgang');

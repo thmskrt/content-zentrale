@@ -124,6 +124,10 @@ function StationHome() {
 }
 
 // An order is the same local document the people working on the project open.
+const stationStatus = status => ({ __proto__: null,
+  '1 Planen': 'Zur Planung', '2 Kritik': 'Rückmeldung ausstehend', '3 Entscheiden': 'Zur Entscheidung',
+  '4 Umsetzen': 'In Arbeit', '5 Prüfen': 'Zur Prüfung'
+})[status] || status;
 const stationOrder = (kind, u, extra) => openSheet({ type: 'order', kind, id: u.id, project: u.name, ...extra });
 function StationOrderForm() {
   const s = S.sheet;
@@ -162,7 +166,7 @@ function StationBrief({ kind, id, order }) {
   if (result.error) return html`<p role="alert">${result.error} <button class="quiet" onClick=${() => { set(null); again(retry + 1); }}>Erneut versuchen</button></p>`;
   const text = result.text.replace(/\r/g, '').replace(/^# Auftrag:[^\n]*\n+/, '').replace(/^Status:[^\n]*\n*/, '').trim();
   return html`<section class="st-brief">
-    <p class="st-none">${order.status}</p><h2>${order.name}</h2>
+    ${kind === 'app' && html`<p class="st-none">${stationStatus(order.status)}</p>`}<h2>${order.name}</h2>
     ${text ? text.split(/^(?=## )/m).map((part, i) => {
       const h = /^## ([^\n]*)\n?/.exec(part);
       return html`<div key=${i}>${h && html`<h3>${h[1]}</h3>`}<p>${part.slice(h?.[0].length || 0).trim()}</p></div>`;
@@ -187,7 +191,7 @@ function Unit({ u, kind, head }) {
       ${!app && html`<header><h2>Aufträge</h2><button class="pill small" onClick=${create}><${Icon} n="plus" s=${16} />Neuer Auftrag</button></header>`}
       ${u.orders.length ? html`<ul class="st-orders">${u.orders.map(o => html`<li key=${o.file}>
         <button aria-current=${o === selected ? 'true' : null} onClick=${() => app ? stationOrder(kind, u, { file: o.file }) : pick(o.file)}>
-          <span>${o.name}</span><em class=${o.status === 'Fertig' ? 'done' : o.status === 'Offene Frage' ? 'asks' : ''}>${o.status}</em>
+          <span>${o.name}</span><em class=${o.status === 'Fertig' ? 'done' : o.status === 'Offene Frage' ? 'asks' : ''}>${stationStatus(o.status)}</em>
         </button></li>`)}</ul>` : html`<p class="st-none">${app ? 'Noch keine Aufträge.' : 'Deine Liste ist noch leer.'}</p>`}
     </div>
     ${!app && html`<div class="st-reader" aria-live="polite">${selected
@@ -266,10 +270,10 @@ function StationTour({ host, stop }) {
     return () => removeEventListener('keydown', esc);
   }, []);
   return html`<aside class="st-tour" aria-label="Rundgang">
-    <div class="st-tour-copy" aria-live="polite" aria-atomic="true" key=${step}>
+    <div aria-live="polite" aria-atomic="true"><div class="st-tour-copy" key=${step}>
       <div><small>${step + 1} / ${steps.length}</small><h2>${steps[step][0]}</h2></div>
       <p>${steps[step][1]}</p>
-    </div>
+    </div></div>
     <div class="st-tour-nav">
       ${step > 0 && html`<button class="quiet" onClick=${() => { set(step - 1); next.current.focus(); }}>Zurück</button>`}
       <button class="pill small" ref=${next} onClick=${() => step === steps.length - 1 ? stop(true) : set(step + 1)}>${step === steps.length - 1 ? 'Loslegen' : 'Weiter'}</button>
