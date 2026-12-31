@@ -163,3 +163,22 @@ body:has(.st-home) .st-sheet .pill:focus-visible { outline-color: white; }
 .st-sheet footer { margin-top: 14px; }
 .st-error { color: var(--wait); font-weight: 650; }
 .st-line { display: block; margin: 12px 0; padding: 12px 14px; border-radius: var(--r); background: var(--well); box-shadow: inset 0 0 0 1px var(--line); white-space: pre; overflow-x: auto; user-select: text; }
+
+/* The explanation lives below the bench, leaving every control reachable. */
+main.station:has(.st-tour) { --rail: 116px; grid-template-rows: minmax(0, 1fr) var(--rail); grid-template-columns: minmax(0, 1fr); }
+main:has(.st-tour) .st-bench { width: min(100cqw, (100cqh - var(--rail)) * 1.7768); }
+.st-replay { position: absolute; bottom: 2.4%; left: 1.65%; min-height: 36px; border-radius: var(--r); padding: 0 14px; background: #0c1118dc; color: #eeeff1; font-size: 13px; font-weight: 560; border: 1px solid #fff3; }
+.st-bench[data-entering] .st-replay { visibility: hidden; }
+.st-tour { width: min(100%, 980px); display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 26px; color: white; color-scheme: dark; }
+.st-tour-copy > div, .st-tour-nav { display: flex; align-items: center; gap: 14px; }
+.st-tour-copy small { color: #bab9b5; font-size: 13px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.st-tour h2 { font-size: 22px; letter-spacing: -.025em; }
+.st-tour p { margin-top: 6px; color: #c7c7cc; font-size: 15px; line-height: 1.4; max-width: 56ch; text-wrap: pretty; }
+.st-tour-nav { flex: none; }
+.st-tour-nav .quiet { color: #c7c7cc; }
+.st-tour-nav .pill { color: black; background: var(--metal); box-shadow: var(--metal-edge); }
+.st-tour-nav button:focus-visible, .st-replay:focus-visible { outline-color: white; }
+@media (prefers-reduced-motion: no-preference) {
+  .st-tour-copy { animation: st-arrive .36s var(--spring); }
+  @keyframes st-arrive { from { opacity: 0; translate: 0 6px; } }
+}

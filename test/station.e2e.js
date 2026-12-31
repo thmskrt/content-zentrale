@@ -40,6 +40,19 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   const overview = async () => { await p.getByRole('button', { name: 'Alle Bereiche' }).click(); await p.waitForSelector('.st-tiles'); };
   const bench = async () => { await p.getByRole('button', { name: 'Werkbank', exact: true }).click(); await scene(); };
   await scene();
+  const tour = name => p.locator('.st-tour').getByRole('button', { name, exact: true });
+  ok('first visit introduces the film device', await T('.st-tour h2').innerText() === 'Content');
+  await tour('Weiter').press('Enter'); ok('the second step shows Apps', await T('.st-tour h2').innerText() === 'Apps');
+  await tour('Zurück').click(); await tour('Überspringen').click(); await T('.st-replay').waitFor();
+  await p.setViewportSize({ width: 760, height: 600 }); await p.emulateMedia({ reducedMotion: 'reduce' });
+  await T('.st-replay').press('Enter'); await tour('Weiter').press('Enter'); await w(250); await shot('1-rundgang');
+  ok('tour and devices fit together', await p.evaluate(() => {
+    const bench = document.querySelector('.st-bench').getBoundingClientRect(), tour = document.querySelector('.st-tour').getBoundingClientRect();
+    return bench.bottom <= tour.top + 1 && tour.bottom <= innerHeight && tour.right <= innerWidth;
+  }));
+  await tour('Weiter').press('Enter'); await tour('Loslegen').press('Enter'); await w(100);
+  ok('tour returns keyboard focus', await p.evaluate(() => document.activeElement.matches('.st-replay') && localStorage.stationWalked === '1'));
+  await p.setViewportSize({ width: 1360, height: 860 });
   await p.emulateMedia({ reducedMotion: 'no-preference' });
   await device(830, 778); await w(340);
   const surface = () => p.locator('.st-machine').evaluate(c => {
@@ -56,6 +69,7 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   ok('escape interrupts a camera move', (await at()).world === 'home');
   await device(250, 350); await p.mouse.down(); await p.mouse.up(); await p.waitForSelector('.guide'); await w();
   ok('reel opens Content', (await at()).world === 'content'); await home(); await scene();
+  ok('no repeated tour', !await T('.st-tour').count());
   await device(1330, 440); await p.mouse.down(); await p.mouse.up(); await p.waitForSelector('.st-unit'); await w();
   ok('screen opens Apps', (await at()).id === 'app-creation-central'); await home(); await scene();
   await p.emulateMedia({ reducedMotion: 'reduce' });

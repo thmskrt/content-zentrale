@@ -55,10 +55,17 @@ function hasWorkbench() {
 }
 
 function StationBench() {
-  const ref = useRef();
+  const ref = useRef(), again = useRef();
+  const [tour, show] = useState(() => { try { return !localStorage.stationWalked; } catch { return false; } });
+  const stop = focus => {
+    try { localStorage.stationWalked = '1'; } catch { /* optional preference */ }
+    show(false);
+    if (focus) requestAnimationFrame(() => again.current?.focus());
+  };
   useLayoutEffect(() => {
     const fallback = () => { S.benchUnavailable = true; draw(); };
     return stationBench(ref.current, i => {
+      stop(false);
       if (i === 0) enterContent();
       else if (i === 1 && areaOf(APPS_AREA)) toWorld('area', APPS_AREA);
       else if (i === 2 && S.station?.ok) openSheet({ type: 'new', kind: 'area' });
@@ -70,10 +77,11 @@ function StationBench() {
     <button class="st-key st-content" data-work="content">Content</button>
     <button class="st-key st-apps" data-work="apps">Apps</button>
     <button class="st-key st-new" data-work="new">Neues Programm</button>
+    ${!tour && html`<button class="st-replay" ref=${again} onClick=${() => { show(true); requestAnimationFrame(() => document.querySelector('.st-tour .pill')?.focus()); }}>Rundgang</button>`}
     <button class="st-sound" aria-pressed="true" aria-label="Geräusche" title="Geräusche ein oder aus">
       <${Icon} n="speaker-high" s=${17} />
     </button>
-  </section>`;
+  </section>${tour && html`<${StationTour} host=${ref} stop=${stop} />`}`;
 }
 
 function StationGreeting() {
@@ -237,4 +245,35 @@ function StationPage() {
   return html`<main id="main" class="station" tabindex="-1">${S.world.kind === 'home' ? html`<${StationHome} />` : a && html`<${StationArea} key=${a.id} a=${a} />`}</main>
     ${S.sheet?.type === 'order' && (S.sheet.file ? html`<${StationOrderSheet} />` : html`<${StationOrderForm} />`)}
     ${S.sheet?.type === 'new' && html`<${NewSheet} />`}${S.sheet?.type === 'missing' && html`<${MissingSheet} />`}`;
+}
+// The tour lights up the very controls that can be used to leave it.
+function StationTour({ host, stop }) {
+  const [step, set] = useState(0), next = useRef();
+  const steps = [
+    ['Content', 'Am Filmgerät planst du Videos und machst dort weiter, wo du aufgehört hast.'],
+    ['Apps', 'Auf dem Prüfstand findest du deine Apps. Öffne ein Projekt oder lege eines an.'],
+    ['Dein eigenes Programm', 'Die orange Taste legt einen Bereich an. Über „Alle Bereiche“ findest du ihn wieder.']
+  ];
+  useEffect(() => {
+    const el = host.current;
+    const light = i => el.dispatchEvent(new CustomEvent('stationlight', { detail: i }));
+    light(step);
+    return () => light(-1);
+  }, [step]);
+  useEffect(() => {
+    const esc = e => { if (e.key === 'Escape' && !S.sheet && !host.current?.hasAttribute('data-entering')) stop(true); };
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, []);
+  return html`<aside class="st-tour" aria-label="Rundgang">
+    <div class="st-tour-copy" aria-live="polite" aria-atomic="true" key=${step}>
+      <div><small>${step + 1} / ${steps.length}</small><h2>${steps[step][0]}</h2></div>
+      <p>${steps[step][1]}</p>
+    </div>
+    <div class="st-tour-nav">
+      ${step > 0 && html`<button class="quiet" onClick=${() => { set(step - 1); next.current.focus(); }}>Zurück</button>`}
+      <button class="pill small" ref=${next} onClick=${() => step === steps.length - 1 ? stop(true) : set(step + 1)}>${step === steps.length - 1 ? 'Loslegen' : 'Weiter'}</button>
+      ${step < steps.length - 1 && html`<button class="quiet" onClick=${() => stop(true)}>Überspringen</button>`}
+    </div>
+  </aside>`;
 }

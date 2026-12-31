@@ -950,6 +950,7 @@ function stationBench(host, open, fallback) {
       upAt: -9
     }));
   let hover = -1,
+    guide = -1,
     keyboard = -1,
     active = -1,
     held = -1,
@@ -1001,7 +1002,7 @@ function stationBench(host, open, fallback) {
         host.removeAttribute('data-entering');
       }
     }
-    const hotIndex = active >= 0 ? active : held >= 0 ? held : keyboard >= 0 ? keyboard : hover;
+    const hotIndex = active >= 0 ? active : held >= 0 ? held : keyboard >= 0 ? keyboard : hover >= 0 ? hover : guide;
     const index = hotIndex >= 0 ? hotIndex : state.reduce((a, s, j) => s.hot > state[a].hot ? j : a, 0);
     const f = active >= 0 && !still ? smooth(t, index === 2 ? .093 : .08, lengthOf(index)) : 0;
     for (let j = 0; j < 3; j++) {
@@ -1157,6 +1158,7 @@ function stationBench(host, open, fallback) {
       reverse(now());
     }
   });
+  on(host, 'stationlight', e => { guide = e.detail; schedule(); });
   on(reduced, 'change', schedule);
   img.src = 'img/station.webp';
   Promise.all([document.fonts.load('400 38px "Archivo Black"').catch(() => {}), img.decode()]).then(() => {
