@@ -2,12 +2,12 @@
 // Run: xvfb-run -a node test/station.e2e.js <electron binary> <folder for pictures>
 const { _electron } = require('playwright'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), fake = require('./fake.js'), { item, channel } = require('./help.js');
 const [bin, shots] = process.argv.slice(2);
-const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└── environment/\n    ├── app-creation-central/     Apps\n    │   └── projects/\n    │       └── alpha-app/\n    └── content-central/          Content\n```\n';
+const BOOK = '# Index\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└── environment/\n    ├── app-creation-central/     Apps\n    │   └── projects/\n    │       └── alpha-app/\n    └── content-central/          Content\n```\n';
 (async () => {
   const f = fake(), api = await f.listen(), errs = []; let bad = 0; const ok = (n, v) => { if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + n); };
   const folder = () => {
     const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aos-')), 'Central Station'), put = (n, text) => { fs.mkdirSync(path.dirname(path.join(root, n)), { recursive: true }); fs.writeFileSync(path.join(root, n), text); };
-    put('playbook.md', BOOK); put('environment/content-central/orders/2026-01-01-a.md', '# Auftrag: Erster Test\n\nStatus: 4 Umsetzen\n'); put('environment/app-creation-central/projects/alpha-app/alpha-app.md', '# alpha-app\n\nEine <b>erfundene</b> App. Sie zählt Dinge.\n'); put('environment/app-creation-central/projects/alpha-app/orders/2026-01-02-b.md', '# Auftrag: Zweiter Test\n\nStatus: Offene Frage\n');
+    put('INDEX.md', BOOK); put('environment/content-central/orders/2026-01-01-a.md', '# Auftrag: Erster Test\n\nStatus: 4 Umsetzen\n'); put('environment/app-creation-central/projects/alpha-app/alpha-app.md', '# alpha-app\n\nEine <b>erfundene</b> App. Sie zählt Dinge.\n'); put('environment/app-creation-central/projects/alpha-app/orders/2026-01-02-b.md', '# Auftrag: Zweiter Test\n\nStatus: Offene Frage\n');
     return root;
   };
   const data = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zentrale-')), long = Array.from({ length: 40 }, (_, k) => 'Absatz ' + k + ' mit ein paar Worten, damit die Seite lang wird.').join('\n\n'); fs.writeFileSync(path.join(dir, 'zentrale.json'), JSON.stringify({ channels: [channel('yt', 'yt', 1)], items: [item('a', { script: long, secs: long.split('\n\n') })], log: [], radar: [] })); return dir; };
@@ -122,7 +122,7 @@ const BOOK = '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└─�
   await T('.st-new').click(); await w(); await p.locator('#st-name').fill('Alpha App'); await T('.st-sheet .pill').click(); await w(); ok('a taken name is said', /gibt es schon/.test(await p.locator('.st-error').innerText()));
   await menu('Tab schließen'); await w(); now = await at(); ok('⌘W closes the sheet first', now.world === 'area' && !now.sheet);
   await T('.st-new').click(); await w(); await p.locator('#st-name').fill('Zähler'); await p.locator('#st-purpose').fill('Zählt Schritte.'); await T('.st-sheet .pill').dblclick(); await p.waitForSelector('.st-unit[data-id=zaehler]'); await w();
-  ok('a new app as folder, tile and line, once', fs.existsSync(path.join(root, 'environment/app-creation-central/projects/zaehler/orders')) && await p.locator('.st-unit').count() === 2 && fs.readFileSync(path.join(root, 'playbook.md'), 'utf8').split('zaehler/').length === 2);
+  ok('a new app as folder, tile and line, once', fs.existsSync(path.join(root, 'environment/app-creation-central/projects/zaehler/orders')) && await p.locator('.st-unit').count() === 2 && fs.readFileSync(path.join(root, 'INDEX.md'), 'utf8').split('zaehler/').length === 2);
   ok('its tile is in front', await p.evaluate(() => document.activeElement?.dataset.id === 'zaehler' && !S.sheet)); await shot('3-neue-app');
   await T('.st-unit[data-id=zaehler]').getByRole('button', { name: 'Neuer Auftrag' }).click(); await T('#st-order-name').fill('Tagesziel'); await p.keyboard.press('Enter');
   await T('.st-unit[data-id=zaehler] .st-orders button').click(); await T('.st-brief').waitFor();

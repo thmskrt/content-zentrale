@@ -241,7 +241,7 @@ function NewSheet() {
 
 function MissingSheet() {
   const { line } = S.sheet;
-  return html`<${Sheet} label="Zeile im Playbook fehlt" cls="st-sheet"><h2>Angelegt, aber das Playbook ist unverändert</h2><p class="st-none">Diese Zeile fehlt im Baum von playbook.md:</p><code class="st-line">${line}</code>
+  return html`<${Sheet} label="Zeile im Index fehlt" cls="st-sheet"><h2>Angelegt, aber der Index ist unverändert</h2><p class="st-none">Diese Zeile fehlt im Baum von INDEX.md:</p><code class="st-line">${line}</code>
     <footer><button class="pill ghost" onClick=${() => zentrale.copy(line).then(() => toast('Kopiert'), stationFails)}>Kopieren</button><button class="pill" onClick=${() => closeSheet()}>Fertig</button></footer></${Sheet}>`;
 }
 

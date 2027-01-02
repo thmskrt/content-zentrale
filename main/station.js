@@ -27,7 +27,7 @@ const heading = md => /^#[ \t]+(.*?)[ \t]*$/m.exec(md || '')?.[1] || '';
 // The first paragraph that is not a heading, as plain text
 const paragraph = md => (md || '').replace(/\r/g, '').replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^```[\s\S]*?^```[^\n]*$/gm, '').replace(/^#{1,6}[ \t].*$/gm, '').split(/\n\s*\n/).map(p => p.replace(/`/g, '').replace(/\s+/g, ' ').trim()).find(Boolean) || '';
 
-// The tree in playbook.md gets one line more: an area directly before content-central/, an app before the last entry under projects/.
+// The tree in INDEX.md gets one line more: an area directly before content-central/, an app before the last entry under projects/.
 // text is null when there is no such place
 function placed(text, kind, id, purpose, today) {
   const note = purpose.replace(/\s+/g, ' ').trim(), brief = note.length > 60 ? note.slice(0, 59).trimEnd() + '…' : note;
@@ -57,7 +57,7 @@ class Station {
   // root: the folder "Central Station". last: the last commit of a code folder. io: the file system, replaced in tests
   constructor(root, { last = lastCommit(), io = fs.promises, today = () => new Date() } = {}) { Object.assign(this, { root, last, io, today, queue: Promise.resolve() }); this.env = root && path.join(root, 'environment'); }
   // Is this folder one of a Central Station. Its environment/ may not be a link that leads out of it
-  static fits(root) { try { return fs.lstatSync(path.join(root, 'playbook.md')).isFile() && fs.statSync(path.join(root, 'environment')).isDirectory() && within(fs.realpathSync(path.join(root, 'environment')), fs.realpathSync(root)); } catch { return false; } }
+  static fits(root) { try { return fs.lstatSync(path.join(root, 'INDEX.md')).isFile() && fs.statSync(path.join(root, 'environment')).isDirectory() && within(fs.realpathSync(path.join(root, 'environment')), fs.realpathSync(root)); } catch { return false; } }
 
   /* ---------- reading, only what really lies inside environment/ ---------- */
 
@@ -90,17 +90,17 @@ class Station {
     if (id === APPS) { area.projects = await Promise.all((await this.dirs(projects)).map(p => this.entry(path.join(projects, p), p))); area.open = area.projects.reduce((n, p) => n + p.open, 0); }
     return area;
   }
-  // Is it still a Central Station, and may its playbook be read
-  async valid() { try { return (await this.io.lstat(path.join(this.root, 'playbook.md'))).isFile() && !!await this.folder(this.env); } catch { return false; } }
+  // Is it still a Central Station, and may its index be read
+  async valid() { try { return (await this.io.lstat(path.join(this.root, 'INDEX.md'))).isFile() && !!await this.folder(this.env); } catch { return false; } }
   async look() {
     if (!await this.valid()) return { ok: false, areas: [] };
-    const rank = id => id === 'content-central' ? 0 : id === APPS ? 1 : 2, ids = (await this.dirs(this.env)).filter(id => id !== 'skills').sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    const rank = id => id === 'content-central' ? 0 : id === APPS ? 1 : 2, ids = (await this.dirs(this.env)).filter(id => id !== 'cookbook').sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
     return { ok: true, areas: await Promise.all(ids.map(id => this.area(id))) };
   }
   // The folder of an id the reading has found. The page only ever sends ids, never paths
   async where(kind, id) {
     if (!await this.valid()) return null;
-    const parent = kind === 'app' ? path.join(this.env, APPS, 'projects') : this.env, known = (await this.dirs(parent)).filter(x => kind === 'app' || x !== 'skills');
+    const parent = kind === 'app' ? path.join(this.env, APPS, 'projects') : this.env, known = (await this.dirs(parent)).filter(x => kind === 'app' || x !== 'cookbook');
     return known.includes(id) ? this.folder(path.join(parent, id)) : null;
   }
 
@@ -162,17 +162,17 @@ class Station {
 
   /* ---------- something new ---------- */
 
-  // One after the other, so that two cannot take the same folder or lose each other's line in the playbook
+  // One after the other, so that two cannot take the same folder or lose each other's line in the index
   create(x) { const run = this.queue.then(() => this.make(x)); this.queue = run.catch(() => {}); return run; }
   async make({ kind, name, purpose } = {}) {
     if (kind !== 'area' && kind !== 'app') throw new Error('Das lässt sich nicht anlegen.');
     const title = String(name ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 80), about = String(purpose ?? '').normalize('NFC').replace(/\r\n?/g, '\n').trim().slice(0, 2000), id = slug(title);
     if (!id) throw new Error('Gib einen Namen mit Buchstaben oder Zahlen ein.');
-    if (id === 'skills') throw new Error('„skills“ ist vergeben. Nimm einen anderen Namen.');
+    if (id === 'cookbook') throw new Error('„cookbook“ ist vergeben. Nimm einen anderen Namen.');
     if (!await this.valid()) throw new Error('Der Central-Station-Ordner wurde nicht gefunden.');
     const parent = kind === 'app' ? await this.appsFolder() : this.env;
     await this.build(path.join(parent, id), id, title, about);
-    // From here on it exists. A playbook that cannot be written does not take it back, the missing line is said instead
+    // From here on it exists. An index that cannot be written does not take it back, the missing line is said instead
     return { kind, id, missing: await this.enter(kind, id, about) };
   }
   async appsFolder() {
@@ -195,22 +195,22 @@ class Station {
       throw new Error('Der Ordner ließ sich nicht vollständig anlegen.');
     }
   }
-  // playbook.md lies outside environment/: only a plain file right in the root is read or written
-  async playbook() {
-    try { const file = path.join(this.root, 'playbook.md'), s = await this.io.lstat(file); return s.isFile() && s.size <= MAX ? { text: await this.io.readFile(file, 'utf8'), mode: s.mode & 0o777 } : null; } catch { return null; }
+  // INDEX.md lies outside environment/: only a plain file right in the root is read or written
+  async index() {
+    try { const file = path.join(this.root, 'INDEX.md'), s = await this.io.lstat(file); return s.isFile() && s.size <= MAX ? { text: await this.io.readFile(file, 'utf8'), mode: s.mode & 0o777 } : null; } catch { return null; }
   }
-  // Answers null when the line stands in the playbook, else the line that is missing there
+  // Answers null when the line stands in the index, else the line that is missing there
   async enter(kind, id, about) {
     for (let again = 0; again < 2; again++) {
-      const old = await this.playbook(); if (!old) break;
+      const old = await this.index(); if (!old) break;
       const next = placed(old.text, kind, id, about, this.today()); if (next.text == null) return next.line;
       // A file of its own beside it, then renamed over it. The name is new every time, so that nothing of anybody is overwritten
-      const tmp = path.join(this.root, `.playbook-${crypto.randomBytes(6).toString('hex')}.neu`); let ours = false;
+      const tmp = path.join(this.root, `.index-${crypto.randomBytes(6).toString('hex')}.neu`); let ours = false;
       try {
         await this.io.writeFile(tmp, next.text, { flag: 'wx' }).catch(e => { ours = e.code !== 'EEXIST'; throw e; }); ours = true;
         await this.io.chmod(tmp, old.mode);
-        if ((await this.playbook())?.text !== old.text) { await this.io.unlink(tmp); continue; } // somebody was faster, once more from the start
-        await this.io.rename(tmp, path.join(this.root, 'playbook.md')); return null;
+        if ((await this.index())?.text !== old.text) { await this.io.unlink(tmp); continue; } // somebody was faster, once more from the start
+        await this.io.rename(tmp, path.join(this.root, 'INDEX.md')); return null;
       } catch { if (ours) await this.io.unlink(tmp).catch(() => {}); break; }
     }
     return placed('', kind, id, about, this.today()).line;

@@ -19,7 +19,7 @@ paint();console.error('Testfehler aus der App');
 fetch('https://example.com/').then(()=>{document.body.dataset.net='open'},()=>{document.body.dataset.net='closed'});
 `;
 const FILES = {
-  'playbook.md': '# Playbook\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└── environment/\n    ├── app-creation-central/\n    │   └── projects/\n    │       ├── kiste-app/\n    │       └── leer-app/\n    └── content-central/\n```\n',
+  'INDEX.md': '# Index\n\nStand: 01.01.2020\n\n```\nCentral Station/\n└── environment/\n    ├── app-creation-central/\n    │   └── projects/\n    │       ├── kiste-app/\n    │       └── leer-app/\n    └── content-central/\n```\n',
   'environment/content-central/content-central.md': '# Content',
   [APP + 'kiste-app.md']: MD, [APP + 'code/src/de.ts']: DE, [APP + 'code/src/index.css']: CSS,
   [APP + 'code/src/store.ts']: "type S = { lang: 'en' | 'de'; theme: 'system' | 'light' | 'dark' };\nconst KEY = 'kiste-v1';\n",

@@ -216,7 +216,7 @@ let werk; const theWerk = () => { const s = theStation(); return werk ||= new We
 // Choosing the folder, also one that holds the folder
 async function chooseStation() {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'], message: 'Wähle den Ordner „Central Station“' }); if (r.canceled) return null;
-  const folder = [r.filePaths[0], path.join(r.filePaths[0], 'Central Station')].find(Station.fits); if (!folder) throw new Error('In diesem Ordner fehlen playbook.md und environment/.');
+  const folder = [r.filePaths[0], path.join(r.filePaths[0], 'Central Station')].find(Station.fits); if (!folder) throw new Error('In diesem Ordner fehlen INDEX.md und environment/.');
   fs.writeFileSync(path.join(dir, 'station.json'), JSON.stringify({ folder })); return theStation().look();
 }
 async function stationSays(what, x) {

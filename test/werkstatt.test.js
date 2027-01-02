@@ -32,7 +32,7 @@ Eine erfundene App für Kisten.
 `;
 const BUNDLE = 'import"./x.js";var a=1;var tn={Shelf:`Regal`,Back:`Zurück`,Previous:`Zurück`,"{n} boxes":`{n} Kisten`,"It\'s \\"here\\"":`Das ist \'hier\'`,"Line\\nbreak":`Zeilen\numbruch`,"Café":`Café ☕`},E=e=>tn[e]??e;console.log(E(`Shelf`));';
 const FILES = {
-  'playbook.md': '# Playbook\n',
+  'INDEX.md': '# Index\n',
   [APP + 'kiste-app.md']: MD,
   [APP + 'code/src/de.ts']: DE,
   [APP + 'code/src/index.css']: CSS,
