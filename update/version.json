@@ -1,10 +1,10 @@
 {
-  "version": "1.25.0",
+  "version": "1.26.0",
   "gen": 1,
-  "sha256": "1fdda7e12c09b26d0ebb0645f63233748915ea9895cfb98c45e019af3b7fe757",
+  "sha256": "77ca2d2ce92d08460a5a6487c8211fc72623b95cdb8da44def9b9d3fd56a2f5e",
   "notes": [
-    "Die Werkbank ist die neue Startseite. Das Filmgerät öffnet Content, der Prüfstand öffnet Apps.",
-    "Die Taste „+ NEU“ hat einen kurzen Druckweg und öffnet das Formular für ein neues Programm.",
-    "Über „Alle Bereiche“ erreichst du alle Programme, Kacheln und Listen. Mit Esc lässt sich die Kamerafahrt abbrechen."
+    "Das Programm erkennt deinen Ordner jetzt an INDEX.md statt an playbook.md und zeigt Apps und Programme wieder an.",
+    "Neu unter Apps: In der Werkstatt läuft die echte App im Gerät. Texte und Farben änderst du direkt dort und kannst alles zurücknehmen.",
+    "Aufträge lassen sich in Apps und Programmen anlegen und lesen. Ein kurzer Rundgang erklärt die Werkbank."
   ]
 }

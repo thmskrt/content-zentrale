@@ -101,7 +101,7 @@ function act(change, kind, after) {
   run(); return null;
 }
 
-const hashOf = () => { if (!inContent()) return S.world.kind === 'area' ? '#station/' + encodeURIComponent(S.world.id) : '#station'; const h = here(); return `#${S.tab}-${h.v === 'video' ? 'video-' + h.id : h.v}`; };
+const hashOf = () => { if (!inContent()) return S.world.kind === 'area' ? '#station/' + encodeURIComponent(S.world.id) : S.world.kind === 'werk' ? '#werkstatt/' + encodeURIComponent(S.world.id) : '#station'; const h = here(); return `#${S.tab}-${h.v === 'video' ? 'video-' + h.id : h.v}`; };
 let quiet = false;
 // Outside of Content the page belongs to the station, what Content remembers stays as it is
 function keepScroll() { const m = document.getElementById('main'); if (inContent() && m && S.at[S.tab]) S.at[S.tab].scroll = m.scrollTop; }
@@ -145,6 +145,8 @@ function closeVideo() {
 }
 
 function readHash() {
+  const wk = STATION && /^#werkstatt\/(.+)$/.exec(location.hash);
+  if (wk) { try { S.world = { kind: 'werk', id: decodeURIComponent(wk[1]) }; } catch { return false; } return true; }
   const st = STATION && /^#station(?:\/(.+))?$/.exec(location.hash);
   if (st) { let id; try { id = st[1] && decodeURIComponent(st[1]); } catch { return false; } S.world = id ? { kind: 'area', id } : { kind: 'home' }; return true; }
   const m = PAGE_HASH.exec(location.hash);
